@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestRoom_ConsumeCPURacesTheCPUTurn(t *testing.T) {
+func TestRoom_ConsumeCPUTurnRacesTheCPUTurn(t *testing.T) {
 	f := startedFixture(t, vsCPUCfg(), cpuTurnPending)
 	f.r.deps.Spawn = func(run func()) { go run() }
 
@@ -20,7 +20,7 @@ func TestRoom_ConsumeCPURacesTheCPUTurn(t *testing.T) {
 					return
 				default:
 				}
-				status, err := f.r.ConsumeCPU(f.tokens[0])
+				status, err := f.r.ConsumeCPUTurn(f.tokens[0])
 				if err == nil && status.Phase == TurnPhaseReady {
 					once.Do(func() { close(ready) })
 				}

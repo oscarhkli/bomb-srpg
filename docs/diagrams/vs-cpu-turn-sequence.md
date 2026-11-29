@@ -29,7 +29,7 @@ sequenceDiagram
         FE->>FE: sudden-death cutscene (if inSuddenDeath)
         FE->>FE: turn banner (CPU's turn)
     and first consume launches the CPU turn
-        FE->>SV: POST /cpu-status/consume  (either player's token)
+        FE->>SV: POST /cpu-turn/consume  (either player's token)
         activate SV
         SV->>SV: lock room mutex
         SV->>SV: VsCpu && ActiveTeam == 2 && Phase != Planning ?
@@ -51,7 +51,7 @@ sequenceDiagram
         GO->>GO: unlock room mutex
     end
 
-    FE->>SV: POST /cpu-status/consume  (repeats until ready)
+    FE->>SV: POST /cpu-turn/consume  (repeats until ready)
     Note over SV,GO: blocks on the room mutex while runCPUTurn<br/>holds it — a de facto long-poll
     SV-->>FE: phase: ready, planGameEvents + resolveTurnGameEvents
     Note over SV: read-and-clear —<br/>both slices flushed, Phase → TurnPhaseIdle
@@ -62,11 +62,11 @@ sequenceDiagram
 
 1. `ResolveTurn()` runs twice, but never concurrently with itself — the calls sit inside the same room mutex, never overlapping in wall-clock time. The human call fully commits `TrueState` and releases the lock before the goroutine is ever scheduled, so the goroutine reads the human's committed result, not a stale copy.
    It returns two slices: the events accumulated during planning, and those produced by the resolution itself (`MatchEndedEvent` included). The split is positional, not type-based — `ResolveTurn()` drains `PlaybackLog` before detonating, so planning events cannot leak into the second slice regardless of which types either phase emits.
-2. The engine injects the CPU turn's hazards when it begins the turn, at the end of the human's `ResolveTurn()`, before anything launches the goroutine. `Decide()` therefore plans against a board that already holds them. The first `POST /cpu-status/consume` launches `runCPUTurn`. `Phase` flips to `TurnPhasePlanning` under the room lock before consume returns, so a later poll never reads a stale `TurnPhaseIdle`.
+2. The engine injects the CPU turn's hazards when it begins the turn, at the end of the human's `ResolveTurn()`, before anything launches the goroutine. `Decide()` therefore plans against a board that already holds them. The first `POST /cpu-turn/consume` launches `runCPUTurn`. `Phase` flips to `TurnPhasePlanning` under the room lock before consume returns, so a later poll never reads a stale `TurnPhaseIdle`.
 3. The `Phase != TurnPhasePlanning` guard sits in consume. It keeps a repeated consume from launching a second goroutine. A `TurnPhaseReady` left behind by a missed consume is stale at this point, so its `ResolveTurnGameEvents` are dropped rather than allowed to suppress the launch.
 4. Consume takes either player's token, so the client authenticates it with the token it already holds. The client animates the human resolve, reads `GET /state` once, plays the hazard cutscene and banner from that state, then polls consume. The pause between the plan and resolve animations stands in for the human pressing Resolve; without it the CPU's move and the explosion it triggers read as one event. `planning` is a legitimate response the client retries on: the first consume flips `Phase` under the lock but launches the goroutine asynchronously, so a later consume can acquire the room mutex first and see `planning` with no events. Once the goroutine holds the lock the consume blocks on it instead, so most calls return `ready` directly. The client cannot rely on either.
 5. `cpu.Decide()` returns a full plan, not one command at a time — `runCPUTurn` applies it mechanically. `cpu` never pre-validates the plan against engine rules; `ApplyTurnCommand` is the sole authority. A failed apply mid-plan re-invokes `Decide()` against the now-current `WorkingState` for the remaining scope (bounded retries), rather than aborting outright or blindly continuing. See [Technical Design Spec §10](../design.md#10-vs-cpu) for the full rationale.
-6. `/cpu-status/consume` is `POST`, not `GET`: it read-and-clears both event slices on every call, breaking GET's idempotency guarantee. Upgrade path: an append-only event journal, decoupled from this mailbox and never cleared, would let a non-destructive `GET /cpu-status` return alongside it — swap method/route, drop the clear, no other change needed.
+6. `/cpu-turn/consume` is `POST`, not `GET`: it read-and-clears both event slices on every call, breaking GET's idempotency guarantee. Upgrade path: an append-only event journal, decoupled from this mailbox and never cleared, would let a non-destructive `GET /cpu-turn` return alongside it — swap method/route, drop the clear, no other change needed.
 
 ## CPU Plan Execution & Replan
 

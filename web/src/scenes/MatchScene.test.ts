@@ -38,7 +38,7 @@ import {
   surrender,
   rematch,
   deleteMatch,
-  consumeCpuStatus,
+  consumeCpuTurn,
 } from '../api/client';
 import { playResolveTurnEvents } from '../rendering/resolveTurnPlayer';
 import TurnBanner from '../ui/TurnBanner';
@@ -48,7 +48,7 @@ import MatchScene, { type MatchSceneData } from './MatchScene';
 import {
   SYSTEM_OWNER_ID,
   type Coordinate,
-  type CpuStatusResponse,
+  type CpuTurnResponse,
   type GameCfg,
   type GameEvent,
   type GameState,
@@ -1261,15 +1261,15 @@ describe('MatchScene', () => {
       expect(drawnBombs(scene)).toBe(2);
     });
 
-    it('reads state once per VS CPU sudden-death beginTurn, then consumes the CPU status', async () => {
+    it('reads state once per VS CPU sudden-death beginTurn, then consumes the CPU turn', async () => {
       vi.mocked(getMatchConfig).mockResolvedValue(makeCfg({ vsCpu: true }));
       const calls: string[] = [];
       vi.mocked(getMatchState).mockImplementation(() => {
         calls.push('getMatchState');
         return Promise.resolve(hazardState({ activeTeam: 2 }));
       });
-      vi.mocked(consumeCpuStatus).mockImplementation(() => {
-        calls.push('consumeCpuStatus');
+      vi.mocked(consumeCpuTurn).mockImplementation(() => {
+        calls.push('consumeCpuTurn');
         return Promise.resolve({
           turnPhase: 'TurnPhaseReady',
           planGameEvents: [],
@@ -1279,7 +1279,7 @@ describe('MatchScene', () => {
 
       await bootScene();
 
-      expect(calls).toEqual(['getMatchState', 'getMatchState', 'consumeCpuStatus']);
+      expect(calls).toEqual(['getMatchState', 'getMatchState', 'consumeCpuTurn']);
     });
 
     it('builds the CPU turn plan snapshot from the turn-start state, hazards included', async () => {
@@ -1288,7 +1288,7 @@ describe('MatchScene', () => {
         hazardState({ activeTeam: 2 }),
         hazardState({ turn: 2, activeTeam: 1, bombs: [], turnStartEvents: [] })
       );
-      vi.mocked(consumeCpuStatus).mockResolvedValue({
+      vi.mocked(consumeCpuTurn).mockResolvedValue({
         turnPhase: 'TurnPhaseReady',
         planGameEvents: [],
         resolveTurnGameEvents: [{ type: 'matchEnded', winnerTeamId: 2 }],
@@ -1363,7 +1363,7 @@ describe('MatchScene', () => {
             turnStartEvents: nextHazardEvents,
           })
         );
-        vi.mocked(consumeCpuStatus).mockResolvedValue({
+        vi.mocked(consumeCpuTurn).mockResolvedValue({
           turnPhase: 'TurnPhaseIdle',
           planGameEvents: [],
           resolveTurnGameEvents: [],
@@ -1413,7 +1413,7 @@ describe('MatchScene', () => {
   });
 
   describe('VS CPU turn', () => {
-    function readyStatus(overrides: Partial<CpuStatusResponse> = {}): CpuStatusResponse {
+    function readyStatus(overrides: Partial<CpuTurnResponse> = {}): CpuTurnResponse {
       return {
         turnPhase: 'TurnPhaseReady',
         planGameEvents: [],
@@ -1431,7 +1431,7 @@ describe('MatchScene', () => {
       const cpuTurnEndingMatch = readyStatus({
         resolveTurnGameEvents: [{ type: 'matchEnded', winnerTeamId: 2 }],
       });
-      vi.mocked(consumeCpuStatus).mockResolvedValue(cpuTurnEndingMatch);
+      vi.mocked(consumeCpuTurn).mockResolvedValue(cpuTurnEndingMatch);
       let resolveCpuBanner: () => void = () => undefined;
       turnBannerPlay.mockReturnValue(
         new Promise<void>(resolve => {
@@ -1450,7 +1450,7 @@ describe('MatchScene', () => {
       expect(playResolveTurnEvents).toHaveBeenCalled();
     });
 
-    it('polls consumeCpuStatus once the turn starts, animates plan -> hold -> resolve, then opens the next turn (AC 6, 7, 11)', async () => {
+    it('polls consumeCpuTurn once the turn starts, animates plan -> hold -> resolve, then opens the next turn (AC 6, 7, 11)', async () => {
       queueMatchStates(
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
@@ -1467,14 +1467,14 @@ describe('MatchScene', () => {
         newHp: 1,
         position: { x: 0, y: 0 },
       };
-      vi.mocked(consumeCpuStatus).mockResolvedValue(
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
         readyStatus({ planGameEvents: [moveEvent], resolveTurnGameEvents: [damagedEvent] })
       );
 
       await bootScene();
       await flush();
 
-      expect(consumeCpuStatus).toHaveBeenCalled();
+      expect(consumeCpuTurn).toHaveBeenCalled();
       delayedCallAt(CPU_PLAN_RESOLVE_HOLD_MS)();
       await flush();
 
@@ -1497,7 +1497,7 @@ describe('MatchScene', () => {
         position: { x: 0, y: 0 },
         countdown: 2,
       };
-      vi.mocked(consumeCpuStatus).mockResolvedValue(
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
         readyStatus({
           planGameEvents: [bombPlacedEvent],
           resolveTurnGameEvents: [countdownEvent],
@@ -1542,7 +1542,7 @@ describe('MatchScene', () => {
         position: { x: 0, y: 0 },
         affectedPositions: [],
       };
-      vi.mocked(consumeCpuStatus).mockResolvedValue(
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
         readyStatus({ resolveTurnGameEvents: [countdownEvent, explodedEvent] })
       );
 
@@ -1578,7 +1578,7 @@ describe('MatchScene', () => {
         from: { x: 0, y: 0 },
         to: { x: 0, y: 0 },
       };
-      vi.mocked(consumeCpuStatus).mockResolvedValue(
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
         readyStatus({ planGameEvents: [firstMove, secondMove] })
       );
 
@@ -1599,7 +1599,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus).mockResolvedValue(readyStatus());
+      vi.mocked(consumeCpuTurn).mockResolvedValue(readyStatus());
 
       await bootScene();
 
@@ -1615,7 +1615,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus)
+      vi.mocked(consumeCpuTurn)
         .mockResolvedValueOnce({
           turnPhase: 'TurnPhasePlanning',
           planGameEvents: [],
@@ -1635,7 +1635,7 @@ describe('MatchScene', () => {
       delayedCallAt(CPU_POLL_BACKOFF_MS[1])();
       await flush();
 
-      expect(consumeCpuStatus).toHaveBeenCalledTimes(3);
+      expect(consumeCpuTurn).toHaveBeenCalledTimes(3);
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
 
@@ -1645,7 +1645,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1, units: [unit] }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2, units: [unit] })
       );
-      vi.mocked(consumeCpuStatus).mockResolvedValue(readyStatus());
+      vi.mocked(consumeCpuTurn).mockResolvedValue(readyStatus());
       let resolveHumanBanner: () => void = () => undefined;
       turnBannerPlay.mockImplementation(activeTeam => {
         if (activeTeam === 1) {
@@ -1672,7 +1672,7 @@ describe('MatchScene', () => {
 
     it('opens VictoryCutscene instead of beginTurn() when resolveTurnGameEvents ends with matchEnded (AC 11)', async () => {
       queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }));
-      vi.mocked(consumeCpuStatus).mockResolvedValue(
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
         readyStatus({ resolveTurnGameEvents: [{ type: 'matchEnded', winnerTeamId: 2 }] })
       );
 
@@ -1687,7 +1687,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus).mockResolvedValue({
+      vi.mocked(consumeCpuTurn).mockResolvedValue({
         turnPhase: 'TurnPhasePlanning',
         planGameEvents: [],
         resolveTurnGameEvents: [],
@@ -1711,7 +1711,7 @@ describe('MatchScene', () => {
 
     it('surfaces an error and never force-ends the match when polling times out and the turn is unchanged (AC 12)', async () => {
       queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }));
-      vi.mocked(consumeCpuStatus).mockResolvedValue({
+      vi.mocked(consumeCpuTurn).mockResolvedValue({
         turnPhase: 'TurnPhasePlanning',
         planGameEvents: [],
         resolveTurnGameEvents: [],
@@ -1731,7 +1731,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus)
+      vi.mocked(consumeCpuTurn)
         .mockResolvedValueOnce({
           turnPhase: 'TurnPhasePlanning',
           planGameEvents: [],
@@ -1744,7 +1744,7 @@ describe('MatchScene', () => {
       drainDelayedCalls();
       await flush();
 
-      expect(consumeCpuStatus).toHaveBeenCalledTimes(2);
+      expect(consumeCpuTurn).toHaveBeenCalledTimes(2);
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
 
@@ -1753,7 +1753,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus).mockResolvedValue({
+      vi.mocked(consumeCpuTurn).mockResolvedValue({
         turnPhase: 'TurnPhaseIdle',
         planGameEvents: [
           { type: 'unitMoved', unitId: unitID(1), from: { x: 0, y: 0 }, to: { x: 0, y: 0 } },
@@ -1765,17 +1765,17 @@ describe('MatchScene', () => {
       fireCameraFadeOutComplete();
       await flush();
 
-      expect(consumeCpuStatus).toHaveBeenCalledTimes(1);
+      expect(consumeCpuTurn).toHaveBeenCalledTimes(1);
       expect(playResolveTurnEvents).not.toHaveBeenCalled();
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
 
-    it('runs the same recovery when consumeCpuStatus rejects', async () => {
+    it('runs the same recovery when consumeCpuTurn rejects', async () => {
       queueMatchStates(
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus).mockRejectedValue(new Error('network fail'));
+      vi.mocked(consumeCpuTurn).mockRejectedValue(new Error('network fail'));
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
       await bootScene();
@@ -1792,7 +1792,7 @@ describe('MatchScene', () => {
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
         makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
       );
-      vi.mocked(consumeCpuStatus)
+      vi.mocked(consumeCpuTurn)
         .mockResolvedValueOnce({
           turnPhase: 'TurnPhasePlanning',
           planGameEvents: [],
@@ -1802,12 +1802,12 @@ describe('MatchScene', () => {
 
       await bootScene();
       await flush();
-      expect(consumeCpuStatus).toHaveBeenCalledTimes(1);
+      expect(consumeCpuTurn).toHaveBeenCalledTimes(1);
 
       fireLastShutdownListener();
       await flush();
 
-      expect(consumeCpuStatus).toHaveBeenCalledTimes(2);
+      expect(consumeCpuTurn).toHaveBeenCalledTimes(2);
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
   });

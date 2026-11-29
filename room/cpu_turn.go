@@ -34,7 +34,7 @@ type cpuTurn struct {
 	resolve []engine.GameEvent
 }
 
-type CPUStatus struct {
+type CPUTurnResult struct {
 	Phase   CPUTurnPhase
 	Plan    []engine.GameEvent
 	Resolve []engine.GameEvent
@@ -112,32 +112,30 @@ func applyPlan(match *engine.Match, plan []engine.TurnCommand) error {
 	return nil
 }
 
-// ConsumeCPU returns the CPU turn phase and events, and resets a Ready phase to Idle.
-// It launches the CPU turn first if one is due.
-func (r *Room) ConsumeCPU(token string) (CPUStatus, error) {
-	status, run, err := r.takeCPUStatus(token)
+func (r *Room) ConsumeCPUTurn(token string) (CPUTurnResult, error) {
+	status, run, err := r.takeCPUTurn(token)
 	if run != nil {
 		r.deps.Spawn(run)
 	}
 	return status, err
 }
 
-func (r *Room) takeCPUStatus(token string) (CPUStatus, func(), error) {
+func (r *Room) takeCPUTurn(token string) (CPUTurnResult, func(), error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	if r.match == nil {
 		r.log.Warn("match not found")
-		return CPUStatus{}, nil, fmt.Errorf("%w: roomID=%s", ErrMatchNotFound, r.id)
+		return CPUTurnResult{}, nil, fmt.Errorf("%w: roomID=%s", ErrMatchNotFound, r.id)
 	}
 
 	if err := r.validateAnyMatchPlayerTokenLocked(token); err != nil {
-		return CPUStatus{}, nil, err
+		return CPUTurnResult{}, nil, err
 	}
 
 	run := r.launchCPUTurnIfDueLocked()
 
-	status := CPUStatus{Phase: r.cpu.phase, Plan: r.cpu.plan, Resolve: r.cpu.resolve}
+	status := CPUTurnResult{Phase: r.cpu.phase, Plan: r.cpu.plan, Resolve: r.cpu.resolve}
 	if status.Phase == TurnPhaseReady {
 		r.cpu = cpuTurn{}
 	}

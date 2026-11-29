@@ -218,27 +218,27 @@ func TestHTTPRouting(t *testing.T) {
 			wantStatus: http.StatusMethodNotAllowed,
 		},
 		{
-			name:       "POST /api/match-rooms/{roomID}/match/cpu-status/consume (404 - no room)",
+			name:       "POST /api/match-rooms/{roomID}/match/cpu-turn/consume (404 - no room)",
 			method:     "POST",
-			path:       "/api/match-rooms/DUMMY/match/cpu-status/consume",
+			path:       "/api/match-rooms/DUMMY/match/cpu-turn/consume",
 			wantStatus: http.StatusNotFound,
 		},
 		{
-			name:       "GET /api/match-rooms/{roomID}/match/cpu-status/consume (405)",
+			name:       "GET /api/match-rooms/{roomID}/match/cpu-turn/consume (405)",
 			method:     "GET",
-			path:       "/api/match-rooms/DUMMY/match/cpu-status/consume",
+			path:       "/api/match-rooms/DUMMY/match/cpu-turn/consume",
 			wantStatus: http.StatusMethodNotAllowed,
 		},
 		{
-			name:       "PUT /api/match-rooms/{roomID}/match/cpu-status/consume (405)",
+			name:       "PUT /api/match-rooms/{roomID}/match/cpu-turn/consume (405)",
 			method:     "PUT",
-			path:       "/api/match-rooms/DUMMY/match/cpu-status/consume",
+			path:       "/api/match-rooms/DUMMY/match/cpu-turn/consume",
 			wantStatus: http.StatusMethodNotAllowed,
 		},
 		{
-			name:       "DELETE /api/match-rooms/{roomID}/match/cpu-status/consume (405)",
+			name:       "DELETE /api/match-rooms/{roomID}/match/cpu-turn/consume (405)",
 			method:     "DELETE",
-			path:       "/api/match-rooms/DUMMY/match/cpu-status/consume",
+			path:       "/api/match-rooms/DUMMY/match/cpu-turn/consume",
 			wantStatus: http.StatusMethodNotAllowed,
 		},
 		{
@@ -346,7 +346,7 @@ func TestHTTPRouting(t *testing.T) {
 				req.Header.Set("Content-Type", "application/json")
 			}
 			if strings.Contains(tt.name, "turn-commands") || strings.Contains(tt.name, "reset") || strings.Contains(tt.name, "resolve") ||
-				strings.Contains(tt.name, "cpu-status") ||
+				strings.Contains(tt.name, "cpu-turn") ||
 				strings.Contains(tt.name, "surrender") || strings.Contains(tt.name, "rematch") ||
 				(tt.method == http.MethodDelete && strings.HasSuffix(tt.path, "/match")) {
 				req.Header.Set("Authorization", "Bearer dummy-token")
@@ -419,5 +419,20 @@ func TestStartTurnRouteRemoved(t *testing.T) {
 
 	if got, want := rr.Code, http.StatusNotFound; got != want {
 		t.Errorf("POST start-turn status = %d, want %d", got, want)
+	}
+}
+
+func TestOldCPUConsumeRouteRemoved(t *testing.T) {
+	roomID, tokens, s := createTestRoom(t)
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(s))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/match-rooms/"+roomID+"/match/cpu-status/consume", nil)
+	req.Header.Set("Authorization", "Bearer "+tokens[0])
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if got, want := rr.Code, http.StatusNotFound; got != want {
+		t.Errorf("POST old CPU consume route status = %d, want %d", got, want)
 	}
 }
