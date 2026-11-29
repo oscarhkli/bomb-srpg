@@ -10,7 +10,7 @@ import (
 func TestMatch_ResetTurn(t *testing.T) {
 	unitID := NewUnitID(1, 0)
 	m := Match{
-		TrueState: &GameState{
+		trueState: &GameState{
 			Turn: 1,
 			Units: map[UnitID]*Unit{
 				unitID: {HP: 5},
@@ -18,7 +18,7 @@ func TestMatch_ResetTurn(t *testing.T) {
 		},
 		PlaybackLog: []GameEvent{UnitMoved{UnitID: 16, From: Coordinate{X: 1, Y: 2}, To: Coordinate{X: 1, Y: 3}}},
 	}
-	m.WorkingState = m.TrueState.DeepCopy()
+	m.WorkingState = m.trueState.DeepCopy()
 
 	m.WorkingState.Units[unitID].HP = 2
 	m.WorkingState.Units[unitID].HasMoved = true
@@ -28,8 +28,8 @@ func TestMatch_ResetTurn(t *testing.T) {
 	if m.WorkingState.Units[unitID].HP != 5 || m.WorkingState.Units[unitID].HasMoved {
 		t.Errorf("Rollback invariant broken: uncommitted unit action still exists in WorkingState after reset!")
 	}
-	if m.TrueState.Units[unitID].HP != 5 || m.WorkingState.Units[unitID].HasMoved {
-		t.Errorf("CRITICAL POINTER LEAK: Sandbox action permanently corrupted your master TrueState checkpoint!")
+	if m.trueState.Units[unitID].HP != 5 || m.WorkingState.Units[unitID].HasMoved {
+		t.Errorf("CRITICAL POINTER LEAK: Sandbox action permanently corrupted your master trueState checkpoint!")
 	}
 	if len(m.PlaybackLog) > 0 {
 		t.Errorf("Rollback invariant broken: playbackLog still exists after reset!")
@@ -39,7 +39,7 @@ func TestMatch_ResetTurn(t *testing.T) {
 func TestMatch_SubmitAction_AllowResetTurn(t *testing.T) {
 	unitID := NewUnitID(1, 0)
 	m := Match{
-		TrueState: &GameState{
+		trueState: &GameState{
 			Turn: 1,
 			Units: map[UnitID]*Unit{
 				unitID: {Position: Coordinate{1, 0}},
@@ -49,7 +49,7 @@ func TestMatch_SubmitAction_AllowResetTurn(t *testing.T) {
 			AllowResetTurn: true,
 		},
 	}
-	m.WorkingState = m.TrueState.DeepCopy()
+	m.WorkingState = m.trueState.DeepCopy()
 	m.WorkingState.Units[unitID].Position = Coordinate{10, 100}
 
 	event := UnitMoved{UnitID: unitID, From: Coordinate{1, 0}, To: Coordinate{10, 100}}
@@ -60,15 +60,15 @@ func TestMatch_SubmitAction_AllowResetTurn(t *testing.T) {
 		t.Errorf("Expected PlaybackLog to capture and retain the submitted event payload successfully")
 	}
 
-	if reflect.DeepEqual(m.TrueState, m.WorkingState) {
-		t.Error("Expected TrueState not to be overridden by Working state, got overridden")
+	if reflect.DeepEqual(m.trueState, m.WorkingState) {
+		t.Error("Expected trueState not to be overridden by Working state, got overridden")
 	}
 }
 
 func TestMatch_SubmitAction_DisallowResetTurn(t *testing.T) {
 	unitID := NewUnitID(1, 0)
 	m := Match{
-		TrueState: &GameState{
+		trueState: &GameState{
 			Turn: 1,
 			Units: map[UnitID]*Unit{
 				unitID: {Position: Coordinate{1, 0}},
@@ -78,7 +78,7 @@ func TestMatch_SubmitAction_DisallowResetTurn(t *testing.T) {
 			AllowResetTurn: false,
 		},
 	}
-	m.WorkingState = m.TrueState.DeepCopy()
+	m.WorkingState = m.trueState.DeepCopy()
 	m.WorkingState.Units[unitID].Position = Coordinate{10, 100}
 
 	event := UnitMoved{UnitID: unitID, From: Coordinate{1, 0}, To: Coordinate{10, 100}}
@@ -89,8 +89,8 @@ func TestMatch_SubmitAction_DisallowResetTurn(t *testing.T) {
 		t.Errorf("Expected PlaybackLog to capture and retain the submitted event payload successfully")
 	}
 
-	if !reflect.DeepEqual(m.TrueState, m.WorkingState) {
-		t.Error("Expected TrueState to be overridden by Working state, got not overridden")
+	if !reflect.DeepEqual(m.trueState, m.WorkingState) {
+		t.Error("Expected trueState to be overridden by Working state, got not overridden")
 	}
 }
 
@@ -485,7 +485,7 @@ func TestMatch_BeginTurn_NotTriggeringSuddenDeath(t *testing.T) {
 
 	t.Run("turn limit not exceed yet", func(t *testing.T) {
 		m := newTestMatch(3, 3)
-		m.TrueState.Turn = 100
+		m.trueState.Turn = 100
 		m.WorkingState.Turn = 100
 		m.WorkingState.ActiveTeam = 2
 		m.WorkingState.Units[u1] = &Unit{ID: u1, Team: 1, HP: 1, Position: Coordinate{0, 0}, Type: king, Role: RoleKing}
@@ -523,7 +523,7 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 
 	t.Run("stage has many available tiles", func(t *testing.T) {
 		m := newTestMatch(4, 3)
-		m.TrueState.Turn = 101
+		m.trueState.Turn = 101
 
 		m.WorkingState.Units[u1] = &Unit{ID: u1, Team: 1, HP: 1, Position: Coordinate{0, 0}, Type: king, Role: RoleKing}
 		m.WorkingState.Units[u2] = &Unit{ID: u2, Team: 2, HP: 1, Position: Coordinate{0, 1}, Type: king, Role: RoleKing}
@@ -557,7 +557,7 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 
 	t.Run("stage has many 1 available tile", func(t *testing.T) {
 		m := newTestMatch(1, 9)
-		m.TrueState.Turn = 101
+		m.trueState.Turn = 101
 		bombID := NewBombID(100, 1, u1)
 		m.WorkingState.Units[u1] = &Unit{ID: u1, Team: 1, HP: 1, Position: Coordinate{0, 0}, Type: king, Role: RoleKing}
 		m.WorkingState.Units[u2] = &Unit{ID: u2, Team: 2, HP: 1, Position: Coordinate{0, 1}, Type: king, Role: RoleKing}
@@ -597,7 +597,7 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 
 	t.Run("stage has no available tile", func(t *testing.T) {
 		m := newTestMatch(1, 5)
-		m.TrueState.Turn = 101
+		m.trueState.Turn = 101
 		m.WorkingState.Units[u1] = &Unit{ID: u1, Team: 1, HP: 1, Position: Coordinate{0, 0}, Type: king, Role: RoleKing}
 		m.WorkingState.Units[u2] = &Unit{ID: u2, Team: 2, HP: 1, Position: Coordinate{0, 1}, Type: king, Role: RoleKing}
 		m.WorkingState.Units[u3] = &Unit{ID: u3, Team: 1, HP: 1, Position: Coordinate{0, 3}, Type: fighter}
@@ -728,13 +728,13 @@ func TestMatch_ResolveTurn_TimelineSystemTransitions(t *testing.T) {
 
 		m.ResolveTurn()
 
-		if m.TrueState.Turn != 2 {
-			t.Errorf("TrueState clock failed to advance! Got turn %d, want 2", m.TrueState.Turn)
+		if m.trueState.Turn != 2 {
+			t.Errorf("trueState clock failed to advance! Got turn %d, want 2", m.trueState.Turn)
 		}
 
-		promotedUnit, exists := m.TrueState.Units[u1]
+		promotedUnit, exists := m.trueState.Units[u1]
 		if !exists {
-			t.Fatal("Master Promotion Error: Sandbox mutations missing from TrueState history after commit!")
+			t.Fatal("Master Promotion Error: Sandbox mutations missing from trueState history after commit!")
 		}
 		if promotedUnit.HP != 2 {
 			t.Errorf("Data Corruption: Expected promoted unit HP = 2, found %d", promotedUnit.HP)
@@ -772,7 +772,7 @@ func TestMatch_BeginTurn(t *testing.T) {
 			t.Helper()
 			m := newTestMatchWithTeams(t, std1, std2)
 			m.GameCfg.MaxTurns = maxTurns
-			m.TrueState.Turn = turn
+			m.trueState.Turn = turn
 			m.WorkingState.Turn = turn
 
 			return m
@@ -890,7 +890,7 @@ func TestMatch_BeginTurn(t *testing.T) {
 			}
 
 			checkState(t, "WorkingState", m.WorkingState, tt.wantBombs)
-			checkState(t, "TrueState", m.TrueState, tt.wantBombs)
+			checkState(t, "trueState", m.trueState, tt.wantBombs)
 
 			m.ResetTurn()
 
@@ -920,7 +920,7 @@ func scribbleMatch(m *Match) {
 	m.WinnerTeamID = 1
 	m.GameCfg.P1Slots[0].Archetype = "scribbled"
 	scribbleAffected(m.PlaybackLog[0])
-	for _, gs := range []*GameState{m.TrueState, m.WorkingState} {
+	for _, gs := range []*GameState{m.trueState, m.WorkingState} {
 		gs.Turn += 100
 		gs.Grid[0][0].OccupantID += 77
 		for _, unit := range gs.Units {
@@ -962,8 +962,8 @@ func TestMatch_Clone_SharesNoMemory(t *testing.T) {
 	t.Run("nil and empty slices stay as they are", func(t *testing.T) {
 		m := newCloneFixture(t)
 		m.PlaybackLog = []GameEvent{}
-		m.TrueState.TurnCommands = nil
-		m.TrueState.TurnStartEvents = []GameEvent{}
+		m.trueState.TurnCommands = nil
+		m.trueState.TurnStartEvents = []GameEvent{}
 		m.WorkingState.TurnCommands = []TurnCommand{}
 		m.WorkingState.TurnStartEvents = nil
 		if got := m.Clone(); !reflect.DeepEqual(got, m) {

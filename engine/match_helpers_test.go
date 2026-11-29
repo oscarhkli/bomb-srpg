@@ -30,7 +30,7 @@ func newTestMatch(width, height int) *Match {
 		},
 		PlaybackLog: []GameEvent{},
 	}
-	m.TrueState = m.WorkingState.DeepCopy()
+	m.trueState = m.WorkingState.DeepCopy()
 
 	return m
 }
@@ -148,7 +148,7 @@ func newTestMatchWithTeams(t *testing.T, p1, p2 teamFormation) *Match {
 	buildTeam(1, 0, p1)
 	buildTeam(2, 1, p2)
 
-	m.TrueState = m.WorkingState.DeepCopy()
+	m.trueState = m.WorkingState.DeepCopy()
 
 	return m
 }
@@ -165,7 +165,7 @@ func newCloneFixture(t *testing.T) *Match {
 		t.Fatalf("InitGame() error = %v", err)
 	}
 	m.PlaybackLog = []GameEvent{BombExploded{BombID: 1, Position: Coordinate{X: 1, Y: 2}, AffectedPositions: []Coordinate{{X: 7, Y: 7}}}}
-	for _, gs := range []*GameState{m.TrueState, m.WorkingState} {
+	for _, gs := range []*GameState{m.trueState, m.WorkingState} {
 		gs.Bombs[900] = &Bomb{ID: 900, OwnerID: 1, Position: Coordinate{X: 3, Y: 3}, Range: 2, Countdown: 1}
 		gs.SoftBlocks[900] = &SoftBlock{ID: 900, Position: Coordinate{X: 4, Y: 4}}
 		gs.TurnCommands = []TurnCommand{NewMoveCommand(1, Coordinate{X: 2, Y: 2})}
