@@ -133,6 +133,12 @@ linters:
         - stdlib
         - 'bomb-srpg/server/api\.\w+ResponseObject$'
         - 'bomb-srpg/engine\.(GameEvent|TurnCommand)$'
+    gocritic:
+      enabled-checks:
+        - ruleguard
+      settings:
+        ruleguard:
+          rules: ${base-path}/gorules/rules.go
     gochecksumtype:
       default-signifies-exhaustive: false
     errcheck:
@@ -173,6 +179,14 @@ linters:
         linters:
           - goconst
           - mnd
+      - path: engine/game_test\.go
+        linters:
+          - gocritic
+        text: ruleguard
+      - path: server/openapi_wire_test\.go
+        linters:
+          - gocritic
+        text: ruleguard
       - path: engine/
         linters:
           - gosec
