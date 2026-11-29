@@ -1909,7 +1909,7 @@ describe('MatchScene', () => {
       expect(mockScene.cameras.main.fadeIn).toHaveBeenCalledWith(200);
     });
 
-    it('a Prologue Match (vsCpu) shows Return to Title and fadeTransitions to TitleScene, deleting the match concurrently (p4-spec009 AC 14)', async () => {
+    it('a Prologue Match (vsCpu) shows Return to Title and fadeTransitions to TitleScene, deleting the match concurrently', async () => {
       vi.mocked(getMatchConfig).mockResolvedValue(makeCfg({ vsCpu: true }));
       let resolveDelete: () => void = () => undefined;
       vi.mocked(deleteMatch).mockReturnValue(
