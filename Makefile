@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := test
-.PHONY: fmt vet test test-race bench lint shell-lint pre-push install-hooks coverage build-server run-server web-dev web-format web-typecheck web-test web-lint web-build web-e2e image-smoke web-coverage gen-spec-index gen gen-check
+.PHONY: fmt vet test test-race bench lint test-package-lint shell-lint pre-push install-hooks coverage build-server run-server web-dev web-format web-typecheck web-test web-lint web-build web-e2e image-smoke web-coverage gen-spec-index gen gen-check
 
 fmt:
 	go fmt ./...
@@ -16,8 +16,11 @@ test-race: vet
 bench: vet
 	go test -run '^$$' -bench=. -benchmem -count=3 ./cmd/srpg-web/... ./cpu/... ./engine/... ./room/... ./server/...
 
-lint:
+lint: test-package-lint
 	golangci-lint run ./cmd/... ./cpu/... ./engine/... ./room/... ./server/...
+
+test-package-lint:
+	@if git grep --untracked -l '^package .*_test$$' -- '*.go'; then echo 'use package foo, not foo_test'; exit 1; fi
 
 shell-lint:
 	shellcheck scripts/*.sh

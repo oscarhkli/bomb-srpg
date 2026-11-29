@@ -40,6 +40,7 @@ linters:
     - ireturn
     # style and comments
     - errname
+    - forbidigo
     - gocritic
     - godoclint
     - godot
@@ -112,6 +113,18 @@ linters:
           deny:
             - pkg: bomb-srpg/cmd
               desc: only cmd composes packages
+        assertions:
+          files:
+            - "**/*_test.go"
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: no assertion libraries, compare and call t.Fatalf
+            - pkg: github.com/onsi/gomega
+              desc: no assertion libraries, compare and call t.Fatalf
+    forbidigo:
+      forbid:
+        - pattern: ^time\.Sleep$
+          msg: never sleep to wait on a goroutine, wait on a channel or sync primitive
     ireturn:
       allow:
         - anon
@@ -138,6 +151,7 @@ linters:
       rules:
         - name: receiver-naming
         - name: unused-parameter
+        - name: var-naming
   exclusions:
     rules:
       - path: _test\.go
@@ -148,7 +162,13 @@ linters:
           - goconst
           - mnd
           - noctx
+      - path: _test\.go
+        linters:
           - revive
+        text: unused-parameter
+      - path-except: _test\.go
+        linters:
+          - forbidigo
       - path: engine/presets\.go
         linters:
           - goconst

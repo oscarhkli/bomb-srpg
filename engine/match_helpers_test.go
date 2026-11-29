@@ -76,12 +76,12 @@ func (m *Match) addUnit(team, idx int, archetype Archetype, role UnitRole, pos C
 	}
 }
 
-func (m *Match) addBomb(counter int, owner UnitID, pos Coordinate, range_, cd int) {
+func (m *Match) addBomb(counter int, owner UnitID, pos Coordinate, blastRange, cd int) {
 	b := &Bomb{
 		ID:        NewBombID(1, counter, owner),
 		OwnerID:   owner,
 		Position:  pos,
-		Range:     range_,
+		Range:     blastRange,
 		Countdown: cd,
 	}
 	m.WorkingState.Bombs[b.ID] = b
