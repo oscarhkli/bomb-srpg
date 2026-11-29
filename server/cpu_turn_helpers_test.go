@@ -35,7 +35,7 @@ func (d *recordingDecider) decide(gs *engine.GameState) ([]engine.TurnCommand, e
 
 func vsCPUGameCfg() engine.GameCfg {
 	gameCfg := validGameCfg()
-	gameCfg.VSCpu = true
+	gameCfg.VsCPU = true
 	return gameCfg
 }
 

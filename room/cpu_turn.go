@@ -41,7 +41,7 @@ type CPUStatus struct {
 }
 
 func cpuToMove(match *engine.Match) bool {
-	return match.GameCfg.VSCpu && match.WinnerTeamID == 0 && match.WorkingState.ActiveTeam == engine.Team2
+	return match.GameCfg.VsCPU && match.WinnerTeamID == 0 && match.WorkingState.ActiveTeam == engine.Team2
 }
 
 func (r *Room) launchCPUTurnIfDueLocked() (run func()) {

@@ -225,7 +225,7 @@ func TestWireConfigBytes(t *testing.T) {
 		{
 			"slots and no test overrides",
 			engine.GameCfg{
-				VSCpu: true, StagePreset: "Plain", MaxTurns: 7, AllowResetTurn: true,
+				VsCPU: true, StagePreset: "Plain", MaxTurns: 7, AllowResetTurn: true,
 				P1Slots:             []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Fighter", Role: engine.RoleNormal}},
 				P2Slots:             []engine.TeamSlot{{Archetype: "Boss", Role: engine.RoleBoss}},
 				GlobalSpeedOverride: 9,

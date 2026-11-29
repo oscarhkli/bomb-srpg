@@ -220,7 +220,7 @@ type TeamSlot struct {
 }
 
 type GameCfg struct {
-	VSCpu       bool
+	VsCPU       bool
 	StagePreset string
 	P1Slots     []TeamSlot
 	P2Slots     []TeamSlot

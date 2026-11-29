@@ -154,7 +154,7 @@ func TestRoom_ConsumeCPU_LaunchesCPUTurn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gameCfg := validGameCfg()
-			gameCfg.VSCpu = tt.vsCPU
+			gameCfg.VsCPU = tt.vsCPU
 			if tt.maxTurns != 0 {
 				gameCfg.MaxTurns = tt.maxTurns
 			}
