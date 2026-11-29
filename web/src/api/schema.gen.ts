@@ -124,7 +124,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/match-rooms/{roomID}/match/cpu-status/consume": {
+    "/api/match-rooms/{roomID}/match/cpu-turn/consume": {
         parameters: {
             query?: never;
             header?: never;
@@ -133,8 +133,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read and clear the CPU turn status */
-        post: operations["consumeCpuStatus"];
+        /**
+         * Start the CPU turn and collect its result
+         * @description The first call, when the CPU is due to move, starts the CPU's turn. Every call returns the turn phase with the plan and resolve events. The call that finds the phase Ready returns the events and resets the phase to Idle.
+         */
+        post: operations["consumeCpuTurn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -462,7 +465,7 @@ export interface components {
             success: boolean;
             playerTokens: string[];
         };
-        CpuStatusResponse: {
+        CpuTurnResponse: {
             turnPhase: components["schemas"]["CPUTurnPhase"];
             planGameEvents: components["schemas"]["GameEvent"][];
             resolveTurnGameEvents: components["schemas"]["GameEvent"][];
@@ -685,7 +688,7 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
-    consumeCpuStatus: {
+    consumeCpuTurn: {
         parameters: {
             query?: never;
             header?: never;
@@ -702,7 +705,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CpuStatusResponse"];
+                    "application/json": components["schemas"]["CpuTurnResponse"];
                 };
             };
             401: components["responses"]["Error"];

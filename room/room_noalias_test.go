@@ -110,15 +110,15 @@ func TestRoom_NoAlias(t *testing.T) {
 		}
 	})
 
-	t.Run("ConsumeCPU", func(t *testing.T) {
-		covered["ConsumeCPU"] = true
+	t.Run("ConsumeCPUTurn", func(t *testing.T) {
+		covered["ConsumeCPUTurn"] = true
 		f := cpuReadyFixture(t)
-		status, err := f.r.ConsumeCPU(f.tokens[0])
+		status, err := f.r.ConsumeCPUTurn(f.tokens[0])
 		if err != nil {
-			t.Fatalf("ConsumeCPU() error = %v", err)
+			t.Fatalf("ConsumeCPUTurn() error = %v", err)
 		}
 		if status.Phase != TurnPhaseReady {
-			t.Fatalf("ConsumeCPU() phase = %v, want %v", status.Phase, TurnPhaseReady)
+			t.Fatalf("ConsumeCPUTurn() phase = %v, want %v", status.Phase, TurnPhaseReady)
 		}
 
 		scribbleEvents(t, status.Plan)

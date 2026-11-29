@@ -150,10 +150,15 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
-  /api/match-rooms/{roomID}/match/cpu-status/consume:
+  /api/match-rooms/{roomID}/match/cpu-turn/consume:
     post:
-      operationId: consumeCpuStatus
-      summary: Read and clear the CPU turn status
+      operationId: consumeCpuTurn
+      summary: Start the CPU turn and collect its result
+      description: >-
+        The first call, when the CPU is due to move, starts the CPU's turn.
+        Every call returns the turn phase with the plan and resolve events.
+        The call that finds the phase Ready returns the events and resets the
+        phase to Idle.
       security:
         - playerToken: []
       parameters:
@@ -164,7 +169,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CpuStatusResponse'
+                $ref: '#/components/schemas/CpuTurnResponse'
         '401':
           $ref: '#/components/responses/Error'
         '404':
@@ -733,7 +738,7 @@ components:
           items:
             type: string
       required: [success, playerTokens]
-    CpuStatusResponse:
+    CpuTurnResponse:
       type: object
       additionalProperties: false
       properties:

@@ -12,7 +12,7 @@ import type {
   AllowedTilesResponse,
   GameCfg,
   Catalog,
-  CpuStatusResponse,
+  CpuTurnResponse,
   ResolveTurnResponse,
 } from './types';
 
@@ -129,10 +129,10 @@ export async function getMatchState(): Promise<GameState> {
   );
 }
 
-export async function consumeCpuStatus(): Promise<CpuStatusResponse> {
+export async function consumeCpuTurn(): Promise<CpuTurnResponse> {
   const roomID = requireRoomId();
   return unwrap(
-    await api.POST('/api/match-rooms/{roomID}/match/cpu-status/consume', {
+    await api.POST('/api/match-rooms/{roomID}/match/cpu-turn/consume', {
       params: { path: { roomID } },
       headers: authHeaders(),
     })

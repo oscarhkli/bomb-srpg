@@ -237,7 +237,7 @@ func (h *Handler) SubmitTurnCommand(ctx context.Context, request api.SubmitTurnC
 	return api.SubmitTurnCommand200JSONResponse(mapSlice(gameEvents, wireGameEvent)), nil
 }
 
-func (h *Handler) ConsumeCPUStatus(ctx context.Context, request api.ConsumeCPUStatusRequestObject) (api.ConsumeCPUStatusResponseObject, error) {
+func (h *Handler) ConsumeCPUTurn(ctx context.Context, request api.ConsumeCPUTurnRequestObject) (api.ConsumeCPUTurnResponseObject, error) {
 	token, err := tokenFromContext(ctx)
 	if err != nil {
 		return nil, err
@@ -246,12 +246,12 @@ func (h *Handler) ConsumeCPUStatus(ctx context.Context, request api.ConsumeCPUSt
 	if err != nil {
 		return nil, err
 	}
-	status, err := rm.ConsumeCPU(token)
+	status, err := rm.ConsumeCPUTurn(token)
 	if err != nil {
 		return nil, err
 	}
-	h.Logger.Debug("consume cpu status", "roomID", request.RoomID, "turnPhase", status.Phase, "planGameEvents", status.Plan, "resolveTurnGameEvents", status.Resolve)
-	return api.ConsumeCPUStatus200JSONResponse{
+	h.Logger.Debug("consume cpu turn", "roomID", request.RoomID, "turnPhase", status.Phase, "planGameEvents", status.Plan, "resolveTurnGameEvents", status.Resolve)
+	return api.ConsumeCPUTurn200JSONResponse{
 		TurnPhase:             api.CPUTurnPhase(status.Phase.String()),
 		PlanGameEvents:        mapSlice(status.Plan, wireGameEvent),
 		ResolveTurnGameEvents: mapSlice(status.Resolve, wireGameEvent),

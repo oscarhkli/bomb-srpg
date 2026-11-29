@@ -86,11 +86,11 @@ func newCPUTurnHandlerRoom(t *testing.T, opts ...Option) (string, [2]string, *Se
 	return roomID, tokens, s, NewHandler(s)
 }
 
-func consumeCPUPhase(t *testing.T, s *ServerStateManager, roomID, token string) (room.CPUTurnPhase, []engine.GameEvent) {
+func consumeCPUTurnPhase(t *testing.T, s *ServerStateManager, roomID, token string) (room.CPUTurnPhase, []engine.GameEvent) {
 	t.Helper()
-	status, err := mustRoom(t, s, roomID).ConsumeCPU(token)
+	status, err := mustRoom(t, s, roomID).ConsumeCPUTurn(token)
 	if err != nil {
-		t.Fatalf("ConsumeCPU() error = %v", err)
+		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
 	return status.Phase, status.Plan
 }
