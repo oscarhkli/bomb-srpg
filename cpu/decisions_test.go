@@ -3,10 +3,8 @@ package cpu
 import (
 	"bomb-srpg/engine"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -828,6 +826,20 @@ func TestDecide_IdleAllyDoesNotEndRound(t *testing.T) {
 	}
 }
 
+func failedUnits(err error) []engine.UnitID {
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return nil
+	}
+	var ids []engine.UnitID
+	for _, e := range joined.Unwrap() {
+		if ue, ok := errors.AsType[unitError](e); ok {
+			ids = append(ids, ue.id)
+		}
+	}
+	return ids
+}
+
 func TestDecide_SkippedUnitFailureKeepsOtherUnitsCommands(t *testing.T) {
 	gs := newTestGameState(9, 2)
 	corridorWithBreakthrough(gs)
@@ -843,8 +855,8 @@ func TestDecide_SkippedUnitFailureKeepsOtherUnitsCommands(t *testing.T) {
 	if len(cmds) == 0 {
 		t.Errorf("Decide() = no commands, want the commands of the units that did not fail")
 	}
-	if want := fmt.Sprintf("%#x", broken.ID); !strings.Contains(err.Error(), want) {
-		t.Errorf("Decide() error = %q, want it to name unit %s", err, want)
+	if got := failedUnits(err); !slices.Contains(got, broken.ID) {
+		t.Errorf("Decide() failed units = %#x, want it to name unit %#x", got, broken.ID)
 	}
 }
 
@@ -862,8 +874,8 @@ func TestDecide_ReturnsErrorWhenActiveTeamIsNotCPU(t *testing.T) {
 		t.Errorf("Decide() = %+v, want no commands", cmds)
 	}
 	for _, fighter := range []*engine.Unit{fighter1, fighter2} {
-		if want := fmt.Sprintf("%#x", fighter.ID); !strings.Contains(err.Error(), want) {
-			t.Errorf("Decide() error = %q, want it to name unit %s", err, want)
+		if got := failedUnits(err); !slices.Contains(got, fighter.ID) {
+			t.Errorf("Decide() failed units = %#x, want it to name unit %#x", got, fighter.ID)
 		}
 	}
 }
@@ -878,8 +890,8 @@ func TestDecide_ReturnsErrorWhenAllyDesynced(t *testing.T) {
 	if !errors.Is(err, engine.ErrDesynced) {
 		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrDesynced)
 	}
-	if want := fmt.Sprintf("%#x", fighter1.ID); !strings.Contains(err.Error(), want) {
-		t.Errorf("Decide() error = %q, want it to name unit %s", err, want)
+	if got := failedUnits(err); !slices.Contains(got, fighter1.ID) {
+		t.Errorf("Decide() failed units = %#x, want it to name unit %#x", got, fighter1.ID)
 	}
 	if len(cmds) == 0 {
 		t.Fatal("Decide() = no commands, want the healthy ally's plan")
