@@ -188,12 +188,12 @@ func createSuddenDeathRoom(t *testing.T, opts ...Option) (string, [2]string, *Se
 	return roomID, tokens, s, h
 }
 
-func TestHandleConsumeCPUStatus(t *testing.T) {
+func TestHandleConsumeCPUTurn(t *testing.T) {
 	cpuUnitID := engine.NewUnitID(2, 0)
 
 	consume := func(t *testing.T, h *Handler, roomID, token string) *httptest.ResponseRecorder {
 		t.Helper()
-		return doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/cpu-status/consume", "", token)
+		return doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/cpu-turn/consume", "", token)
 	}
 
 	readyCPUTurn := func(t *testing.T) (string, [2]string, *Handler) {
@@ -220,7 +220,7 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 			t.Errorf("Handler returned wrong content type: got %v want %v", contentType, expectedHeader)
 		}
 
-		var response api.CPUStatusResponse
+		var response api.CPUTurnResponse
 		if err := json.UnmarshalRead(rr.Body, &response); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
 		}
@@ -232,7 +232,7 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 			t.Errorf("Expected the CPU unit's move in planGameEvents, got %#v", response.PlanGameEvents)
 		}
 
-		var again api.CPUStatusResponse
+		var again api.CPUTurnResponse
 		if err := json.UnmarshalRead(consume(t, h, roomID, playerTokens[0]).Body, &again); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
 		}
@@ -256,7 +256,7 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 
 		body := rr.Body.Bytes()
 
-		var response api.CPUStatusResponse
+		var response api.CPUTurnResponse
 		if err := json.Unmarshal(body, &response); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
 		}
@@ -290,7 +290,7 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
 		}
-		var response api.CPUStatusResponse
+		var response api.CPUTurnResponse
 		if err := json.UnmarshalRead(rr.Body, &response); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
 		}
@@ -300,7 +300,7 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 	})
 
 	testRouteFailures(t, failureRoute{
-		pattern: "POST /api/match-rooms/{roomID}/match/cpu-status/consume",
+		pattern: "POST /api/match-rooms/{roomID}/match/cpu-turn/consume",
 		cases:   failRoom | failMatch | failMissingAuth | failInvalidToken | failRoomNoToken,
 	})
 
@@ -309,7 +309,7 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 
 		testEncodeFailure(t, routedMux(h),
 			func() *http.Request {
-				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/match/cpu-status/consume", nil)
+				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/match/cpu-turn/consume", nil)
 				req.Header.Set("Content-Type", "application/json")
 				req.Header.Set("Authorization", "Bearer "+playerTokens[0])
 				return req
@@ -319,8 +319,8 @@ func TestHandleConsumeCPUStatus(t *testing.T) {
 
 func TestHandleResolveTurn_DuringCPUTurn(t *testing.T) {
 	roomID, playerTokens, s, h := newCPUTurnHandlerRoom(t, WithSpawner(holdCPUTurn(t).spawn))
-	if _, err := mustRoom(t, s, roomID).ConsumeCPU(playerTokens[0]); err != nil {
-		t.Fatalf("ConsumeCPUStatus() error = %v", err)
+	if _, err := mustRoom(t, s, roomID).ConsumeCPUTurn(playerTokens[0]); err != nil {
+		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
 
 	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", playerTokens[1])

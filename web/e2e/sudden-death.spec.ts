@@ -20,7 +20,7 @@ import { MATCH_SUMMARY_BUTTON_LABEL, RESET_BUTTON_LABEL } from '../src/constants
 import {
   SYSTEM_OWNER_ID,
   type Bomb,
-  type CpuStatusResponse,
+  type CpuTurnResponse,
   type GameEvent,
   type GameState,
 } from '../src/api/types';
@@ -59,11 +59,11 @@ test('VS CPU sudden death: hazards are drawn once per turn through the first CPU
   expect(final.drawn).toBe(last.bombs.length);
   expect(final.containers).toBe(final.drawn);
 
-  const consumed = await request.post(`/api/match-rooms/${room}/match/cpu-status/consume`, {
+  const consumed = await request.post(`/api/match-rooms/${room}/match/cpu-turn/consume`, {
     headers: { Authorization: `Bearer ${tokens[0]}` },
   });
   expect(consumed.ok()).toBe(true);
-  expect(((await consumed.json()) as CpuStatusResponse).turnPhase).toBe('TurnPhaseIdle');
+  expect(((await consumed.json()) as CpuTurnResponse).turnPhase).toBe('TurnPhaseIdle');
 });
 
 test('hot-seat sudden death drops the hazards once per turn, after the cutscene starts', async ({

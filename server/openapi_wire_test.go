@@ -331,7 +331,7 @@ func (r *openAPIRig) staticCases() {
 		{http.MethodPost, "/rematch", nil, false},
 		{http.MethodDelete, "/match", nil, false},
 		{http.MethodPost, "/match/turn-commands", move, true},
-		{http.MethodPost, "/match/cpu-status/consume", nil, false},
+		{http.MethodPost, "/match/cpu-turn/consume", nil, false},
 		{http.MethodPost, "/match/reset", nil, true},
 		{http.MethodPost, "/match/resolve", nil, true},
 		{http.MethodPost, "/match/surrender", surrender, true},
@@ -355,7 +355,7 @@ func (r *openAPIRig) staticCases() {
 		{method: http.MethodDelete, path: gone + "/match", auth: bearer("x")},
 		{method: http.MethodGet, path: gone + "/match/state"},
 		{method: http.MethodPost, path: gone + "/match/turn-commands", auth: bearer("x"), body: move},
-		{method: http.MethodPost, path: gone + "/match/cpu-status/consume", auth: bearer("x")},
+		{method: http.MethodPost, path: gone + "/match/cpu-turn/consume", auth: bearer("x")},
 		{method: http.MethodPost, path: gone + "/match/reset", auth: bearer("x")},
 		{method: http.MethodPost, path: gone + "/match/resolve", auth: bearer("x")},
 		{method: http.MethodPost, path: gone + "/match/surrender", auth: bearer("x"), body: surrender},
@@ -461,7 +461,7 @@ func (r *openAPIRig) vsCPU() {
 	tokens := r.startMatch(room, cfg)
 	r.do(call{method: http.MethodPost, path: room + "/match/resolve", auth: bearer(tokens[0])}, http.StatusOK)
 
-	consume := call{method: http.MethodPost, path: room + "/match/cpu-status/consume", auth: bearer(tokens[0])}
+	consume := call{method: http.MethodPost, path: room + "/match/cpu-turn/consume", auth: bearer(tokens[0])}
 	var status struct {
 		TurnPhase string `json:"turnPhase"`
 	}

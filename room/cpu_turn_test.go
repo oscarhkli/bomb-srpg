@@ -120,15 +120,15 @@ func TestRoom_CPUTurnAbandons_NotCPUsTurn(t *testing.T) {
 	if got := *f.decides; got != 0 {
 		t.Errorf("Decide calls = %d, want 0", got)
 	}
-	status, err := f.r.ConsumeCPU(f.tokens[0])
+	status, err := f.r.ConsumeCPUTurn(f.tokens[0])
 	if err != nil {
-		t.Fatalf("ConsumeCPU() error = %v", err)
+		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
 	if status.Phase != TurnPhaseReady {
-		t.Errorf("ConsumeCPU() phase = %v, want %v", status.Phase, TurnPhaseReady)
+		t.Errorf("ConsumeCPUTurn() phase = %v, want %v", status.Phase, TurnPhaseReady)
 	}
 	if len(status.Plan) != 0 || len(status.Resolve) != 0 {
-		t.Errorf("ConsumeCPU() events = %+v and %+v, want none", status.Plan, status.Resolve)
+		t.Errorf("ConsumeCPUTurn() events = %+v and %+v, want none", status.Plan, status.Resolve)
 	}
 }
 

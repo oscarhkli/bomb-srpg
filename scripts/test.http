@@ -107,8 +107,8 @@ Authorization: Bearer {{token1}}
   "teamId": 1
 }
 
-### Consume CPU Status
-POST {{baseUrl}}/api/match-rooms/{{roomId}}/match/cpu-status/consume
+### Consume CPU Turn
+POST {{baseUrl}}/api/match-rooms/{{roomId}}/match/cpu-turn/consume
 Content-Type: application/json
 Authorization: Bearer {{token1}}
 

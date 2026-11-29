@@ -12,7 +12,7 @@ import {
   surrender,
   rematch,
   deleteMatch,
-  consumeCpuStatus,
+  consumeCpuTurn,
 } from '../api/client';
 import TurnCommandPanel from '../ui/TurnCommandPanel';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -53,7 +53,7 @@ import type {
   BombID,
   BombPlacedEvent,
   Coordinate,
-  CpuStatusResponse,
+  CpuTurnResponse,
   GameCfg,
   GameEvent,
   GameState,
@@ -67,7 +67,7 @@ import type {
 } from '../api/types';
 
 type CpuPollResult =
-  { ok: true; status: CpuStatusResponse } | { ok: false; reason: 'timeout' | 'idle' | 'error' };
+  { ok: true; status: CpuTurnResponse } | { ok: false; reason: 'timeout' | 'idle' | 'error' };
 
 export interface MatchSceneData {
   roomId: string;
@@ -235,7 +235,7 @@ export default class MatchScene extends Phaser.Scene {
         }
         isCpuTurn = true;
         this.interactionsEnabled = false;
-        const pollPromise = this.pollCpuStatus(gen);
+        const pollPromise = this.pollCpuTurn(gen);
         void bannerDone.then(() => {
           if (gen === this.generation) {
             void this.runCpuTurn(pollPromise, gen);
@@ -272,15 +272,15 @@ export default class MatchScene extends Phaser.Scene {
     });
   }
 
-  private async pollCpuStatus(gen: number): Promise<CpuPollResult> {
+  private async pollCpuTurn(gen: number): Promise<CpuPollResult> {
     const startedAt = Date.now();
     let attempt = 0;
     for (;;) {
-      let resp: CpuStatusResponse;
+      let resp: CpuTurnResponse;
       try {
-        resp = await consumeCpuStatus();
+        resp = await consumeCpuTurn();
       } catch (err) {
-        console.error('consumeCpuStatus() failed during a CPU turn', err);
+        console.error('consumeCpuTurn() failed during a CPU turn', err);
         return { ok: false, reason: 'error' };
       }
       if (gen !== this.generation) {
@@ -290,7 +290,7 @@ export default class MatchScene extends Phaser.Scene {
         return { ok: true, status: resp };
       }
       if (resp.turnPhase === 'TurnPhaseIdle') {
-        console.error('consumeCpuStatus() returned TurnPhaseIdle during a CPU turn');
+        console.error('consumeCpuTurn() returned TurnPhaseIdle during a CPU turn');
         return { ok: false, reason: 'idle' };
       }
       if (Date.now() - startedAt >= CPU_POLL_BUDGET_MS) {

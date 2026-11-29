@@ -173,25 +173,25 @@ func TestRoom_Obligations(t *testing.T) {
 		}
 	})
 
-	t.Run("ConsumeCPU", func(t *testing.T) {
-		covered["ConsumeCPU"] = true
+	t.Run("ConsumeCPUTurn", func(t *testing.T) {
+		covered["ConsumeCPUTurn"] = true
 		t.Run("wrong token is rejected", func(t *testing.T) {
 			f := humanFixture(t)
-			if _, err := f.r.ConsumeCPU("x"); !errors.Is(err, ErrInvalidToken) {
+			if _, err := f.r.ConsumeCPUTurn("x"); !errors.Is(err, ErrInvalidToken) {
 				t.Errorf("error = %v, want %v", err, ErrInvalidToken)
 			}
 		})
 		t.Run("either team's token is accepted", func(t *testing.T) {
 			f := humanFixture(t)
 			for i, token := range f.tokens {
-				if _, err := f.r.ConsumeCPU(token); err != nil {
+				if _, err := f.r.ConsumeCPUTurn(token); err != nil {
 					t.Errorf("team %d token: error = %v, want nil", i+1, err)
 				}
 			}
 		})
 		t.Run("match missing is reported before the token check", func(t *testing.T) {
 			f := newFixture()
-			if _, err := f.r.ConsumeCPU("x"); !errors.Is(err, ErrMatchNotFound) {
+			if _, err := f.r.ConsumeCPUTurn("x"); !errors.Is(err, ErrMatchNotFound) {
 				t.Errorf("error = %v, want %v", err, ErrMatchNotFound)
 			}
 		})

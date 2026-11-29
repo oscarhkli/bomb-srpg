@@ -8,7 +8,7 @@ import {
   createMatchRoom,
   createMatch,
   getMatchState,
-  consumeCpuStatus,
+  consumeCpuTurn,
   submitTurnCommand,
   resetTurn,
   resolveTurn,
@@ -27,7 +27,7 @@ import type {
   TurnCommand,
   StagePreset,
   Catalog,
-  CpuStatusResponse,
+  CpuTurnResponse,
   ResolveTurnResponse,
 } from './types';
 
@@ -310,8 +310,8 @@ describe('api.ts', () => {
     });
   });
 
-  describe('consumeCpuStatus', () => {
-    const fixture: CpuStatusResponse = {
+  describe('consumeCpuTurn', () => {
+    const fixture: CpuTurnResponse = {
       turnPhase: 'TurnPhaseReady',
       planGameEvents: [
         { type: 'unitMoved', unitId: unitID(1), from: { x: 1, y: 0 }, to: { x: 1, y: 1 } },
@@ -329,12 +329,12 @@ describe('api.ts', () => {
     it('should POST with auth and return events', async () => {
       reply(200, fixture);
 
-      const result = await consumeCpuStatus();
+      const result = await consumeCpuTurn();
 
       expect(result).toEqual(fixture);
       expect(await sent()).toEqual({
         method: 'POST',
-        path: '/api/match-rooms/test-room-123/match/cpu-status/consume',
+        path: '/api/match-rooms/test-room-123/match/cpu-turn/consume',
         query: '',
         authorization: AUTH,
         contentType: null,
@@ -345,7 +345,7 @@ describe('api.ts', () => {
     it('should throw ApiError on failure', async () => {
       reply(401, 'invalid player token');
 
-      const error = await consumeCpuStatus().catch((e: unknown) => e);
+      const error = await consumeCpuTurn().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).status).toBe(401);
     });
