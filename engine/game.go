@@ -33,7 +33,7 @@ func InitGame(gameCfg GameCfg) (*Match, error) {
 	}
 
 	m := &Match{
-		TrueState:    gameState,
+		trueState:    gameState,
 		WorkingState: gameState.DeepCopy(),
 		GameCfg:      gameCfg,
 	}

@@ -25,9 +25,7 @@ func arrangedMatch(arrangements ...matchArrangement) Option {
 }
 
 func cpuTurnPending(match *engine.Match) error {
-	match.WorkingState.Turn = 2
-	match.WorkingState.ActiveTeam = 2
-	match.TrueState = match.WorkingState.DeepCopy()
+	match.ResolveTurn()
 	return nil
 }
 
