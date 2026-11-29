@@ -121,13 +121,13 @@ Every resolution event carries `position` — the tile the event happened on —
 
 `position` answers *where*; the id answers *which*. A consumer identifies an event's subject by `bombId` / `unitId` / `softBlockId`, never by its tile. One occupant per tile makes a coordinate look like a usable key, but that only holds for a single instant: once a bomb can move, a tile vacated by one bomb and refilled by another maps to two different bombs inside one turn.
 
-Without this, a client can only place an effect by looking the subject up in its own copy of the board. That copy is refreshed from `/state` after each human command, but a CPU turn offers no such moment — the server has resolved the turn before `consumeCpuTurn()` answers, so `/state` returns the board after the explosions rather than before them.
+Without this, a client can only place an effect by looking the subject up in its own copy of the board. That copy is refreshed from `/state` after each human command, but a CPU turn offers no such moment — the server has resolved the turn before `consumeCpuStatus()` answers, so `/state` returns the board after the explosions rather than before them.
 
 #### Polling for the CPU's turn
 
-Once `startTurn()` resolves and `gameCfg.vsCpu && gameState.activeTeam === 2`, start calling `consumeCpuTurn()`. This runs **concurrently** with the `SuddenDeathCutscene → TurnBanner` rendering. The rendering owns the clock, the polling owns the data, and neither waits on the other.
+Once `startTurn()` resolves and `gameCfg.vsCpu && gameState.activeTeam === 2`, start calling `consumeCpuStatus()`. This runs **concurrently** with the `SuddenDeathCutscene → TurnBanner` rendering. The rendering owns the clock, the polling owns the data, and neither waits on the other.
 
-`consumeCpuTurn()` typically does not return until the CPU has finished planning, so it behaves as a short long-poll and the first call usually answers `TurnPhaseReady`. `TurnPhasePlanning` is still possible and must be retried. Poll accordingly:
+`consumeCpuStatus()` typically does not return until the CPU has finished planning, so it behaves as a short long-poll and the first call usually answers `TurnPhaseReady`. `TurnPhasePlanning` is still possible and must be retried. Poll accordingly:
 
 - Fire the first call immediately, not after a delay.
 - On `TurnPhasePlanning`, retry with backoff: `250ms → 500ms → 1s → 2s`, capped at 2s.
@@ -165,7 +165,7 @@ The recovery `getMatchState()` has no separate timeout — if the CPU turn is st
 
 A surfaced `turn` unchanged error is terminal. No retry affordance is offered: the recovery `getMatchState()` already waits out a still-running CPU turn, so reaching this branch means the turn finished without advancing — a repeated poll or fetch has nothing new to observe. The Player sees the error over the last-rendered board and cannot act; the match does not continue from here.
 
-Do not force-end the match on a poll timeout. The CPU's moves are committed to `TrueState` before `consumeCpuTurn()` can ever see them, so a lost batch is cosmetic, not a desync.
+Do not force-end the match on a poll timeout. The CPU's moves are committed to `TrueState` before `consumeCpuStatus()` can ever see them, so a lost batch is cosmetic, not a desync.
 
 #### `TurnPhaseIdle` is an error, not a fallback
 

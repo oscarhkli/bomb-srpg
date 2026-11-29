@@ -112,8 +112,6 @@ func applyPlan(match *engine.Match, plan []engine.TurnCommand) error {
 	return nil
 }
 
-// ConsumeCPUTurn returns the CPU turn phase and events, and resets a Ready phase to Idle.
-// It launches the CPU turn first if one is due.
 func (r *Room) ConsumeCPUTurn(token string) (CPUTurnResult, error) {
 	status, run, err := r.takeCPUTurn(token)
 	if run != nil {
