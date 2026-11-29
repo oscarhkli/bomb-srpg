@@ -157,3 +157,7 @@ linters:
         linters:
           - gosec
         text: "G404"
+
+formatters:
+  enable:
+    - gofmt
