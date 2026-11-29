@@ -74,11 +74,11 @@ interface Answer<T> {
   response: Response;
 }
 
-function unwrap<T>({ data, error, response }: Answer<T>): T {
+function unwrap<TWire, TResult extends TWire>({ data, error, response }: Answer<TWire>): TResult {
   if (error !== undefined || data === undefined) {
     throw new ApiError(response.status, String(error ?? ''));
   }
-  return data;
+  return data as TResult;
 }
 
 function unwrapVoid({ error, response }: Answer<undefined>): void {
