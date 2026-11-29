@@ -660,8 +660,8 @@ func TestInitGame_AllGood(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected game initialization to succeed, got error: %v", err)
 	}
-	if match.TrueState == match.WorkingState {
-		t.Errorf("Expected TrueState and WorkingState to be different instances, but they are the same")
+	if match.trueState == match.WorkingState {
+		t.Errorf("Expected trueState and WorkingState to be different instances, but they are the same")
 	}
 	if !reflect.DeepEqual(match.GameCfg, gameCfg) {
 		t.Errorf("Expected GameCfg to be preserved in Match, got %+v", match.GameCfg)

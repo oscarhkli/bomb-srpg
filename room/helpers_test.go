@@ -82,9 +82,7 @@ func (h *captureHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *captureHandler) WithGroup(string) slog.Handler { return h }
 
 func cpuTurnPending(match *engine.Match) error {
-	match.WorkingState.Turn = 2
-	match.WorkingState.ActiveTeam = 2
-	match.TrueState = match.WorkingState.DeepCopy()
+	match.ResolveTurn()
 	return nil
 }
 

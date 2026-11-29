@@ -248,7 +248,7 @@ type GameState struct {
 
 type Match struct {
 	GameCfg      GameCfg
-	TrueState    *GameState
+	trueState    *GameState
 	WorkingState *GameState
 	// events since the last ResolveTurn
 	PlaybackLog []GameEvent

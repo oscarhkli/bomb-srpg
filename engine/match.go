@@ -7,7 +7,7 @@ import (
 )
 
 func (m *Match) ResetTurn() {
-	m.WorkingState = m.TrueState.DeepCopy()
+	m.WorkingState = m.trueState.DeepCopy()
 	m.PlaybackLog = nil
 }
 
@@ -15,7 +15,7 @@ func (m *Match) submitAction(evt GameEvent) {
 	m.PlaybackLog = append(m.PlaybackLog, cloneGameEvent(evt))
 
 	if !m.GameCfg.AllowResetTurn {
-		m.TrueState = m.WorkingState.DeepCopy()
+		m.trueState = m.WorkingState.DeepCopy()
 	}
 }
 
@@ -28,7 +28,7 @@ func (m *Match) Surrender(teamID int) []GameEvent {
 
 	m.PlaybackLog = nil
 	m.WorkingState.TurnStartEvents = nil
-	m.TrueState.TurnStartEvents = nil
+	m.trueState.TurnStartEvents = nil
 
 	return []GameEvent{
 		MatchEnded{WinnerTeamID: m.WinnerTeamID},
@@ -196,7 +196,7 @@ func (m *Match) beginTurn() {
 	m.WorkingState.TurnStartEvents = nil
 
 	if m.WinnerTeamID == 0 && m.evaluateVictoryConditions() == matchInProgress {
-		if m.TrueState.Turn <= m.GameCfg.MaxTurns {
+		if m.trueState.Turn <= m.GameCfg.MaxTurns {
 			m.WorkingState.InSuddenDeath = false
 		} else {
 			m.WorkingState.InSuddenDeath = true
@@ -206,7 +206,7 @@ func (m *Match) beginTurn() {
 		}
 	}
 
-	m.TrueState = m.WorkingState.DeepCopy()
+	m.trueState = m.WorkingState.DeepCopy()
 }
 
 func (m *Match) injectSuddenDeathHazards() {
@@ -255,7 +255,7 @@ func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent
 		}
 	}
 
-	m.TrueState = m.WorkingState.DeepCopy()
+	m.trueState = m.WorkingState.DeepCopy()
 
 	resolveTurnGameEvents = make([]GameEvent, len(m.PlaybackLog))
 	copy(resolveTurnGameEvents, m.PlaybackLog)
@@ -483,7 +483,7 @@ func (m *Match) Clone() *Match {
 	clone := *m
 	clone.GameCfg.P1Slots = slices.Clone(m.GameCfg.P1Slots)
 	clone.GameCfg.P2Slots = slices.Clone(m.GameCfg.P2Slots)
-	clone.TrueState = m.TrueState.DeepCopy()
+	clone.trueState = m.trueState.DeepCopy()
 	clone.WorkingState = m.WorkingState.DeepCopy()
 	clone.PlaybackLog = cloneGameEvents(m.PlaybackLog)
 	return &clone
