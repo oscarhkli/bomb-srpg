@@ -4,7 +4,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -43,7 +42,7 @@ func TestMatch_CommandPlaceBomb(t *testing.T) {
 		m := newTestMatch(2, 2)
 
 		gameEvents, err := m.CommandPlaceBomb(NewUnitID(3, 3), validTarget)
-		if err == nil || !strings.Contains(err.Error(), "does not exist") {
+		if !errors.Is(err, ErrUnitNotFound) {
 			t.Fatalf("expected propagated not-found error, got %v", err)
 		}
 		if len(gameEvents) != 0 {
@@ -62,7 +61,7 @@ func TestGameState_PlaceBomb(t *testing.T) {
 		target        Coordinate
 		setupState    func() *GameState
 		wantErr       bool
-		errContains   string
+		errIs         error
 		verifyResults func(t *testing.T, gs *GameState, evt BombPlaced)
 	}
 
@@ -80,8 +79,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 			setupState: func() *GameState {
 				return newTestMatch(2, 2).WorkingState
 			},
-			wantErr:     true,
-			errContains: "unit 0x33 does not exist",
+			wantErr: true,
+			errIs:   ErrUnitNotFound,
 		},
 		{
 			name:   "Failure: Unit is dead",
@@ -92,8 +91,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				gs.Units[deadUnitID] = &Unit{ID: deadUnitID, HP: 0, Team: 1, Position: origin}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x12 is dead",
+			wantErr: true,
+			errIs:   ErrUnitDead,
 		},
 		{
 			name:   "Failure: Wrong team turn",
@@ -109,8 +108,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 not active team",
+			wantErr: true,
+			errIs:   ErrNotActiveTeam,
 		},
 		{
 			name:   "Failure: Data corruption - unit out of bounds",
@@ -126,8 +125,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 out of bounds",
+			wantErr: true,
+			errIs:   ErrOutOfBounds,
 		},
 		{
 			name:   "Failure: Grid data desync",
@@ -144,8 +143,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantNone}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 desynced at",
+			wantErr: true,
+			errIs:   ErrDesynced,
 		},
 		{
 			name:   "Failure: Unit has used up all bombs",
@@ -164,8 +163,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantUnit, OccupantID: int64(validUnitID)}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 out of bombs",
+			wantErr: true,
+			errIs:   ErrOutOfBombs,
 		},
 		{
 			name:   "Failure: Target out of placement range",
@@ -185,8 +184,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantUnit, OccupantID: int64(validUnitID)}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "target out of bomb range",
+			wantErr: true,
+			errIs:   ErrOutOfBombRange,
 		},
 		{
 			name:   "Failure: Illegal target",
@@ -211,8 +210,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantUnit, OccupantID: int64(validUnitID)}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "can only place on plain terrain",
+			wantErr: true,
+			errIs:   ErrInvalidLanding,
 		},
 		{
 			name:   "Failure: Unit has used skill in the turn",
@@ -237,8 +236,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantUnit, OccupantID: int64(validUnitID)}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 already used skill this turn",
+			wantErr: true,
+			errIs:   ErrAlreadyUsedSkill,
 		},
 		{
 			name:   "Success: Bomb placed successfully",
@@ -339,8 +338,8 @@ func TestGameState_PlaceBomb(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("PlaceBomb() error = %v, wantErr %v", err, tt.wantErr)
 			}
-			if err != nil && !strings.Contains(err.Error(), tt.errContains) {
-				t.Errorf("expected error containing %q, got %q", tt.errContains, err.Error())
+			if err != nil && !errors.Is(err, tt.errIs) {
+				t.Errorf("expected error %v, got %v", tt.errIs, err)
 			}
 			if tt.verifyResults != nil {
 				tt.verifyResults(t, gs, evt)
@@ -357,10 +356,10 @@ func TestGameState_IsLandingLegal_OccupantBomb(t *testing.T) {
 	}
 
 	tests := []struct {
-		name          string
-		pos           Coordinate
-		expectError   bool
-		errorContains string
+		name        string
+		pos         Coordinate
+		expectError bool
+		errIs       error
 	}{
 		{
 			name:        "Success: Within bound, TerrainPlain, on OccupantNone",
@@ -368,22 +367,22 @@ func TestGameState_IsLandingLegal_OccupantBomb(t *testing.T) {
 			expectError: false,
 		},
 		{
-			name:          "Failure: Out of bound",
-			pos:           Coordinate{100, 0},
-			expectError:   true,
-			errorContains: "out of bounds",
+			name:        "Failure: Out of bound",
+			pos:         Coordinate{100, 0},
+			expectError: true,
+			errIs:       ErrOutOfBounds,
 		},
 		{
-			name:          "Failure: Within bound, non-TerrainPlain",
-			pos:           Coordinate{2, 0},
-			expectError:   true,
-			errorContains: "can only place on plain terrain",
+			name:        "Failure: Within bound, non-TerrainPlain",
+			pos:         Coordinate{2, 0},
+			expectError: true,
+			errIs:       ErrInvalidLanding,
 		},
 		{
-			name:          "Failure: Within bound, TerrainPlain, on non-OccupantNone",
-			pos:           Coordinate{1, 0},
-			expectError:   true,
-			errorContains: "cell occupied by",
+			name:        "Failure: Within bound, TerrainPlain, on non-OccupantNone",
+			pos:         Coordinate{1, 0},
+			expectError: true,
+			errIs:       ErrCellOccupied,
 		},
 	}
 
@@ -392,8 +391,8 @@ func TestGameState_IsLandingLegal_OccupantBomb(t *testing.T) {
 			err := state.IsLandingLegal(tt.pos, OccupantBomb)
 
 			if tt.expectError {
-				if !strings.Contains(err.Error(), tt.errorContains) {
-					t.Errorf("Expected error to contain '%s', got '%s'", tt.errorContains, err.Error())
+				if !errors.Is(err, tt.errIs) {
+					t.Errorf("Expected error %v, got %v", tt.errIs, err)
 				}
 				return
 			}

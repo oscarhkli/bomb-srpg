@@ -33,9 +33,9 @@ func (d *recordingDecider) decide(gs *engine.GameState) ([]engine.TurnCommand, e
 	return d.plan(gs, call), d.err
 }
 
-func vsCpuGameCfg() engine.GameCfg {
+func vsCPUGameCfg() engine.GameCfg {
 	gameCfg := validGameCfg()
-	gameCfg.VSCpu = true
+	gameCfg.VsCPU = true
 	return gameCfg
 }
 
@@ -97,6 +97,6 @@ func consumeCPUTurnPhase(t *testing.T, s *ServerStateManager, roomID, token stri
 
 func newCPUTurnRoom(t *testing.T, opts ...Option) (string, [2]string, *ServerStateManager) {
 	t.Helper()
-	roomID, tokens, s := createTestRoomWithCfg(t, vsCpuGameCfg(), append([]Option{arrangedMatch(cpuTurnPending)}, opts...)...)
+	roomID, tokens, s := createTestRoomWithCfg(t, vsCPUGameCfg(), append([]Option{arrangedMatch(cpuTurnPending)}, opts...)...)
 	return roomID, tokens, s
 }

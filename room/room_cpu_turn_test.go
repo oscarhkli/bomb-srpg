@@ -20,7 +20,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 
 	tests := []struct {
 		name           string
-		vsCpu          bool
+		vsCPU          bool
 		maxTurns       int
 		arrange        []func(*engine.Match) error
 		tokenIdx       int
@@ -32,7 +32,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 	}{
 		{
 			name:     "Plan Applied",
-			vsCpu:    true,
+			vsCPU:    true,
 			arrange:  []func(*engine.Match) error{cpuTurnPending},
 			tokenIdx: 1,
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
@@ -50,7 +50,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:     "Empty Plan",
-			vsCpu:    true,
+			vsCPU:    true,
 			arrange:  []func(*engine.Match) error{cpuTurnPending},
 			tokenIdx: 1,
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
@@ -68,7 +68,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:     "Replan On Rejection",
-			vsCpu:    true,
+			vsCPU:    true,
 			arrange:  []func(*engine.Match) error{cpuTurnPending},
 			tokenIdx: 1,
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
@@ -89,7 +89,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:     "Replan Cap Exhausted",
-			vsCpu:    true,
+			vsCPU:    true,
 			arrange:  []func(*engine.Match) error{cpuTurnPending},
 			tokenIdx: 1,
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
@@ -107,7 +107,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:     "Sudden Death Injected Before Planning",
-			vsCpu:    true,
+			vsCPU:    true,
 			maxTurns: 1,
 			arrange:  []func(*engine.Match) error{firstTurnResolved},
 			tokenIdx: 1,
@@ -126,7 +126,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:           "Match Ended",
-			vsCpu:          true,
+			vsCPU:          true,
 			arrange:        []func(*engine.Match) error{cpuTurnPending, matchEnded},
 			tokenIdx:       1,
 			wantCPUTurn:    false,
@@ -135,7 +135,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:           "Not VS CPU",
-			vsCpu:          false,
+			vsCPU:          false,
 			arrange:        []func(*engine.Match) error{cpuTurnPending},
 			tokenIdx:       1,
 			wantCPUTurn:    false,
@@ -144,7 +144,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		},
 		{
 			name:           "Human Turn",
-			vsCpu:          true,
+			vsCPU:          true,
 			wantCPUTurn:    false,
 			wantCalls:      0,
 			wantActiveTeam: 1,
@@ -154,7 +154,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gameCfg := validGameCfg()
-			gameCfg.VSCpu = tt.vsCpu
+			gameCfg.VsCPU = tt.vsCPU
 			if tt.maxTurns != 0 {
 				gameCfg.MaxTurns = tt.maxTurns
 			}

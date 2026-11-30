@@ -56,6 +56,9 @@ jobs:
           version: v2.15.0
           args: ./cmd/... ./cpu/... ./engine/... ./room/... ./server/...
 
+      - name: Check Go test and error style
+        run: make test-package-lint error-text-lint
+
   gen_check:
     name: "Check generated files"
     runs-on: ubuntu-24.04

@@ -143,7 +143,7 @@ func humanTurnCfg() engine.GameCfg {
 
 func vsCPUCfg() engine.GameCfg {
 	cfg := humanTurnCfg()
-	cfg.VSCpu = true
+	cfg.VsCPU = true
 	return cfg
 }
 
@@ -186,7 +186,7 @@ func cpuReadyFixture(t *testing.T) fixture {
 
 func cpuTurnCfg() engine.GameCfg {
 	cfg := validGameCfg()
-	cfg.VSCpu = true
+	cfg.VsCPU = true
 	return cfg
 }
 

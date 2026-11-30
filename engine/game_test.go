@@ -680,9 +680,8 @@ func TestInitGame_ErrorConditions(t *testing.T) {
 		t.Fatalf("Expected game initialization to fail due to invalid config, but it succeeded")
 	}
 
-	expectedErrorMessage := "invalid stage preset: stage preset 'NonExistentStage' not found"
-	if err.Error() != expectedErrorMessage {
-		t.Errorf("Expected error message '%s', got '%s'", expectedErrorMessage, err.Error())
+	if !errors.Is(err, ErrInvalidStagePreset) {
+		t.Errorf("Expected error %v, got %v", ErrInvalidStagePreset, err)
 	}
 }
 

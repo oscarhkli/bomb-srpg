@@ -3,7 +3,6 @@ package engine
 import (
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -167,7 +166,7 @@ func TestMatch_CommandMoveUnit(t *testing.T) {
 		m := newTestMatch(2, 2)
 
 		gameEvents, err := m.commandMoveUnit(NewUnitID(3, 3), validTarget)
-		if err == nil || !strings.Contains(err.Error(), "does not exist") {
+		if !errors.Is(err, ErrUnitNotFound) {
 			t.Fatalf("expected propagated not-found error, got %v", err)
 		}
 		if len(gameEvents) != 0 {
@@ -186,7 +185,7 @@ func TestGameState_MoveUnit(t *testing.T) {
 		target        Coordinate
 		setupState    func() *GameState
 		wantErr       bool
-		errContains   string
+		errIs         error
 		verifyResults func(t *testing.T, gs *GameState, evt UnitMoved)
 	}
 
@@ -204,8 +203,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 			setupState: func() *GameState {
 				return newTestMatch(2, 2).WorkingState
 			},
-			wantErr:     true,
-			errContains: "unit 0x33 does not exist",
+			wantErr: true,
+			errIs:   ErrUnitNotFound,
 		},
 		{
 			name:   "Failure: Unit is dead",
@@ -216,8 +215,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				gs.Units[deadUnitID] = &Unit{ID: deadUnitID, HP: 0, Team: 1, Position: origin}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x12 is dead",
+			wantErr: true,
+			errIs:   ErrUnitDead,
 		},
 		{
 			name:   "Failure: Wrong team turn",
@@ -233,8 +232,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 not active team",
+			wantErr: true,
+			errIs:   ErrNotActiveTeam,
 		},
 		{
 			name:   "Failure: Data corruption - unit out of bounds",
@@ -252,8 +251,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 out of bounds",
+			wantErr: true,
+			errIs:   ErrOutOfBounds,
 		},
 		{
 			name:   "Failure: Grid data desync",
@@ -270,8 +269,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantNone}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 desynced at",
+			wantErr: true,
+			errIs:   ErrDesynced,
 		},
 		{
 			name:   "Failure: Target out of moving range",
@@ -289,8 +288,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantUnit, OccupantID: int64(validUnitID)}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "target out of move range",
+			wantErr: true,
+			errIs:   ErrOutOfMoveRange,
 		},
 		{
 			name:   "Failure: Target is reachable but not landable terrain",
@@ -309,8 +308,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				gs.Grid[validTarget.Y][validTarget.X].Type = TerrainWater
 				return gs
 			},
-			wantErr:     true,
-			errContains: "invalid landing position",
+			wantErr: true,
+			errIs:   ErrInvalidLanding,
 		},
 		{
 			name:   "Failure: Unit has moved in the same turn",
@@ -329,8 +328,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 				gs.Grid[origin.Y][origin.X] = Tile{OccupantType: OccupantUnit, OccupantID: int64(validUnitID)}
 				return gs
 			},
-			wantErr:     true,
-			errContains: "unit 0x10 already moved this turn",
+			wantErr: true,
+			errIs:   ErrAlreadyMoved,
 		},
 		{
 			name:   "Success: Unit moves successfully",
@@ -386,8 +385,8 @@ func TestGameState_MoveUnit(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("MoveUnit() error = %v, wantErr %v", err, tt.wantErr)
 			}
-			if err != nil && !strings.Contains(err.Error(), tt.errContains) {
-				t.Errorf("expected error containing %q, got %q", tt.errContains, err.Error())
+			if err != nil && !errors.Is(err, tt.errIs) {
+				t.Errorf("expected error %v, got %v", tt.errIs, err)
 			}
 			if tt.verifyResults != nil {
 				tt.verifyResults(t, gs, evt)

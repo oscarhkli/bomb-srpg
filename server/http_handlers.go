@@ -505,7 +505,7 @@ func wireTeamSlot(slot engine.TeamSlot) api.TeamSlot {
 
 func wireGameCfg(cfg engine.GameCfg) api.GameCfg {
 	return api.GameCfg{
-		VsCPU:          cfg.VSCpu,
+		VsCPU:          cfg.VsCPU,
 		StagePreset:    cfg.StagePreset,
 		P1Slots:        mapSlice(cfg.P1Slots, wireTeamSlot),
 		P2Slots:        mapSlice(cfg.P2Slots, wireTeamSlot),
@@ -581,7 +581,7 @@ func engineGameCfg(cfg api.GameCfg) (engine.GameCfg, error) {
 		return engine.GameCfg{}, err
 	}
 	return engine.GameCfg{
-		VSCpu:          cfg.VsCPU,
+		VsCPU:          cfg.VsCPU,
 		StagePreset:    cfg.StagePreset,
 		P1Slots:        p1Slots,
 		P2Slots:        p2Slots,
