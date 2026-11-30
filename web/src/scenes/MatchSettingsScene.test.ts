@@ -287,7 +287,7 @@ describe('MatchSettingsScene — BackButton', () => {
     fireCameraFadeOutComplete();
   }
 
-  it('fadeTransitions to TitleScene on UnitPage 1 (p3-spec011 AC 5)', async () => {
+  it('fadeTransitions to TitleScene on UnitPage 1', async () => {
     mockCatalog();
     await bootScene();
 

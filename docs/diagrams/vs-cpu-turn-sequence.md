@@ -18,7 +18,7 @@ sequenceDiagram
     EN->>EN: begin the CPU's turn, place hazard bombs<br/>(none unless Turn > MaxTurns)
     EN-->>SV: plan + resolveTurn GameEvents (human)<br/>TrueState committed, ActiveTeam → 2
     SV->>SV: unlock room mutex
-    SV-->>FE: 200 OK, GameEvents (human)<br/>concatenated until p4-spec009
+    SV-->>FE: 200 OK, GameEvents (human)<br/>concatenated
     deactivate SV
     FE->>FE: play GameEvents (human)
 
