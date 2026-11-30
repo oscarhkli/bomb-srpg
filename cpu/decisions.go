@@ -77,7 +77,7 @@ func Decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
 			sc.actorOrigin = unit.Position
 			c, err := bestCandidateFor(sc, sandbox)
 			if err != nil {
-				errs = appendOnce(errs, unitError{id: unit.ID, err: err})
+				errs = appendOnce(errs, fmt.Errorf("unit %#x: %w", unit.ID, err))
 				continue
 			}
 			if len(c.turnCommands) == 0 {
@@ -100,20 +100,8 @@ func Decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
 	return cmds, errors.Join(errs...)
 }
 
-type unitError struct {
-	id  engine.UnitID
-	err error
-}
-
-func (e unitError) Error() string { return fmt.Sprintf("unit %#x: %v", e.id, e.err) }
-
-func (e unitError) Unwrap() error { return e.err }
-
-func appendOnce(errs []error, err unitError) []error {
-	if slices.ContainsFunc(errs, func(e error) bool {
-		var ue unitError
-		return errors.As(e, &ue) && ue.id == err.id
-	}) {
+func appendOnce(errs []error, err error) []error {
+	if slices.ContainsFunc(errs, func(e error) bool { return e.Error() == err.Error() }) {
 		return errs
 	}
 	return append(errs, err)
