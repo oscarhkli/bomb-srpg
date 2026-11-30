@@ -171,8 +171,8 @@ func humanFixture(t *testing.T) fixture {
 func planningFixture(t *testing.T) fixture {
 	t.Helper()
 	f := startedFixture(t, vsCPUCfg(), cpuTurnPending)
-	if status, err := f.r.ConsumeCPU(f.tokens[0]); err != nil || status.Phase != TurnPhasePlanning {
-		t.Fatalf("ConsumeCPU() = %v, %v, want phase Planning", status.Phase, err)
+	if status, err := f.r.ConsumeCPUTurn(f.tokens[0]); err != nil || status.Phase != TurnPhasePlanning {
+		t.Fatalf("ConsumeCPUTurn() = %v, %v, want phase Planning", status.Phase, err)
 	}
 	return f
 }
@@ -195,11 +195,11 @@ func cpuTurnFixture(t *testing.T, tweak func(*Deps)) fixture {
 	return startedFixtureWith(t, cpuTurnCfg(), tweak, cpuTurnPending)
 }
 
-func consumeCPUPhase(t *testing.T, r *Room, token string) (CPUTurnPhase, []engine.GameEvent, []engine.GameEvent) {
+func consumeCPUTurnPhase(t *testing.T, r *Room, token string) (CPUTurnPhase, []engine.GameEvent, []engine.GameEvent) {
 	t.Helper()
-	status, err := r.ConsumeCPU(token)
+	status, err := r.ConsumeCPUTurn(token)
 	if err != nil {
-		t.Fatalf("ConsumeCPU() error = %v", err)
+		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
 	return status.Phase, status.Plan, status.Resolve
 }

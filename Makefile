@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := test
-.PHONY: fmt vet test test-race bench lint test-package-lint error-text-lint shell-lint pre-push install-hooks coverage build-server run-server web-dev web-format web-typecheck web-test web-lint web-build web-e2e image-smoke web-coverage gen-spec-index gen gen-check
+.PHONY: fmt vet test test-race bench lint test-package-lint error-text-lint shell-lint pre-push install-hooks coverage build-server run-server web-dev web-format web-typecheck web-test web-lint web-build web-e2e image-smoke web-coverage gen gen-check
 
 fmt:
 	go fmt ./...
@@ -72,9 +72,6 @@ image-smoke:
 
 web-coverage: web/node_modules web-format web-typecheck
 	cd web && npm run test:run -- --coverage
-
-gen-spec-index:
-	go run scripts/gen-spec-index.go
 
 GEN_PATHS = server/api web/src/api/schema.gen.ts
 

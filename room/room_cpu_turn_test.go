@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestRoom_ConsumeCPU_LaunchesCPUTurn(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 	humanUnitID := engine.NewUnitID(1, 0)
 	cpuUnitID := engine.NewUnitID(2, 0)
 
@@ -166,12 +166,12 @@ func TestRoom_ConsumeCPU_LaunchesCPUTurn(t *testing.T) {
 			if tt.wantCPUTurn {
 				wantPhase, wantHeld = TurnPhasePlanning, 1
 			}
-			phase, planGameEvents, resolveTurnGameEvents := consumeCPUPhase(t, f.r, f.tokens[tt.tokenIdx])
+			phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[tt.tokenIdx])
 			if phase != wantPhase {
-				t.Errorf("ConsumeCPU() phase = %v, want %v", phase, wantPhase)
+				t.Errorf("ConsumeCPUTurn() phase = %v, want %v", phase, wantPhase)
 			}
 			if len(planGameEvents) != 0 || len(resolveTurnGameEvents) != 0 {
-				t.Errorf("ConsumeCPU() events = %#v and %#v, want none", planGameEvents, resolveTurnGameEvents)
+				t.Errorf("ConsumeCPUTurn() events = %#v and %#v, want none", planGameEvents, resolveTurnGameEvents)
 			}
 			if got := held.count(); got != wantHeld {
 				t.Errorf("held CPU turns = %d, want %d", got, wantHeld)
@@ -179,9 +179,9 @@ func TestRoom_ConsumeCPU_LaunchesCPUTurn(t *testing.T) {
 
 			if tt.wantCPUTurn {
 				held.runNext(t)
-				phase, planGameEvents, _ = consumeCPUPhase(t, f.r, f.tokens[tt.tokenIdx])
+				phase, planGameEvents, _ = consumeCPUTurnPhase(t, f.r, f.tokens[tt.tokenIdx])
 				if phase != TurnPhaseReady {
-					t.Errorf("ConsumeCPU() after the turn phase = %v, want %v", phase, TurnPhaseReady)
+					t.Errorf("ConsumeCPUTurn() after the turn phase = %v, want %v", phase, TurnPhaseReady)
 				}
 			}
 
@@ -198,7 +198,7 @@ func TestRoom_ConsumeCPU_LaunchesCPUTurn(t *testing.T) {
 	}
 }
 
-func TestRoom_ConsumeCPU_StaleReadyDropped(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_StaleReadyDropped(t *testing.T) {
 	cpuUnitID := engine.NewUnitID(2, 0)
 	posA, posB := engine.Coordinate{X: 4, Y: 1}, engine.Coordinate{X: 3, Y: 1}
 
@@ -211,14 +211,14 @@ func TestRoom_ConsumeCPU_StaleReadyDropped(t *testing.T) {
 	}}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
-	consumeCPUPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	f.held.runNext(t)
 
 	if _, _, err := f.r.Resolve(f.tokens[0]); err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
 
-	phase, planGameEvents, resolveTurnGameEvents := consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if phase != TurnPhasePlanning {
 		t.Fatalf("launching consume phase = %v, want %v", phase, TurnPhasePlanning)
 	}
@@ -230,7 +230,7 @@ func TestRoom_ConsumeCPU_StaleReadyDropped(t *testing.T) {
 	}
 
 	f.held.runNext(t)
-	phase, planGameEvents, _ = consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, _ = consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if phase != TurnPhaseReady {
 		t.Fatalf("phase after the second turn = %v, want %v", phase, TurnPhaseReady)
 	}
@@ -250,15 +250,15 @@ func TestRoom_ConsumeCPU_StaleReadyDropped(t *testing.T) {
 	}
 }
 
-func TestRoom_ConsumeCPU_ClearsResolveEvents(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_ClearsResolveEvents(t *testing.T) {
 	cpuUnitID := engine.NewUnitID(2, 0)
 	decider := &recordingDecider{plan: moveThenBombPlan(t, cpuUnitID, engine.Coordinate{X: 4, Y: 1})}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
-	consumeCPUPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	f.held.runNext(t)
 
-	phase, _, resolveTurnGameEvents := consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, _, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if phase != TurnPhaseReady {
 		t.Fatalf("phase after the turn = %v, want %v", phase, TurnPhaseReady)
 	}
@@ -266,7 +266,7 @@ func TestRoom_ConsumeCPU_ClearsResolveEvents(t *testing.T) {
 		t.Fatal("Expected the placed bomb to tick in the resolve events, got none")
 	}
 
-	phase, planAgain, resolveAgain := consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if phase != TurnPhaseIdle {
 		t.Errorf("second consume phase = %v, want %v", phase, TurnPhaseIdle)
 	}
@@ -275,12 +275,12 @@ func TestRoom_ConsumeCPU_ClearsResolveEvents(t *testing.T) {
 	}
 }
 
-func TestRoom_ConsumeCPU_InvalidToken(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_InvalidToken(t *testing.T) {
 	decider := &recordingDecider{}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
-	if _, err := f.r.ConsumeCPU("wrong"); !errors.Is(err, ErrInvalidToken) {
-		t.Fatalf("ConsumeCPU() error = %v, want %v", err, ErrInvalidToken)
+	if _, err := f.r.ConsumeCPUTurn("wrong"); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("ConsumeCPUTurn() error = %v, want %v", err, ErrInvalidToken)
 	}
 
 	if got := f.held.count(); got != 0 {
@@ -291,12 +291,12 @@ func TestRoom_ConsumeCPU_InvalidToken(t *testing.T) {
 	}
 }
 
-func TestRoom_ConsumeCPU_LaunchesOnce(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_LaunchesOnce(t *testing.T) {
 	decider := &recordingDecider{}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
 	for range 2 {
-		if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+		if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
 			t.Fatalf("phase = %v, want %v", phase, TurnPhasePlanning)
 		}
 	}
@@ -360,7 +360,7 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 			}
 			f := startedFixtureWith(t, cpuTurnCfg(), withDecide(decider.decide), firstCPUTurnPending)
 
-			if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+			if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
 				t.Fatalf("launching consume phase = %v, want %v", phase, TurnPhasePlanning)
 			}
 			tt.act(t, f)
@@ -370,16 +370,16 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 				t.Errorf("Expected the abandoned turn to skip planning, got %d decide calls", got)
 			}
 
-			status, err := f.r.ConsumeCPU(f.tokens[0])
+			status, err := f.r.ConsumeCPUTurn(f.tokens[0])
 			phase, planGameEvents, resolveTurnGameEvents := status.Phase, status.Plan, status.Resolve
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("ConsumeCPU() error = %v, want %v", err, tt.wantErr)
+				t.Fatalf("ConsumeCPUTurn() error = %v, want %v", err, tt.wantErr)
 			}
 			if got, want := phase, tt.wantPhase; got != want {
-				t.Errorf("ConsumeCPU() phase = %v, want %v", got, want)
+				t.Errorf("ConsumeCPUTurn() phase = %v, want %v", got, want)
 			}
 			if len(planGameEvents) != 0 || len(resolveTurnGameEvents) != 0 {
-				t.Errorf("ConsumeCPU() events = %#v and %#v, want none", planGameEvents, resolveTurnGameEvents)
+				t.Errorf("ConsumeCPUTurn() events = %#v and %#v, want none", planGameEvents, resolveTurnGameEvents)
 			}
 		})
 	}
@@ -399,7 +399,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 		d.Spawn = func(run func()) { go run() }
 	})
 
-	if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
 		t.Fatalf("phase = %v, want %v", phase, TurnPhasePlanning)
 	}
 	select {
@@ -442,7 +442,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 	if got, want := activeTeam, 1; got != want {
 		t.Errorf("active team after the CPU turn = %d, want %d", got, want)
 	}
-	if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady {
 		t.Errorf("Expected phase %v after the CPU turn, got %v", TurnPhaseReady, phase)
 	}
 }
@@ -452,14 +452,14 @@ func TestRoom_CPUTurn_PanicReleasesRoomMutex(t *testing.T) {
 		withDecide(func(*engine.GameState) ([]engine.TurnCommand, error) { panic("decide exploded") }),
 		cpuTurnPending, bombPlacedBy(engine.NewUnitID(2, 0)))
 
-	consumeCPUPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	f.held.runNext(t)
 
 	if got, want := mustState(t, f.r).Turn, 3; got != want {
 		t.Errorf("Expected the forfeited turn to still advance to %d, got %d", want, got)
 	}
 
-	turnPhase, _, resolveTurnGameEvents := consumeCPUPhase(t, f.r, f.tokens[0])
+	turnPhase, _, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if got, want := turnPhase, TurnPhaseReady; got != want {
 		t.Errorf("Expected %v turnPhase return, got %v", want, got)
 	}
@@ -468,7 +468,7 @@ func TestRoom_CPUTurn_PanicReleasesRoomMutex(t *testing.T) {
 	}
 }
 
-func TestRoom_ConsumeCPU(t *testing.T) {
+func TestRoom_ConsumeCPUTurn(t *testing.T) {
 	unitID := engine.NewUnitID(2, 0)
 	tests := []struct {
 		name     string
@@ -483,7 +483,7 @@ func TestRoom_ConsumeCPU(t *testing.T) {
 					return []engine.TurnCommand{engine.NewMoveCommand(unitID, engine.Coordinate{X: 4, Y: 1})}
 				}}
 				f := cpuTurnFixture(t, withDecide(decider.decide))
-				consumeCPUPhase(t, f.r, f.tokens[0])
+				consumeCPUTurnPhase(t, f.r, f.tokens[0])
 				f.held.runNext(t)
 				return f.r, f.tokens[0]
 			},
@@ -497,7 +497,7 @@ func TestRoom_ConsumeCPU(t *testing.T) {
 					t.Errorf("Expected the move in planGameEvents, got %#v", planGameEvents)
 				}
 
-				phase, planAgain, resolveAgain := consumeCPUPhase(t, r, token)
+				phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, r, token)
 				if got, want := phase, TurnPhaseIdle; got != want {
 					t.Errorf("Expected the second consume to return %v, got %v", want, got)
 				}
@@ -523,7 +523,7 @@ func TestRoom_ConsumeCPU(t *testing.T) {
 					t.Errorf("Expected no events while planning, got %#v and %#v", planGameEvents, resolveTurnGameEvents)
 				}
 
-				if phase, _, _ := consumeCPUPhase(t, r, token); phase != TurnPhasePlanning {
+				if phase, _, _ := consumeCPUTurnPhase(t, r, token); phase != TurnPhasePlanning {
 					t.Errorf("Expected the second consume to stay at %v, got %v", TurnPhasePlanning, phase)
 				}
 			},
@@ -533,9 +533,9 @@ func TestRoom_ConsumeCPU(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r, token := tt.setup(t)
-			status, err := r.ConsumeCPU(token)
+			status, err := r.ConsumeCPUTurn(token)
 			if err != nil {
-				t.Fatalf("ConsumeCPU() error = %v", err)
+				t.Fatalf("ConsumeCPUTurn() error = %v", err)
 			}
 			tt.validate(t, status.Phase, status.Plan, status.Resolve, r, token)
 		})
@@ -587,10 +587,10 @@ func TestRoom_CPUTurnGate(t *testing.T) {
 				turn, team := 2, 2
 				switch phase {
 				case "Planning":
-					consumeCPUPhase(t, f.r, f.tokens[0])
+					consumeCPUTurnPhase(t, f.r, f.tokens[0])
 					wantErr = ErrCPUTurnInProgress
 				case "Ready":
-					consumeCPUPhase(t, f.r, f.tokens[0])
+					consumeCPUTurnPhase(t, f.r, f.tokens[0])
 					f.held.runNext(t)
 					callToken = f.tokens[0]
 					turn, team = 3, 1
@@ -619,9 +619,9 @@ func TestRoom_CPUTurnGate(t *testing.T) {
 func TestRoom_CPUTurnGate_NotGated(t *testing.T) {
 	f := cpuTurnFixture(t, nil)
 
-	phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if want := TurnPhasePlanning; phase != want {
-		t.Errorf("ConsumeCPU phase = %v, want %v", phase, want)
+		t.Errorf("ConsumeCPUTurn phase = %v, want %v", phase, want)
 	}
 
 	surrenderEvents, err := f.r.Surrender(1, f.tokens[0])
@@ -636,9 +636,9 @@ func TestRoom_CPUTurnGate_NotGated(t *testing.T) {
 	}
 
 	f.held.runNext(t)
-	phase, planGameEvents, resolveTurnGameEvents := consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if want := TurnPhaseReady; phase != want {
-		t.Errorf("ConsumeCPU phase after the abandoned turn = %v, want %v", phase, want)
+		t.Errorf("ConsumeCPUTurn phase after the abandoned turn = %v, want %v", phase, want)
 	}
 	if len(planGameEvents) != 0 || len(resolveTurnGameEvents) != 0 {
 		t.Errorf("Expected no events, got %#v and %#v", planGameEvents, resolveTurnGameEvents)
@@ -676,9 +676,9 @@ func TestRoom_CPUTurn_DecideError(t *testing.T) {
 				d.Logger = slog.New(h)
 			})
 
-			consumeCPUPhase(t, f.r, f.tokens[0])
+			consumeCPUTurnPhase(t, f.r, f.tokens[0])
 			f.held.runNext(t)
-			phase, planGameEvents, _ := consumeCPUPhase(t, f.r, f.tokens[0])
+			phase, planGameEvents, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 
 			if got, want := decider.calls, 1; got != want {
 				t.Errorf("decide calls = %d, want %d", got, want)
@@ -736,7 +736,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 		t.Fatal("Expected hazards at creation with MaxTurns 0")
 	}
 
-	if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
 		t.Fatalf("launching consume phase = %v, want %v", phase, TurnPhasePlanning)
 	}
 	f.held.runNext(t)
@@ -754,7 +754,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 		}
 	}
 
-	phase, planGameEvents, resolveTurnGameEvents := consumeCPUPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	if got, want := phase, TurnPhaseReady; got != want {
 		t.Errorf("Expected first consume %v, got %v", want, got)
 	}
@@ -773,7 +773,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 		}
 	}
 	for consume := 2; consume <= 3; consume++ {
-		phase, planAgain, resolveAgain := consumeCPUPhase(t, f.r, f.tokens[0])
+		phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, f.r, f.tokens[0])
 		if got, want := phase, TurnPhaseIdle; got != want {
 			t.Errorf("Expected consume %d to be %v, got %v", consume, want, got)
 		}
@@ -792,7 +792,7 @@ func TestRoom_CPUTurn_DecideScribblingOnItsStateLeavesTheMatchAlone(t *testing.T
 		return nil, nil
 	}
 	f := cpuTurnFixture(t, withDecide(scribble))
-	consumeCPUPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	f.held.runAll()
 
 	gs, err := f.r.State()
@@ -804,32 +804,32 @@ func TestRoom_CPUTurn_DecideScribblingOnItsStateLeavesTheMatchAlone(t *testing.T
 	}
 }
 
-func TestRoom_ConsumeCPU_SynchronousSpawnDoesNotDeadlock(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_SynchronousSpawnDoesNotDeadlock(t *testing.T) {
 	f := cpuTurnFixture(t, func(d *Deps) { d.Spawn = func(run func()) { run() } })
 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		consumeCPUPhase(t, f.r, f.tokens[0])
+		consumeCPUTurnPhase(t, f.r, f.tokens[0])
 	}()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("ConsumeCPU() hung: a Spawn that runs its function before returning deadlocked on the room lock")
+		t.Fatal("ConsumeCPUTurn() hung: a Spawn that runs its function before returning deadlocked on the room lock")
 	}
 
-	if phase, _, resolve := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady || len(resolve) == 0 {
-		t.Errorf("second ConsumeCPU() = phase %v with %d resolve events, want Ready with events", phase, len(resolve))
+	if phase, _, resolve := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady || len(resolve) == 0 {
+		t.Errorf("second ConsumeCPUTurn() = phase %v with %d resolve events, want Ready with events", phase, len(resolve))
 	}
 }
 
-func TestRoom_ConsumeCPU_SpawnThatDropsRunKeepsPlanning(t *testing.T) {
+func TestRoom_ConsumeCPUTurn_SpawnThatDropsRunKeepsPlanning(t *testing.T) {
 	var spawns int
 	f := cpuTurnFixture(t, func(d *Deps) { d.Spawn = func(func()) { spawns++ } })
 
 	for range 2 {
-		if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
-			t.Fatalf("ConsumeCPU() phase = %v, want %v", phase, TurnPhasePlanning)
+		if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+			t.Fatalf("ConsumeCPUTurn() phase = %v, want %v", phase, TurnPhasePlanning)
 		}
 	}
 	if spawns != 1 {
@@ -844,8 +844,8 @@ func TestRoom_ConsumeCPU_SpawnThatDropsRunKeepsPlanning(t *testing.T) {
 	if _, err := f.r.Rematch(f.tokens[0]); err != nil {
 		t.Fatalf("Rematch() error = %v", err)
 	}
-	if phase, _, _ := consumeCPUPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
-		t.Fatalf("ConsumeCPU() after Rematch phase = %v, want %v", phase, TurnPhasePlanning)
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+		t.Fatalf("ConsumeCPUTurn() after Rematch phase = %v, want %v", phase, TurnPhasePlanning)
 	}
 	if spawns != 2 {
 		t.Errorf("spawn calls after Rematch = %d, want 2", spawns)

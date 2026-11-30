@@ -5,7 +5,7 @@ import {
   SYSTEM_OWNER_ID,
   type BombID,
   type AllowedTilesRequest,
-  type CpuStatusResponse,
+  type CpuTurnResponse,
   type GameEvent,
   type GameState,
   type ResolveTurnResponse,
@@ -56,7 +56,7 @@ function stateIDs(gs: GameState): number[] {
   ];
 }
 
-function planIDs(res: CpuStatusResponse | ResolveTurnResponse): number[] {
+function planIDs(res: CpuTurnResponse | ResolveTurnResponse): number[] {
   return [...res.planGameEvents, ...res.resolveTurnGameEvents].flatMap(eventIDs);
 }
 

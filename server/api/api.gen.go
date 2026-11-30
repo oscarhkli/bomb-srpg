@@ -365,8 +365,8 @@ type Coordinate struct {
 	Y int `json:"y"`
 }
 
-// CPUStatusResponse defines model for CpuStatusResponse.
-type CPUStatusResponse struct {
+// CPUTurnResponse defines model for CpuTurnResponse.
+type CPUTurnResponse struct {
 	PlanGameEvents        []GameEvent  `json:"planGameEvents"`
 	ResolveTurnGameEvents []GameEvent  `json:"resolveTurnGameEvents"`
 	TurnPhase             CPUTurnPhase `json:"turnPhase"`
@@ -1029,9 +1029,9 @@ type ServerInterface interface {
 	// GetMatchConfig Read the config of the match
 	// (GET /api/match-rooms/{roomID}/match/config)
 	GetMatchConfig(w http.ResponseWriter, r *http.Request, roomID RoomID)
-	// ConsumeCPUStatus Read and clear the CPU turn status
-	// (POST /api/match-rooms/{roomID}/match/cpu-status/consume)
-	ConsumeCPUStatus(w http.ResponseWriter, r *http.Request, roomID RoomID)
+	// ConsumeCPUTurn Start the CPU turn and collect its result
+	// (POST /api/match-rooms/{roomID}/match/cpu-turn/consume)
+	ConsumeCPUTurn(w http.ResponseWriter, r *http.Request, roomID RoomID)
 	// ResetTurn Discard the planned commands of the turn
 	// (POST /api/match-rooms/{roomID}/match/reset)
 	ResetTurn(w http.ResponseWriter, r *http.Request, roomID RoomID)
@@ -1236,8 +1236,8 @@ func (siw *ServerInterfaceWrapper) GetMatchConfig(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// ConsumeCPUStatus operation middleware
-func (siw *ServerInterfaceWrapper) ConsumeCPUStatus(w http.ResponseWriter, r *http.Request) {
+// ConsumeCPUTurn operation middleware
+func (siw *ServerInterfaceWrapper) ConsumeCPUTurn(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1252,7 +1252,7 @@ func (siw *ServerInterfaceWrapper) ConsumeCPUStatus(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ConsumeCPUStatus(w, r, roomID)
+		siw.Handler.ConsumeCPUTurn(w, r, roomID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1546,7 +1546,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/rematch", wrapper.Rematch)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/state", wrapper.GetMatchState)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/turn-commands", wrapper.SubmitTurnCommand)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/cpu-status/consume", wrapper.ConsumeCPUStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/cpu-turn/consume", wrapper.ConsumeCPUTurn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/reset", wrapper.ResetTurn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/resolve", wrapper.ResolveTurn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/match-rooms/{roomID}/match/surrender", wrapper.Surrender)
@@ -1823,17 +1823,17 @@ func (response GetMatchConfig404TextResponse) VisitGetMatchConfigResponse(w http
 	return err
 }
 
-type ConsumeCPUStatusRequestObject struct {
+type ConsumeCPUTurnRequestObject struct {
 	RoomID RoomID `json:"roomID"`
 }
 
-type ConsumeCPUStatusResponseObject interface {
-	VisitConsumeCPUStatusResponse(w http.ResponseWriter) error
+type ConsumeCPUTurnResponseObject interface {
+	VisitConsumeCPUTurnResponse(w http.ResponseWriter) error
 }
 
-type ConsumeCPUStatus200JSONResponse CPUStatusResponse
+type ConsumeCPUTurn200JSONResponse CPUTurnResponse
 
-func (response ConsumeCPUStatus200JSONResponse) VisitConsumeCPUStatusResponse(w http.ResponseWriter) error {
+func (response ConsumeCPUTurn200JSONResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1845,9 +1845,9 @@ func (response ConsumeCPUStatus200JSONResponse) VisitConsumeCPUStatusResponse(w 
 	return err
 }
 
-type ConsumeCPUStatus401TextResponse ErrorTextResponse
+type ConsumeCPUTurn401TextResponse ErrorTextResponse
 
-func (response ConsumeCPUStatus401TextResponse) VisitConsumeCPUStatusResponse(w http.ResponseWriter) error {
+func (response ConsumeCPUTurn401TextResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
@@ -1856,9 +1856,9 @@ func (response ConsumeCPUStatus401TextResponse) VisitConsumeCPUStatusResponse(w 
 	return err
 }
 
-type ConsumeCPUStatus404TextResponse string
+type ConsumeCPUTurn404TextResponse string
 
-func (response ConsumeCPUStatus404TextResponse) VisitConsumeCPUStatusResponse(w http.ResponseWriter) error {
+func (response ConsumeCPUTurn404TextResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(404)
@@ -2194,9 +2194,9 @@ type StrictServerInterface interface {
 	// GetMatchConfig Read the config of the match
 	// (GET /api/match-rooms/{roomID}/match/config)
 	GetMatchConfig(ctx context.Context, request GetMatchConfigRequestObject) (GetMatchConfigResponseObject, error)
-	// ConsumeCPUStatus Read and clear the CPU turn status
-	// (POST /api/match-rooms/{roomID}/match/cpu-status/consume)
-	ConsumeCPUStatus(ctx context.Context, request ConsumeCPUStatusRequestObject) (ConsumeCPUStatusResponseObject, error)
+	// ConsumeCPUTurn Start the CPU turn and collect its result
+	// (POST /api/match-rooms/{roomID}/match/cpu-turn/consume)
+	ConsumeCPUTurn(ctx context.Context, request ConsumeCPUTurnRequestObject) (ConsumeCPUTurnResponseObject, error)
 	// ResetTurn Discard the planned commands of the turn
 	// (POST /api/match-rooms/{roomID}/match/reset)
 	ResetTurn(ctx context.Context, request ResetTurnRequestObject) (ResetTurnResponseObject, error)
@@ -2440,25 +2440,25 @@ func (sh *strictHandler) GetMatchConfig(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// ConsumeCPUStatus operation middleware
-func (sh *strictHandler) ConsumeCPUStatus(w http.ResponseWriter, r *http.Request, roomID RoomID) {
-	var request ConsumeCPUStatusRequestObject
+// ConsumeCPUTurn operation middleware
+func (sh *strictHandler) ConsumeCPUTurn(w http.ResponseWriter, r *http.Request, roomID RoomID) {
+	var request ConsumeCPUTurnRequestObject
 
 	request.RoomID = roomID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ConsumeCPUStatus(ctx, request.(ConsumeCPUStatusRequestObject))
+		return sh.ssi.ConsumeCPUTurn(ctx, request.(ConsumeCPUTurnRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ConsumeCPUStatus")
+		handler = middleware(handler, "ConsumeCPUTurn")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ConsumeCPUStatusResponseObject); ok {
-		if err := validResponse.VisitConsumeCPUStatusResponse(w); err != nil {
+	} else if validResponse, ok := response.(ConsumeCPUTurnResponseObject); ok {
+		if err := validResponse.VisitConsumeCPUTurnResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
