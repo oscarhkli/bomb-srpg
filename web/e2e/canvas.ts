@@ -339,8 +339,7 @@ export async function watchBombs(page: Page): Promise<void> {
         };
         const last = w.__bombWatch[w.__bombWatch.length - 1];
         if (
-          !last ||
-          last.drawn !== sample.drawn ||
+          last?.drawn !== sample.drawn ||
           last.containers !== sample.containers ||
           last.overlay !== sample.overlay
         ) {
