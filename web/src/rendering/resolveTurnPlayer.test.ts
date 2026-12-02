@@ -1,8 +1,13 @@
 import { bombID, softBlockID, unitID } from '../test/ids';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockScene, createMockGraphics, createMockText, createMockContainer } from '../test/setup';
-import { delayedCallAt, makeBombGraphics, drainDelayedCalls } from '../test/sceneHelpers';
-import { makeState, makeUnit, makeSoftBlock, plainGrid } from '../test/fixtures';
+import {
+  delayedCallAt,
+  makeBombGraphics,
+  drainDelayedCalls,
+  firstText,
+} from '../test/sceneHelpers';
+import { makeState, makeUnit, makeBomb, makeSoftBlock, plainGrid } from '../test/fixtures';
 import { occupantsMatch } from '../test/occupantsMatch';
 import type { BombID, GameEvent, GameState } from '../api/types';
 import { BLAST_SPEED_MS_PER_TILE, BLAST_DURATION_MS, FIRE_DURATION_MS } from './constants';
@@ -715,6 +720,229 @@ describe('playResolveTurnEvents — render fidelity oracle', () => {
     });
 
     expect(occupantsMatch(makeState({ grid }), new Map(), bombGraphicsById, new Map())).toBe(false);
+  });
+});
+
+describe('playResolveTurnEvents — rejection messages and precedence', () => {
+  const origin = { x: 0, y: 0 };
+  const outside = { x: 9, y: 8 };
+  const countdownEvent = (id: number, countdown: number): GameEvent => ({
+    type: 'bombCountdownUpdated',
+    bombId: bombID(id),
+    position: origin,
+    countdown,
+  });
+  const damaged = (id: number, newHp: number, position = origin): GameEvent => ({
+    type: 'unitDamaged',
+    unitId: unitID(id),
+    newHp,
+    position,
+  });
+  const died = (id: number, position = origin): GameEvent => ({
+    type: 'unitDied',
+    unitId: unitID(id),
+    position,
+  });
+  const blockDestroyed = (id: number, position = origin): GameEvent => ({
+    type: 'softBlockDestroyed',
+    softBlockId: softBlockID(id),
+    position,
+  });
+  const exploded = (position = origin, affectedPositions = [origin]): GameEvent => ({
+    type: 'bombExploded',
+    bombId: bombID(1),
+    position,
+    affectedPositions,
+  });
+
+  it.each<[string, GameEvent[], string]>([
+    [
+      'negative countdown',
+      [countdownEvent(1, -1)],
+      'bombCountdownUpdated event has an invalid countdown -1',
+    ],
+    [
+      'fractional countdown',
+      [countdownEvent(1, 1.5)],
+      'bombCountdownUpdated event has an invalid countdown 1.5',
+    ],
+    ['negative newHp', [damaged(0x21, -1)], 'unitDamaged event has an invalid newHp -1'],
+    ['fractional newHp', [damaged(0x21, 0.5)], 'unitDamaged event has an invalid newHp 0.5'],
+    [
+      'unknown bombId',
+      [countdownEvent(99, 1)],
+      'bombCountdownUpdated event references unknown bombId 99',
+    ],
+    ['unknown damaged unitId', [damaged(99, 1)], 'unitDamaged event references unknown unitId 99'],
+    ['unknown died unitId', [died(99)], 'unitDied event references unknown unitId 99'],
+    [
+      'unknown softBlockId',
+      [blockDestroyed(99)],
+      'softBlockDestroyed event references unknown softBlockId 99',
+    ],
+    [
+      'exploded position',
+      [exploded(outside)],
+      'bombExploded event has an out-of-bounds position (9, 8)',
+    ],
+    [
+      'damaged position',
+      [damaged(0x21, 1, outside)],
+      'unitDamaged event has an out-of-bounds position (9, 8)',
+    ],
+    ['died position', [died(0x21, outside)], 'unitDied event has an out-of-bounds position (9, 8)'],
+    [
+      'soft block position',
+      [blockDestroyed(20, outside)],
+      'softBlockDestroyed event has an out-of-bounds position (9, 8)',
+    ],
+    [
+      'affected position',
+      [exploded(origin, [origin, outside])],
+      'bombExploded event has an out-of-bounds affected position (9, 8)',
+    ],
+    [
+      'invalid countdown before unknown bombId',
+      [countdownEvent(99, -1)],
+      'bombCountdownUpdated event has an invalid countdown -1',
+    ],
+    [
+      'invalid newHp before unknown unitId',
+      [damaged(99, -1, outside)],
+      'unitDamaged event has an invalid newHp -1',
+    ],
+    [
+      'unknown damaged unitId before position',
+      [damaged(99, 1, outside)],
+      'unitDamaged event references unknown unitId 99',
+    ],
+    [
+      'unknown died unitId before position',
+      [died(99, outside)],
+      'unitDied event references unknown unitId 99',
+    ],
+    [
+      'unknown softBlockId before position',
+      [blockDestroyed(99, outside)],
+      'softBlockDestroyed event references unknown softBlockId 99',
+    ],
+    [
+      'exploded position before affected position',
+      [exploded(outside, [{ x: 7, y: 7 }])],
+      'bombExploded event has an out-of-bounds position (9, 8)',
+    ],
+    [
+      'the first bad event',
+      [died(98), countdownEvent(1, -1)],
+      'unitDied event references unknown unitId 98',
+    ],
+  ])('reports %s', (_name, events, message) => {
+    const onError = vi.fn();
+
+    const result = playResolveTurnEvents(events, {
+      scene: mockScene as never,
+      gameStateSnapshot: baseState({
+        units: [makeUnit({ id: unitID(0x21) })],
+        softBlocks: [makeSoftBlock({ id: softBlockID(20) })],
+      }),
+      unitSpritesById: new Map(),
+      bombGraphicsById: new Map(),
+      softBlockSpritesById: new Map(),
+      onError,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(onError.mock.calls).toEqual([[message]]);
+    expect(mockScene.time.delayedCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('playResolveTurnEvents — fire lifetime and scheduling order', () => {
+  function play(events: GameEvent[], state: GameState) {
+    return playResolveTurnEvents(events, {
+      scene: mockScene as never,
+      gameStateSnapshot: state,
+      unitSpritesById: new Map(),
+      bombGraphicsById: new Map(),
+      softBlockSpritesById: new Map(),
+      onError: vi.fn(),
+    });
+  }
+  const oneUnit = () => baseState({ units: [makeUnit({ id: unitID(0x21) })] });
+
+  it('puts out the fire on a surviving unit and resolves done', async () => {
+    const result = play(
+      [{ type: 'unitDamaged', unitId: unitID(0x21), newHp: 1, position: { x: 0, y: 0 } }],
+      oneUnit()
+    );
+
+    delayedCallAt(0)();
+    const fire = firstText();
+    drainDelayedCalls();
+
+    expect(fire.destroy).toHaveBeenCalled();
+    await expect(result.done).resolves.toBeUndefined();
+  });
+
+  it('destroys the fire together with a dying unit', () => {
+    play(
+      [
+        { type: 'unitDamaged', unitId: unitID(0x21), newHp: 0, position: { x: 0, y: 0 } },
+        { type: 'unitDied', unitId: unitID(0x21), position: { x: 0, y: 0 } },
+      ],
+      oneUnit()
+    );
+
+    delayedCallAt(0)();
+    const fire = firstText();
+    expect(fire.destroy).not.toHaveBeenCalled();
+    delayedCallAt(FIRE_DURATION_MS)();
+
+    expect(fire.destroy).toHaveBeenCalled();
+  });
+
+  it('registers timers by phase: countdowns, explosions, occupants in event order, done', () => {
+    const state = baseState({
+      grid: plainGrid(1, 5),
+      bombs: [1, 2].map(n => makeBomb({ id: bombID(n) })),
+      units: [1, 2].map(n => makeUnit({ id: unitID(n) })),
+      softBlocks: [makeSoftBlock({ id: softBlockID(20) })],
+    });
+
+    play(
+      [
+        { type: 'softBlockDestroyed', softBlockId: softBlockID(20), position: { x: 2, y: 0 } },
+        { type: 'unitDamaged', unitId: unitID(1), newHp: 1, position: { x: 1, y: 0 } },
+        {
+          type: 'bombCountdownUpdated',
+          bombId: bombID(2),
+          position: { x: 4, y: 0 },
+          countdown: 1,
+        },
+        {
+          type: 'bombExploded',
+          bombId: bombID(1),
+          position: { x: 0, y: 0 },
+          affectedPositions: [
+            { x: 1, y: 0 },
+            { x: 2, y: 0 },
+          ],
+        },
+        { type: 'unitDied', unitId: unitID(2), position: { x: 1, y: 0 } },
+      ],
+      state
+    );
+
+    const b = BLAST_SPEED_MS_PER_TILE;
+    const f = FIRE_DURATION_MS;
+    expect(mockScene.time.delayedCall.mock.calls.map(c => c[0] as number)).toEqual([
+      0,
+      0,
+      2 * b,
+      b,
+      b + f,
+      2 * b + f,
+    ]);
   });
 });
 

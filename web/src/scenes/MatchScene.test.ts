@@ -1810,6 +1810,93 @@ describe('MatchScene', () => {
       expect(consumeCpuTurn).toHaveBeenCalledTimes(2);
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
+
+    function queueCpuThenPlayer(units = [makeUnit({ id: unitID(0x21), team: 2 })]): void {
+      queueMatchStates(
+        makeState({ grid: [[plainTile(), plainTile()]], activeTeam: 2, turn: 1, units }),
+        makeState({ grid: [[plainTile(), plainTile()]], activeTeam: 1, turn: 2, units })
+      );
+    }
+
+    function queueCpuTurn(): void {
+      const units = [makeUnit({ id: unitID(0x21), team: 2 })];
+      queueMatchStates(
+        makeState({ grid: [[plainTile(), plainTile()]], activeTeam: 2, turn: 1, units })
+      );
+    }
+
+    const plannedMove = (toX: number): GameEvent => ({
+      type: 'unitMoved',
+      unitId: unitID(0x21),
+      from: { x: 0, y: 0 },
+      to: { x: toX, y: 0 },
+    });
+
+    it('reflects a planned unitMoved in the snapshot units', async () => {
+      queueCpuThenPlayer();
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
+        readyStatus({ planGameEvents: [plannedMove(1)] })
+      );
+
+      await bootScene();
+      await flush();
+      delayedCallAt(CPU_PLAN_RESOLVE_HOLD_MS)();
+      await flush();
+
+      const [, options] = vi.mocked(playResolveTurnEvents).mock.calls.at(-1)!;
+      expect(options.gameStateSnapshot.units[0]!.position).toEqual({ x: 1, y: 0 });
+    });
+
+    it('caps the poll backoff at 2000ms', async () => {
+      queueCpuThenPlayer();
+      const planning = readyStatus({ turnPhase: 'TurnPhasePlanning' });
+      const consume = vi.mocked(consumeCpuTurn).mockResolvedValue(readyStatus());
+      for (let i = 0; i < 5; i++) {
+        consume.mockResolvedValueOnce(planning);
+      }
+
+      await bootScene();
+      for (let i = 0; i < 5; i++) {
+        await flush();
+        (mockScene.time.delayedCall.mock.calls.at(-1)![1] as () => void)();
+      }
+      await flush();
+
+      expect(mockScene.time.delayedCall.mock.calls.map(c => c[0] as number)).toEqual([
+        250, 500, 1000, 2000, 2000,
+      ]);
+    });
+
+    it('stops before resolving when a planned event is out of bounds', async () => {
+      queueCpuTurn();
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
+        readyStatus({ planGameEvents: [plannedMove(9)] })
+      );
+
+      await bootScene();
+      await flush();
+      drainDelayedCalls();
+      await flush();
+
+      expect(playResolveTurnEvents).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the step wait', [plannedMove(1), plannedMove(0)], CPU_PLAN_EVENT_STEP_MS],
+      ['the resolve hold', [plannedMove(1)], CPU_PLAN_RESOLVE_HOLD_MS],
+    ])('stops when the scene shuts down during %s', async (_name, planGameEvents, waitMs) => {
+      queueCpuTurn();
+      vi.mocked(consumeCpuTurn).mockResolvedValue(readyStatus({ planGameEvents }));
+
+      await bootScene();
+      await flush();
+      expect(mockScene.time.delayedCall).toHaveBeenCalledWith(waitMs, expect.any(Function));
+      fireShutdown();
+      fireLastShutdownListener();
+      await flush();
+
+      expect(playResolveTurnEvents).not.toHaveBeenCalled();
+    });
   });
 
   describe('victory cutscene and rematch', () => {
