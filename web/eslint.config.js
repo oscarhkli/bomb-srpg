@@ -5,18 +5,35 @@ import prettier from 'eslint-config-prettier'
 import sonarjs from 'eslint-plugin-sonarjs'
 import maxCommentLines from './eslint-rules/max-comment-lines.js'
 
+const TS = ['src/**/*.ts', 'e2e/**/*.ts']
+const JS = ['eslint-rules/**/*.js']
+
+const BAN_SKIP = {
+  selector: 'MemberExpression[property.name=/^(skip|fixme)$/]',
+  message: 'Delete the journey, or prove the behaviour in a Vitest test.'
+}
+const BAN_SCREENSHOT = {
+  selector: 'MemberExpression[property.name=/^(toHaveScreenshot|toMatchSnapshot)$/]',
+  message: 'Assert user-visible state and GET /state instead of a screenshot.'
+}
+const BAN_INPUT = {
+  selector:
+    'MemberExpression[property.name=/^(mouse|touchscreen|click|dblclick|tap|dispatchEvent|dragTo|dragAndDrop)$/]',
+  message: 'Use the click helpers in e2e/canvas.ts.'
+}
+
 export default [
-  { ignores: ['src/api/schema.gen.ts'] },
+  { ignores: ['src/api/schema.gen.ts', 'e2e/test-results/**', 'e2e/playwright-report/**'] },
   { linterOptions: { noInlineConfig: true } },
   js.configs.recommended,
   ...tsPlugin.configs['flat/recommended-type-checked'],
   ...tsPlugin.configs['flat/stylistic-type-checked'],
   {
-    files: ['src/**/*.ts'],
+    files: TS,
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        project: './tsconfig.json',
+        projectService: true,
         tsconfigRootDir: import.meta.dirname
       }
     },
@@ -35,6 +52,16 @@ export default [
       'sonarjs/cognitive-complexity': ['error', 15],
       'no-inline-comments': 'error',
       'local/max-comment-lines': ['error', { max: 2 }]
+    }
+  },
+  { files: JS, ...tsPlugin.configs['flat/disable-type-checked'] },
+  {
+    files: JS,
+    plugins: { sonarjs, local: { rules: { 'max-comment-lines': maxCommentLines } } },
+    rules: {
+      'sonarjs/cognitive-complexity': ['error', 15],
+      'local/max-comment-lines': ['error', { max: 2 }],
+      'no-inline-comments': 'error'
     }
   },
   {
@@ -59,9 +86,21 @@ export default [
       ]
     }
   },
+  {
+    files: ['e2e/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_INPUT]
+    }
+  },
+  {
+    files: ['e2e/canvas.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT]
+    }
+  },
   prettier,
   {
-    files: ['src/**/*.ts'],
+    files: [...TS, ...JS],
     rules: {
       curly: ['error', 'all']
     }

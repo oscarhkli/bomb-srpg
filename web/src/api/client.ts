@@ -44,7 +44,7 @@ export function initRoom(id: string): void {
   roomId = id;
 }
 
-export function initToken(tok: string): void {
+export function initToken(tok: string | undefined): void {
   token = tok;
 }
 

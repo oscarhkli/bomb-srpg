@@ -36,19 +36,12 @@ interface BandSegment {
 }
 
 function bandSegments(totalLength: number, currentLen: number): BandSegment[] {
-  const thirdLen = totalLength / 3;
-  const boundaries = [0, thirdLen, thirdLen * 2, totalLength];
-  const colors = [BLAST_COLOR_INNER, BLAST_COLOR_MID, BLAST_COLOR_OUTER];
-
-  const segments: BandSegment[] = [];
-  for (let i = 0; i < 3; i++) {
-    const from = boundaries[i]!;
-    const to = Math.min(boundaries[i + 1]!, currentLen);
-    if (to > from) {
-      segments.push({ from, to, color: colors[i]! });
-    }
-  }
-  return segments;
+  const third = totalLength / 3;
+  return [BLAST_COLOR_INNER, BLAST_COLOR_MID, BLAST_COLOR_OUTER].flatMap((color, i) => {
+    const from = third * i;
+    const to = Math.min(third * (i + 1), currentLen);
+    return to > from ? [{ from, to, color }] : [];
+  });
 }
 
 function drawSegmentRect(
