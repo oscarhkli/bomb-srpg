@@ -136,6 +136,22 @@ describe('playResolveTurnEvents — validation', () => {
     expect(mockScene.time.delayedCall).not.toHaveBeenCalled();
   });
 
+  it('accepts an event of an unknown type', () => {
+    const onError = vi.fn();
+
+    const result = playResolveTurnEvents([{ type: 'somethingNew' } as never], {
+      scene: mockScene as never,
+      gameStateSnapshot: baseState(),
+      unitSpritesById: new Map(),
+      bombGraphicsById: new Map(),
+      softBlockSpritesById: new Map(),
+      onError,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('accepts a bombExploded whose bombId is absent from the snapshot — a CPU-turn bomb placed this same turn (AC 9)', () => {
     const onError = vi.fn();
 
@@ -858,12 +874,16 @@ describe('playResolveTurnEvents — rejection messages and precedence', () => {
 });
 
 describe('playResolveTurnEvents — fire lifetime and scheduling order', () => {
-  function play(events: GameEvent[], state: GameState) {
+  function play(
+    events: GameEvent[],
+    state: GameState,
+    bombGraphicsById = new Map<BombID, BombGraphics>()
+  ) {
     return playResolveTurnEvents(events, {
       scene: mockScene as never,
       gameStateSnapshot: state,
       unitSpritesById: new Map(),
-      bombGraphicsById: new Map(),
+      bombGraphicsById,
       softBlockSpritesById: new Map(),
       onError: vi.fn(),
     });
@@ -908,6 +928,8 @@ describe('playResolveTurnEvents — fire lifetime and scheduling order', () => {
       units: [1, 2].map(n => makeUnit({ id: unitID(n) })),
       softBlocks: [makeSoftBlock({ id: softBlockID(20) })],
     });
+    const countdownText = createMockText();
+    const countingDown = { ...makeBombGraphics(), countdownText: countdownText as never };
 
     play(
       [
@@ -930,7 +952,8 @@ describe('playResolveTurnEvents — fire lifetime and scheduling order', () => {
         },
         { type: 'unitDied', unitId: unitID(2), position: { x: 1, y: 0 } },
       ],
-      state
+      state,
+      new Map([[bombID(2), countingDown]])
     );
 
     const b = BLAST_SPEED_MS_PER_TILE;
@@ -943,6 +966,8 @@ describe('playResolveTurnEvents — fire lifetime and scheduling order', () => {
       b + f,
       2 * b + f,
     ]);
+    (mockScene.time.delayedCall.mock.calls[0]![1] as () => void)();
+    expect(countdownText.setText).toHaveBeenCalled();
   });
 });
 

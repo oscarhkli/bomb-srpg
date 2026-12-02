@@ -112,7 +112,7 @@ function validateEvent(event: GameEvent, snapshot: GameState): string | null {
 function validate(events: GameEvent[], snapshot: GameState): string | null {
   for (const event of events) {
     const error = validateEvent(event, snapshot);
-    if (error !== null) {
+    if (error) {
       return error;
     }
   }

@@ -1882,21 +1882,27 @@ describe('MatchScene', () => {
     });
 
     it.each([
-      ['the step wait', [plannedMove(1), plannedMove(0)], CPU_PLAN_EVENT_STEP_MS],
-      ['the resolve hold', [plannedMove(1)], CPU_PLAN_RESOLVE_HOLD_MS],
-    ])('stops when the scene shuts down during %s', async (_name, planGameEvents, waitMs) => {
-      queueCpuTurn();
-      vi.mocked(consumeCpuTurn).mockResolvedValue(readyStatus({ planGameEvents }));
+      ['the step wait', [plannedMove(1), plannedMove(0)], CPU_PLAN_EVENT_STEP_MS, 0],
+      ['the resolve hold', [plannedMove(1)], CPU_PLAN_RESOLVE_HOLD_MS, 1],
+    ])(
+      'stops when the scene shuts down during %s',
+      async (_name, planGameEvents, waitMs, holds) => {
+        queueCpuTurn();
+        vi.mocked(consumeCpuTurn).mockResolvedValue(readyStatus({ planGameEvents }));
 
-      await bootScene();
-      await flush();
-      expect(mockScene.time.delayedCall).toHaveBeenCalledWith(waitMs, expect.any(Function));
-      fireShutdown();
-      fireLastShutdownListener();
-      await flush();
+        await bootScene();
+        await flush();
+        expect(mockScene.time.delayedCall).toHaveBeenCalledWith(waitMs, expect.any(Function));
+        fireShutdown();
+        fireLastShutdownListener();
+        await flush();
 
-      expect(playResolveTurnEvents).not.toHaveBeenCalled();
-    });
+        expect(
+          mockScene.time.delayedCall.mock.calls.filter(c => c[0] === CPU_PLAN_RESOLVE_HOLD_MS)
+        ).toHaveLength(holds);
+        expect(playResolveTurnEvents).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('victory cutscene and rematch', () => {
