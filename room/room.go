@@ -31,6 +31,7 @@ type Deps struct {
 	Spawn    func(func())
 	NewMatch func(engine.GameCfg) (*engine.Match, error)
 	Now      func() time.Time
+	NewSeed  func() uint64
 }
 
 type Room struct {
@@ -40,6 +41,7 @@ type Room struct {
 	cfg          *engine.GameCfg
 	lastActivity time.Time
 	cpu          cpuTurn
+	cpuSeed      uint64
 	tokens       [2]string
 	log          *slog.Logger
 	deps         Deps
@@ -48,6 +50,9 @@ type Room struct {
 func New(id string, deps Deps) *Room {
 	if deps.Now == nil {
 		deps.Now = time.Now
+	}
+	if deps.NewSeed == nil {
+		deps.NewSeed = randomSeed
 	}
 	return &Room{
 		id:           id,
@@ -113,6 +118,13 @@ func (r *Room) buildMatchLocked(cfg engine.GameCfg) (*engine.Match, error) {
 func (r *Room) setMatchLocked(match *engine.Match) {
 	r.match = match
 	r.cpu = cpuTurn{}
+	if match == nil {
+		return
+	}
+	r.cpuSeed = r.deps.NewSeed()
+	if match.GameCfg.VsCPU {
+		r.log.Info("CPU seed drawn", "cpuSeed", r.cpuSeed)
+	}
 }
 
 func (r *Room) Start(cfg engine.GameCfg) ([2]string, error) {

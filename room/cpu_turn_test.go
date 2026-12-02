@@ -209,8 +209,13 @@ func TestRoom_CPUStateReset(t *testing.T) {
 				t.Fatalf("setup cpu state = %+v, want phase Ready with buffered events", before)
 			}
 
+			seedBefore := f.r.cpuSeed
+
 			tt.act(t, f)
 
+			if !tt.wantReset && f.r.cpuSeed != seedBefore {
+				t.Errorf("cpuSeed = %d, want the first match's %d", f.r.cpuSeed, seedBefore)
+			}
 			want := before
 			if tt.wantReset {
 				want = cpuTurn{}

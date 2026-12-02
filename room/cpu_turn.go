@@ -41,6 +41,8 @@ type CPUTurnResult struct {
 	Resolve []engine.GameEvent
 }
 
+func randomSeed() uint64 { return rand.Uint64() }
+
 func cpuToMove(match *engine.Match) bool {
 	return match.GameCfg.VsCPU && match.WinnerTeamID == 0 && match.WorkingState.ActiveTeam == engine.Team2
 }
@@ -86,9 +88,10 @@ func (r *Room) runCPUTurn(match *engine.Match) {
 		}
 	}()
 
+	rng := rand.New(rand.NewPCG(r.cpuSeed, uint64(max(match.WorkingState.Turn, 0))))
 	var err error
 	for attempt := range maxCPUReplanAttempts {
-		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy(), rand.New(rand.NewPCG(0, 0)))
+		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy(), rng)
 		if decideErr != nil {
 			r.log.Warn("CPU decide reported errors", "attempt", attempt, "error", decideErr)
 		}
