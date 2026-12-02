@@ -39,9 +39,8 @@ func assertTokensAuthorize(t *testing.T, s *ServerStateManager, roomID string, t
 
 func createTestRoomWithCfg(t *testing.T, gameCfg engine.GameCfg, opts ...Option) (string, [2]string, *ServerStateManager) {
 	t.Helper()
-	s := NewServerStateManager(opts...)
-	roomID, _ := s.createMatchRoom()
-	tokens, _ := mustRoom(t, s, roomID).Start(gameCfg)
+	roomID, s, _ := newTestRoom(t, opts...)
+	tokens := mustCreateMatch(t, s, roomID, gameCfg)
 	return roomID, tokens, s
 }
 
@@ -63,7 +62,7 @@ func mustCreateMatch(t *testing.T, s *ServerStateManager, roomID string, gameCfg
 	t.Helper()
 	tokens, err := mustRoom(t, s, roomID).Start(gameCfg)
 	if err != nil {
-		t.Fatalf("CreateMatch() error = %v", err)
+		t.Fatalf("Start() error = %v", err)
 	}
 	return tokens
 }
@@ -138,8 +137,7 @@ func TestMapError_EngineRejections(t *testing.T) {
 				t.Helper()
 				gameCfg := validGameCfg()
 				gameCfg.StagePreset = "NoSuchStage"
-				s := NewServerStateManager()
-				roomID, _ := s.createMatchRoom()
+				roomID, s, _ := newTestRoom(t)
 				_, err := mustRoom(t, s, roomID).Start(gameCfg)
 				return err
 			},
