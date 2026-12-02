@@ -17,11 +17,7 @@ func TestWithMatchFactory_UsedByCreateMatchAndRematch(t *testing.T) {
 		built = append(built, match)
 		return match, nil
 	}
-	s := NewServerStateManager(WithMatchFactory(factory))
-	roomID, err := s.createMatchRoom()
-	if err != nil {
-		t.Fatalf("createMatchRoom() error = %v", err)
-	}
+	roomID, s, _ := newTestRoom(t, WithMatchFactory(factory))
 
 	tokens := mustCreateMatch(t, s, roomID, validGameCfg())
 	if got, want := len(built), 1; got != want {
