@@ -3,6 +3,7 @@ package server
 import (
 	"bomb-srpg/engine"
 	"bomb-srpg/room"
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -15,7 +16,7 @@ type recordingDecider struct {
 	called        chan struct{}
 }
 
-func (d *recordingDecider) decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
+func (d *recordingDecider) decide(gs *engine.GameState, _ *rand.Rand) ([]engine.TurnCommand, error) {
 	call := d.calls
 	if call == 0 {
 		d.observedBombs = len(gs.Bombs)

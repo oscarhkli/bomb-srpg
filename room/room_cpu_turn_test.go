@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"testing"
@@ -449,7 +450,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 
 func TestRoom_CPUTurn_PanicReleasesRoomMutex(t *testing.T) {
 	f := startedFixtureWith(t, cpuTurnCfg(),
-		withDecide(func(*engine.GameState) ([]engine.TurnCommand, error) { panic("decide exploded") }),
+		withDecide(func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error) { panic("decide exploded") }),
 		cpuTurnPending, bombPlacedBy(engine.NewUnitID(2, 0)))
 
 	consumeCPUTurnPhase(t, f.r, f.tokens[0])
@@ -787,7 +788,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 }
 
 func TestRoom_CPUTurn_DecideScribblingOnItsStateLeavesTheMatchAlone(t *testing.T) {
-	scribble := func(gs *engine.GameState) ([]engine.TurnCommand, error) {
+	scribble := func(gs *engine.GameState, _ *rand.Rand) ([]engine.TurnCommand, error) {
 		gs.Turn += 100
 		return nil, nil
 	}

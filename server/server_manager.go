@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"sync"
 	"time"
@@ -94,7 +95,7 @@ func (r *roomRegistry) Range(f func(id string, rm *room.Room) bool) {
 type ServerStateManager struct {
 	rooms          roomRegistry
 	generateRoomID func(int) (string, error)
-	decide         func(*engine.GameState) ([]engine.TurnCommand, error)
+	decide         func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error)
 	spawn          func(func())
 	newMatch       func(engine.GameCfg) (*engine.Match, error)
 	Logger         *slog.Logger
@@ -108,7 +109,7 @@ func WithLogger(logger *slog.Logger) Option {
 	}
 }
 
-func WithDecider(decide func(*engine.GameState) ([]engine.TurnCommand, error)) Option {
+func WithDecider(decide func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error)) Option {
 	return func(s *ServerStateManager) {
 		s.decide = decide
 	}

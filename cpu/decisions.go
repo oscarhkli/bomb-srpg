@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
+	"math/rand/v2"
 	"slices"
 )
 
@@ -16,11 +18,27 @@ type candidate struct {
 	tag          string
 }
 
+const (
+	rankMoveThenBomb = iota
+	rankBombThenMove
+	rankBomb
+	rankMove
+	rankIdle
+)
+
 func (c candidate) priority() int {
-	if len(c.turnCommands) == 2 && isMove(c.turnCommands[0]) {
-		return 0
+	switch {
+	case len(c.turnCommands) == 0:
+		return rankIdle
+	case len(c.turnCommands) == 1 && isMove(c.turnCommands[0]):
+		return rankMove
+	case len(c.turnCommands) == 1:
+		return rankBomb
+	case isMove(c.turnCommands[0]):
+		return rankMoveThenBomb
+	default:
+		return rankBombThenMove
 	}
-	return 1
 }
 
 func isMove(cmd engine.TurnCommand) bool {
@@ -32,7 +50,8 @@ var ErrNoKing = errors.New("no living king")
 
 func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext, err error) {
 	var allyKing, opponentKing *engine.Unit
-	for _, u := range gs.Units {
+	for _, id := range slices.Sorted(maps.Keys(gs.Units)) {
+		u := gs.Units[id]
 		if u.HP <= 0 {
 			continue
 		}
@@ -60,7 +79,7 @@ func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext
 	return allies, base, nil
 }
 
-func Decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
+func Decide(gs *engine.GameState, rng *rand.Rand) ([]engine.TurnCommand, error) {
 	allies, base, err := buildRoster(gs)
 	if err != nil {
 		return nil, err
@@ -75,7 +94,7 @@ func Decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
 			sc := base
 			sc.actorID = unit.ID
 			sc.actorOrigin = unit.Position
-			c, err := bestCandidateFor(sc, sandbox)
+			c, err := bestCandidateFor(sc, sandbox, rng)
 			if err != nil {
 				errs = appendOnce(errs, fmt.Errorf("unit %#x: %w", unit.ID, err))
 				continue
@@ -88,9 +107,9 @@ func Decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
 		if len(round) == 0 {
 			break
 		}
-		best := slices.MaxFunc(round, func(a, b candidate) int {
+		best := pickBest(round, func(a, b candidate) int {
 			return cmp.Compare(a.score, b.score)
-		})
+		}, rng)
 		if err := applyCandidate(sandbox, best); err != nil {
 			errs = append(errs, fmt.Errorf("apply best candidate for unit %#x: %w", best.turnCommands[0].Actor(), err))
 			break
@@ -111,7 +130,7 @@ func isKingRole(u *engine.Unit) bool {
 	return u.Role == engine.RoleKing || u.Role == engine.RoleBoss
 }
 
-func bestCandidateFor(sc scoreContext, gs *engine.GameState) (candidate, error) {
+func bestCandidateFor(sc scoreContext, gs *engine.GameState, rng *rand.Rand) (candidate, error) {
 	var candidates []candidate
 	for _, p := range plansFor(gs.Units[sc.actorID], gs) {
 		c, err := evaluate(sc, gs, p)
@@ -120,12 +139,20 @@ func bestCandidateFor(sc scoreContext, gs *engine.GameState) (candidate, error) 
 		}
 		candidates = append(candidates, c)
 	}
-	return slices.MaxFunc(candidates, func(a, b candidate) int {
-		if d := a.score - b.score; d != 0 {
-			return d
+	return pickBest(candidates, func(a, b candidate) int {
+		return cmp.Or(cmp.Compare(a.score, b.score), cmp.Compare(a.priority(), b.priority()))
+	}, rng), nil
+}
+
+func pickBest(candidates []candidate, compare func(a, b candidate) int, rng *rand.Rand) candidate {
+	top := slices.MaxFunc(candidates, compare)
+	var tied []candidate
+	for _, c := range candidates {
+		if compare(c, top) == 0 {
+			tied = append(tied, c)
 		}
-		return a.priority() - b.priority()
-	}), nil
+	}
+	return tied[rng.IntN(len(tied))]
 }
 
 func applyCandidate(gs *engine.GameState, c candidate) error {

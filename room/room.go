@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"time"
@@ -26,7 +27,7 @@ var (
 
 type Deps struct {
 	Logger   *slog.Logger
-	Decide   func(*engine.GameState) ([]engine.TurnCommand, error)
+	Decide   func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error)
 	Spawn    func(func())
 	NewMatch func(engine.GameCfg) (*engine.Match, error)
 	Now      func() time.Time

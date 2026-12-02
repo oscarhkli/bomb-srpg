@@ -3,6 +3,7 @@ package room
 import (
 	"bomb-srpg/engine"
 	"fmt"
+	"math/rand/v2"
 )
 
 const maxCPUReplanAttempts = 5
@@ -87,7 +88,7 @@ func (r *Room) runCPUTurn(match *engine.Match) {
 
 	var err error
 	for attempt := range maxCPUReplanAttempts {
-		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy())
+		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy(), rand.New(rand.NewPCG(0, 0)))
 		if decideErr != nil {
 			r.log.Warn("CPU decide reported errors", "attempt", attempt, "error", decideErr)
 		}

@@ -145,7 +145,7 @@ func TestBestCandidateFor(t *testing.T) {
 
 		sc := scoreContext{actorID: actor.ID, allyIDs: []engine.UnitID{actor.ID}, allyKingID: allyKing.ID, opponentKingID: opponentKing.ID, actorOrigin: actor.Position}
 
-		got, err := bestCandidateFor(sc, gs)
+		got, err := bestCandidateFor(sc, gs, seeded(1))
 		if err != nil {
 			t.Fatalf("bestCandidateFor() unexpected err = %v", err)
 		}
@@ -170,7 +170,7 @@ func TestBestCandidateFor(t *testing.T) {
 			actorOrigin:    actor.Position,
 		}
 
-		got, err := bestCandidateFor(sc, gs)
+		got, err := bestCandidateFor(sc, gs, seeded(1))
 		if err != nil {
 			t.Fatalf("bestCandidateFor() unexpected err = %v", err)
 		}
@@ -193,7 +193,7 @@ func TestBestCandidateFor(t *testing.T) {
 
 		sc := scoreContext{actorID: actor.ID, allyIDs: []engine.UnitID{actor.ID}, allyKingID: allyKing.ID, opponentKingID: opponentKing.ID, actorOrigin: actor.Position}
 
-		got, err := bestCandidateFor(sc, gs)
+		got, err := bestCandidateFor(sc, gs, seeded(1))
 		if err != nil {
 			t.Fatalf("bestCandidateFor() unexpected err = %v", err)
 		}
@@ -223,7 +223,7 @@ func TestDecide_NoKingOnASide_ReturnsErr(t *testing.T) {
 			gs := newTestGameState(5, 5)
 			tt.setup(gs)
 
-			got, err := Decide(gs)
+			got, err := Decide(gs, seeded(1))
 
 			if !errors.Is(err, ErrNoKing) {
 				t.Errorf("Decide() error = %v, want ErrNoKing", err)
@@ -554,24 +554,23 @@ func TestCandidatePriority_MoveThenBombRanksLowest(t *testing.T) {
 	move := engine.NewMoveCommand(engine.NewUnitID(2, 1), engine.Coordinate{X: 1, Y: 0})
 	bomb := engine.NewPlaceBombCommand(engine.NewUnitID(2, 1), engine.Coordinate{X: 1, Y: 0})
 
-	tests := []struct {
+	highestFirst := []struct {
 		name         string
 		turnCommands []engine.TurnCommand
-		want         int
 	}{
-		{"Idle", nil, 1},
-		{"Move only", []engine.TurnCommand{move}, 1},
-		{"Bomb only", []engine.TurnCommand{bomb}, 1},
-		{"Bomb then move", []engine.TurnCommand{bomb, move}, 1},
-		{"Move then bomb", []engine.TurnCommand{move, bomb}, 0},
+		{"Idle", nil},
+		{"Move only", []engine.TurnCommand{move}},
+		{"Bomb only", []engine.TurnCommand{bomb}},
+		{"Bomb then move", []engine.TurnCommand{bomb, move}},
+		{"Move then bomb", []engine.TurnCommand{move, bomb}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := candidate{turnCommands: tt.turnCommands}.priority()
-			if got != tt.want {
-				t.Errorf("priority() = %d, want %d", got, tt.want)
-			}
-		})
+	for i, lower := range highestFirst[1:] {
+		higher := highestFirst[i]
+		h := candidate{turnCommands: higher.turnCommands}.priority()
+		l := candidate{turnCommands: lower.turnCommands}.priority()
+		if h <= l {
+			t.Errorf("priority(%s) = %d, want above priority(%s) = %d", higher.name, h, lower.name, l)
+		}
 	}
 }
 
@@ -684,7 +683,7 @@ func TestDecide_Roster(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			tt.setup(gs)
 
-			got, err := Decide(gs)
+			got, err := Decide(gs, seeded(1))
 
 			if tt.wantErr {
 				if !errors.Is(err, ErrNoKing) {
@@ -835,7 +834,7 @@ func TestDecide_SkippedUnitFailureKeepsOtherUnitsCommands(t *testing.T) {
 	broken := addFighter(gs, engine.NewUnitID(2, 4), engine.Coordinate{X: 7, Y: 0})
 	broken.Team = 2
 
-	cmds, err := Decide(gs)
+	cmds, err := Decide(gs, seeded(1))
 
 	if !errors.Is(err, engine.ErrNotActiveTeam) {
 		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrNotActiveTeam)
@@ -853,7 +852,7 @@ func TestDecide_ReturnsErrorWhenActiveTeamIsNotCPU(t *testing.T) {
 	fighter1, fighter2 := twinCorridorWithBreakthrough(gs, false)
 	gs.ActiveTeam = 2
 
-	cmds, err := Decide(gs)
+	cmds, err := Decide(gs, seeded(1))
 
 	if !errors.Is(err, engine.ErrNotActiveTeam) {
 		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrNotActiveTeam)
@@ -873,7 +872,7 @@ func TestDecide_ReturnsErrorWhenAllyDesynced(t *testing.T) {
 	fighter1, fighter2 := twinCorridorWithBreakthrough(gs, false)
 	gs.Grid[fighter1.Position.Y][fighter1.Position.X].OccupantID = int64(fighter2.ID)
 
-	cmds, err := Decide(gs)
+	cmds, err := Decide(gs, seeded(1))
 
 	if !errors.Is(err, engine.ErrDesynced) {
 		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrDesynced)
@@ -915,7 +914,7 @@ func TestDecide_RepeatedUnitFailure_ReportedOnce(t *testing.T) {
 				addFighter(gs, id, engine.Coordinate{X: 0, Y: 2 + i}).Team = 2
 			}
 
-			got, err := Decide(gs)
+			got, err := Decide(gs, seeded(1))
 
 			if !errors.Is(err, engine.ErrNotActiveTeam) {
 				t.Fatalf("Decide() error = %v, want ErrNotActiveTeam", err)
@@ -934,5 +933,77 @@ func TestDecide_RepeatedUnitFailure_ReportedOnce(t *testing.T) {
 				t.Errorf("Decide() = %+v, want no commands", got)
 			}
 		})
+	}
+}
+
+func tiedFighters(gs *engine.GameState) (left, right *engine.Unit) {
+	addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 4, Y: 0})
+	setTerrainBlock(gs, engine.Coordinate{X: 3, Y: 0})
+	setTerrainBlock(gs, engine.Coordinate{X: 5, Y: 0})
+	setTerrainBlock(gs, engine.Coordinate{X: 4, Y: 1})
+	left = addFighter(gs, engine.NewUnitID(2, 2), engine.Coordinate{X: 1, Y: 0})
+	right = addFighter(gs, engine.NewUnitID(2, 3), engine.Coordinate{X: 7, Y: 0})
+	addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 4, Y: 8})
+	return left, right
+}
+
+func TestDecide_SameSeedGivesSameCommands(t *testing.T) {
+	gs := newTestGameState(9, 9)
+	tiedFighters(gs)
+
+	want := mustDecide(t, gs)
+
+	for range 49 {
+		if got := mustDecide(t, gs); !reflect.DeepEqual(got, want) {
+			t.Fatalf("Decide() = %+v, want %+v", got, want)
+		}
+	}
+}
+
+func TestDecide_TiedUnitsAreDrawn(t *testing.T) {
+	gs := newTestGameState(9, 9)
+	left, right := tiedFighters(gs)
+
+	actedFirst := map[engine.UnitID]bool{}
+	for seed := range uint64(20) {
+		cmds, err := Decide(gs, seeded(seed))
+		if err != nil {
+			t.Fatalf("Decide() error = %v", err)
+		}
+		i := slices.IndexFunc(cmds, func(c engine.TurnCommand) bool {
+			return c.Actor() == left.ID || c.Actor() == right.ID
+		})
+		if i < 0 {
+			t.Fatalf("Decide() = %+v, want a fighter command", cmds)
+		}
+		actedFirst[cmds[i].Actor()] = true
+	}
+
+	if !actedFirst[left.ID] || !actedFirst[right.ID] {
+		t.Errorf("fighters that acted first = %v, want both %v and %v", actedFirst, left.ID, right.ID)
+	}
+}
+
+func TestDecide_TiedTilesAreDrawn(t *testing.T) {
+	gs := newTestGameState(9, 9)
+	king := addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 0, Y: 0})
+	addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 8, Y: 8})
+	down := engine.NewMoveCommand(king.ID, engine.Coordinate{X: 0, Y: 1})
+	right := engine.NewMoveCommand(king.ID, engine.Coordinate{X: 1, Y: 0})
+
+	seen := map[engine.TurnCommand]bool{}
+	for seed := range uint64(20) {
+		cmds, err := Decide(gs, seeded(seed))
+		if err != nil {
+			t.Fatalf("Decide() error = %v", err)
+		}
+		if len(cmds) != 1 || (cmds[0] != down && cmds[0] != right) {
+			t.Fatalf("Decide() = %+v, want %+v or %+v", cmds, down, right)
+		}
+		seen[cmds[0]] = true
+	}
+
+	if len(seen) != 2 {
+		t.Errorf("moves seen = %v, want both %+v and %+v", seen, down, right)
 	}
 }
