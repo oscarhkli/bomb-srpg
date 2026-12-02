@@ -124,12 +124,13 @@ func TestServerStateManager_CreateMatchRoom(t *testing.T) {
 }
 
 func TestServerStateManager_cleanupInactiveRooms(t *testing.T) {
-	s := NewServerStateManager()
-
-	activeID, _ := s.createMatchRoom()
+	activeID, s, _ := newTestRoom(t)
 	mustCreateMatch(t, s, activeID, validGameCfg())
 
-	endedID, _ := s.createMatchRoom()
+	endedID, err := s.createMatchRoom()
+	if err != nil {
+		t.Fatalf("createMatchRoom() error = %v", err)
+	}
 	endedTokens := mustCreateMatch(t, s, endedID, validGameCfg())
 	if _, err := mustRoom(t, s, endedID).Surrender(1, endedTokens[0]); err != nil {
 		t.Fatalf("Surrender() error = %v", err)
@@ -181,8 +182,7 @@ func TestServerStateManager_RunCleanupLoop(t *testing.T) {
 }
 
 func TestServerStateManager_RunCleanupLoop_removesRoomsIdleAtTheInjectedTime(t *testing.T) {
-	s := NewServerStateManager()
-	id, _ := s.createMatchRoom()
+	id, s, _ := newTestRoom(t)
 	mustCreateMatch(t, s, id, validGameCfg())
 
 	ticks := make(chan struct{}, 2)
