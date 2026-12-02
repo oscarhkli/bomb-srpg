@@ -218,7 +218,7 @@ export default class MatchScene extends Phaser.Scene {
         return;
       }
       this.gameState = state;
-      initToken(this.playerTokens[state.activeTeam - 1]!);
+      initToken(this.playerTokens[state.activeTeam - 1]);
       this.refreshTurnPanelIfReady();
 
       const hazardEvents =
@@ -296,7 +296,7 @@ export default class MatchScene extends Phaser.Scene {
       if (Date.now() - startedAt >= CPU_POLL_BUDGET_MS) {
         return { ok: false, reason: 'timeout' };
       }
-      const delay = CPU_POLL_BACKOFF_MS[Math.min(attempt, CPU_POLL_BACKOFF_MS.length - 1)]!;
+      const delay = CPU_POLL_BACKOFF_MS[attempt] ?? CPU_POLL_BACKOFF_MS[3];
       await this.delayShutdownSafe(delay);
       if (gen !== this.generation) {
         return { ok: false, reason: 'timeout' };
@@ -316,28 +316,9 @@ export default class MatchScene extends Phaser.Scene {
     }
 
     const { planGameEvents, resolveTurnGameEvents } = result.status;
-    const planSnapshot: GameState = {
-      ...this.gameState,
-      units: [...this.gameState.units],
-      bombs: [...this.gameState.bombs],
-    };
-    for (const [i, event] of planGameEvents.entries()) {
-      if (!this.applyGameEvent(event)) {
-        return;
-      }
-      this.applyPlanEventToSnapshot(planSnapshot, event);
-      if (i < planGameEvents.length - 1) {
-        await this.delayShutdownSafe(CPU_PLAN_EVENT_STEP_MS);
-        if (gen !== this.generation) {
-          return;
-        }
-      }
-    }
-    if (planGameEvents.length > 0) {
-      await this.delayShutdownSafe(CPU_PLAN_RESOLVE_HOLD_MS);
-      if (gen !== this.generation) {
-        return;
-      }
+    const planSnapshot = await this.replayCpuPlan(planGameEvents, gen);
+    if (!planSnapshot) {
+      return;
     }
 
     const { ok, done } = playResolveTurnEvents(resolveTurnGameEvents, {
@@ -368,6 +349,33 @@ export default class MatchScene extends Phaser.Scene {
       return;
     }
     await this.beginTurn();
+  }
+
+  private async replayCpuPlan(events: GameEvent[], gen: number): Promise<GameState | undefined> {
+    const planSnapshot: GameState = {
+      ...this.gameState,
+      units: [...this.gameState.units],
+      bombs: [...this.gameState.bombs],
+    };
+    for (const [i, event] of events.entries()) {
+      if (!this.applyGameEvent(event)) {
+        return undefined;
+      }
+      this.applyPlanEventToSnapshot(planSnapshot, event);
+      if (i < events.length - 1) {
+        await this.delayShutdownSafe(CPU_PLAN_EVENT_STEP_MS);
+        if (gen !== this.generation) {
+          return undefined;
+        }
+      }
+    }
+    if (events.length > 0) {
+      await this.delayShutdownSafe(CPU_PLAN_RESOLVE_HOLD_MS);
+      if (gen !== this.generation) {
+        return undefined;
+      }
+    }
+    return planSnapshot;
   }
 
   private async recoverFromCpuPollFailure(gen: number): Promise<void> {
@@ -558,8 +566,9 @@ export default class MatchScene extends Phaser.Scene {
       case 'unitMoved': {
         const { unitId, to } = event;
         const idx = snapshot.units.findIndex(u => u.id === unitId);
-        if (idx !== -1) {
-          snapshot.units[idx] = { ...snapshot.units[idx]!, position: to };
+        const unit = snapshot.units[idx];
+        if (unit) {
+          snapshot.units[idx] = { ...unit, position: to };
         }
         break;
       }
