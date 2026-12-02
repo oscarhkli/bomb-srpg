@@ -44,69 +44,76 @@ function inBounds(snapshot: GameState, p: Coordinate): boolean {
   return snapshot.grid[p.y]?.[p.x] !== undefined;
 }
 
+function numberError(type: GameEvent['type'], field: string, value: number): string | null {
+  return Number.isInteger(value) && value >= 0
+    ? null
+    : `${type} event has an invalid ${field} ${value}`;
+}
+
+function unknownIdError<Id extends number>(
+  type: GameEvent['type'],
+  field: string,
+  known: { id: Id }[],
+  id: Id
+): string | null {
+  return known.some(k => k.id === id) ? null : `${type} event references unknown ${field} ${id}`;
+}
+
+function positionError(
+  snapshot: GameState,
+  type: GameEvent['type'],
+  field: string,
+  p: Coordinate
+): string | null {
+  return inBounds(snapshot, p)
+    ? null
+    : `${type} event has an out-of-bounds ${field} (${p.x}, ${p.y})`;
+}
+
+function validateEvent(event: GameEvent, snapshot: GameState): string | null {
+  const { type } = event;
+  switch (event.type) {
+    case 'bombCountdownUpdated':
+      return (
+        numberError(type, 'countdown', event.countdown) ??
+        unknownIdError(type, 'bombId', snapshot.bombs, event.bombId)
+      );
+    case 'bombExploded':
+      return (
+        positionError(snapshot, type, 'position', event.position) ??
+        event.affectedPositions
+          .map(p => positionError(snapshot, type, 'affected position', p))
+          .find(error => error !== null) ??
+        null
+      );
+    case 'unitDamaged':
+      return (
+        numberError(type, 'newHp', event.newHp) ??
+        unknownIdError(type, 'unitId', snapshot.units, event.unitId) ??
+        positionError(snapshot, type, 'position', event.position)
+      );
+    case 'unitDied':
+      return (
+        unknownIdError(type, 'unitId', snapshot.units, event.unitId) ??
+        positionError(snapshot, type, 'position', event.position)
+      );
+    case 'softBlockDestroyed':
+      return (
+        unknownIdError(type, 'softBlockId', snapshot.softBlocks, event.softBlockId) ??
+        positionError(snapshot, type, 'position', event.position)
+      );
+    case 'matchEnded':
+    case 'unitMoved':
+    case 'bombPlaced':
+      return null;
+  }
+}
+
 function validate(events: GameEvent[], snapshot: GameState): string | null {
   for (const event of events) {
-    switch (event.type) {
-      case 'bombCountdownUpdated': {
-        const { bombId, countdown } = event;
-        if (!Number.isInteger(countdown) || countdown < 0) {
-          return `bombCountdownUpdated event has an invalid countdown ${countdown}`;
-        }
-        if (!snapshot.bombs.some(b => b.id === bombId)) {
-          return `bombCountdownUpdated event references unknown bombId ${bombId}`;
-        }
-        break;
-      }
-      case 'bombExploded': {
-        const { position, affectedPositions } = event;
-        if (!inBounds(snapshot, position)) {
-          return `bombExploded event has an out-of-bounds position (${position.x}, ${position.y})`;
-        }
-        for (const p of affectedPositions) {
-          if (!inBounds(snapshot, p)) {
-            return `bombExploded event has an out-of-bounds affected position (${p.x}, ${p.y})`;
-          }
-        }
-        break;
-      }
-      case 'unitDamaged': {
-        const { unitId, newHp, position } = event;
-        if (!Number.isInteger(newHp) || newHp < 0) {
-          return `unitDamaged event has an invalid newHp ${newHp}`;
-        }
-        if (!snapshot.units.some(u => u.id === unitId)) {
-          return `unitDamaged event references unknown unitId ${unitId}`;
-        }
-        if (!inBounds(snapshot, position)) {
-          return `unitDamaged event has an out-of-bounds position (${position.x}, ${position.y})`;
-        }
-        break;
-      }
-      case 'unitDied': {
-        const { unitId, position } = event;
-        if (!snapshot.units.some(u => u.id === unitId)) {
-          return `unitDied event references unknown unitId ${unitId}`;
-        }
-        if (!inBounds(snapshot, position)) {
-          return `unitDied event has an out-of-bounds position (${position.x}, ${position.y})`;
-        }
-        break;
-      }
-      case 'softBlockDestroyed': {
-        const { softBlockId, position } = event;
-        if (!snapshot.softBlocks.some(s => s.id === softBlockId)) {
-          return `softBlockDestroyed event references unknown softBlockId ${softBlockId}`;
-        }
-        if (!inBounds(snapshot, position)) {
-          return `softBlockDestroyed event has an out-of-bounds position (${position.x}, ${position.y})`;
-        }
-        break;
-      }
-      case 'matchEnded':
-        break;
-      case 'unitMoved':
-      case 'bombPlaced':
-        break;
+    const error = validateEvent(event, snapshot);
+    if (error) {
+      return error;
     }
   }
   return null;
@@ -164,18 +171,7 @@ function directionMaxDistances(
   return byDirection;
 }
 
-export function playResolveTurnEvents(
-  events: GameEvent[],
-  deps: ResolveTurnPlayerOptions
-): PlayResult {
-  const validationError = validate(events, deps.gameStateSnapshot);
-  if (validationError !== null) {
-    deps.onError(validationError);
-    return { ok: false, done: Promise.resolve() };
-  }
-
-  const endTimes: number[] = [0];
-
+function scheduleCountdowns(events: GameEvent[], deps: ResolveTurnPlayerOptions): void {
   for (const event of events) {
     if (event.type === 'bombCountdownUpdated') {
       const { bombId, countdown } = event;
@@ -187,7 +183,9 @@ export function playResolveTurnEvents(
       });
     }
   }
+}
 
+function causalExplosions(events: GameEvent[]): ExplodedInfo[] {
   const explodedList: ExplodedInfo[] = [];
   for (const event of events) {
     if (event.type !== 'bombExploded') {
@@ -197,6 +195,14 @@ export function playResolveTurnEvents(
     const offset = causerOffsetFor(position, explodedList);
     explodedList.push({ bombId, position, affectedPositions, offset });
   }
+  return explodedList;
+}
+
+function scheduleExplosions(
+  explodedList: ExplodedInfo[],
+  deps: ResolveTurnPlayerOptions
+): number[] {
+  const endTimes: number[] = [];
 
   for (const info of explodedList) {
     const { bombId, position, affectedPositions, offset } = info;
@@ -222,6 +228,15 @@ export function playResolveTurnEvents(
     }
   }
 
+  return endTimes;
+}
+
+function scheduleOccupantEffects(
+  events: GameEvent[],
+  explodedList: ExplodedInfo[],
+  deps: ResolveTurnPlayerOptions
+): number[] {
+  const endTimes: number[] = [];
   const fireByUnitId = new Map<UnitID, Phaser.GameObjects.Text>();
 
   for (const event of events) {
@@ -266,7 +281,25 @@ export function playResolveTurnEvents(
     }
   }
 
-  const maxEndTime = Math.max(...endTimes);
+  return endTimes;
+}
+
+export function playResolveTurnEvents(
+  events: GameEvent[],
+  deps: ResolveTurnPlayerOptions
+): PlayResult {
+  const validationError = validate(events, deps.gameStateSnapshot);
+  if (validationError !== null) {
+    deps.onError(validationError);
+    return { ok: false, done: Promise.resolve() };
+  }
+
+  scheduleCountdowns(events, deps);
+  const explodedList = causalExplosions(events);
+  const explosionEndTimes = scheduleExplosions(explodedList, deps);
+  const occupantEndTimes = scheduleOccupantEffects(events, explodedList, deps);
+
+  const maxEndTime = Math.max(0, ...explosionEndTimes, ...occupantEndTimes);
   const done = new Promise<void>(resolve => {
     deps.scene.time.delayedCall(maxEndTime, resolve);
   });

@@ -29,6 +29,8 @@ describe('cycleMaxTurns', () => {
     [20, -1, 15],
     [60, 1, 0],
     [0, -1, 60],
+    [33, 1, 15],
+    [33, -1, 60],
   ])('cycling %i by %i yields %i', (current, delta, expected) => {
     expect(cycleMaxTurns(current, delta)).toBe(expected);
   });

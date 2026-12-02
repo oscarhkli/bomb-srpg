@@ -75,6 +75,18 @@ const AUTH = 'Bearer test-token-abc';
 const JSON_TYPE = 'application/json';
 
 describe('api.ts', () => {
+  describe('initToken', () => {
+    it('clears the token when given undefined', async () => {
+      initToken('a');
+      initToken(undefined);
+
+      await expect(rematch()).rejects.toThrow(
+        'Call initToken() before using authenticated endpoints'
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getCatalog', () => {
     it('should fetch catalog and return parsed array', async () => {
       const archetypesFixture: Archetype[] = [

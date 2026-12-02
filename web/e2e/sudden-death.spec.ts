@@ -179,10 +179,14 @@ test('hot-seat: bombs listed in turnStartEvents are not drawn while the cutscene
         tile.type === 'TerrainPlain' && tile.occupantType === 'OccupantNone' ? [{ x, y }] : []
       )
     );
-    const bombs: Bomb[] = [9001, 9002].map((id, i) => ({
-      id: bombID(id),
+    const [firstFree, secondFree] = free;
+    if (!firstFree || !secondFree) {
+      throw new Error('the board has fewer than two free tiles');
+    }
+    const bombs: Bomb[] = [firstFree, secondFree].map((position, i) => ({
+      id: bombID(9001 + i),
       ownerId: SYSTEM_OWNER_ID,
-      position: free[i]!,
+      position,
       range: 2,
       countdown: 5,
     }));
