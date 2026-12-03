@@ -2,9 +2,7 @@ package cpu
 
 import (
 	"bomb-srpg/engine"
-	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -67,11 +65,13 @@ func singleCommandPlans(unit *engine.Unit, gs *engine.GameState, turnCmdType eng
 		return plans
 	}
 
-	rowMajor := func(a, b engine.Coordinate) int {
-		return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X))
-	}
-	for _, pos := range slices.SortedFunc(maps.Keys(allowedTiles), rowMajor) {
-		plans = append(plans, []engine.TurnCommand{newCmd(unit.ID, pos)})
+	for y, row := range gs.Grid {
+		for x := range row {
+			pos := engine.Coordinate{X: x, Y: y}
+			if _, ok := allowedTiles[pos]; ok {
+				plans = append(plans, []engine.TurnCommand{newCmd(unit.ID, pos)})
+			}
+		}
 	}
 
 	return plans

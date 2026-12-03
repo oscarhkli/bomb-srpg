@@ -2,6 +2,8 @@ package room
 
 import (
 	"bomb-srpg/engine"
+	cryptorand "crypto/rand"
+	"encoding/binary"
 	"fmt"
 	"math/rand/v2"
 )
@@ -41,7 +43,11 @@ type CPUTurnResult struct {
 	Resolve []engine.GameEvent
 }
 
-func randomSeed() uint64 { return rand.Uint64() }
+func randomSeed() uint64 {
+	var b [8]byte
+	_, _ = cryptorand.Read(b[:])
+	return binary.LittleEndian.Uint64(b[:])
+}
 
 func cpuToMove(match *engine.Match) bool {
 	return match.GameCfg.VsCPU && match.WinnerTeamID == 0 && match.WorkingState.ActiveTeam == engine.Team2
@@ -88,7 +94,7 @@ func (r *Room) runCPUTurn(match *engine.Match) {
 		}
 	}()
 
-	rng := rand.New(rand.NewPCG(r.cpuSeed, uint64(max(match.WorkingState.Turn, 0))))
+	rng := rand.New(rand.NewPCG(r.cpuSeed, uint64(max(match.WorkingState.Turn, 0)))) // #nosec G404 -- only breaks ties between equal-scored CPU moves; replay needs a seeded source
 	var err error
 	for attempt := range maxCPUReplanAttempts {
 		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy(), rng)

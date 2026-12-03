@@ -16,7 +16,7 @@ func mustDecide(t *testing.T, gs *engine.GameState) []engine.TurnCommand {
 }
 
 func seeded(seed uint64) *rand.Rand {
-	return rand.New(rand.NewPCG(seed, seed))
+	return rand.New(rand.NewPCG(seed, seed)) // #nosec G404 -- test helper, a fixed seed makes CPU tie breaks repeatable
 }
 
 func newTestGameState(width, height int) *engine.GameState {

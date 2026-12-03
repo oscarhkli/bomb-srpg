@@ -996,7 +996,7 @@ func TestRoom_CPUTurn_DrawsFromTheLoggedSeed(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ParseUint() error = %v", err)
 			}
-			if want := rand.New(rand.NewPCG(seed, uint64(max(d.turns[0], 0)))).Uint64(); d.draws[0] != want {
+			if want := rand.New(rand.NewPCG(seed, uint64(max(d.turns[0], 0)))).Uint64(); d.draws[0] != want { // #nosec G404 -- test replays the logged seed to check the draw
 				t.Errorf("draw = %d, want %d from seed %d and turn %d", d.draws[0], want, seed, d.turns[0])
 			}
 		})

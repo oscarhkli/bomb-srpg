@@ -177,10 +177,6 @@ linters:
         linters:
           - gosec
         text: "G404"
-      - path: (cpu|room)/.*_test\.go|room/cpu_turn\.go
-        linters:
-          - gosec
-        text: "G404"
 
 formatters:
   enable:

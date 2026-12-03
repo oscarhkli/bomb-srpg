@@ -18,15 +18,17 @@ type candidate struct {
 	tag          string
 }
 
+type rank int
+
 const (
-	rankMoveThenBomb = iota
+	rankMoveThenBomb rank = iota
 	rankBombThenMove
 	rankBomb
 	rankMove
 	rankIdle
 )
 
-func (c candidate) priority() int {
+func (c candidate) priority() rank {
 	switch {
 	case len(c.turnCommands) == 0:
 		return rankIdle
