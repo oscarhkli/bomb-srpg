@@ -29,7 +29,7 @@ func newTestGameState(width, height int) *engine.GameState {
 		}
 	}
 	return &engine.GameState{
-		ActiveTeam: 1,
+		ActiveTeam: 2,
 		Grid:       grid,
 		Units:      make(map[engine.UnitID]*engine.Unit),
 		Bombs:      make(map[engine.BombID]*engine.Bomb),
@@ -39,6 +39,7 @@ func newTestGameState(width, height int) *engine.GameState {
 
 func addUnit(gs *engine.GameState, id engine.UnitID, pos engine.Coordinate, archetypeName string, role engine.UnitRole) *engine.Unit {
 	archetype, _ := engine.GetArchetype(archetypeName)
+	team, _ := id.Decode()
 	u := &engine.Unit{
 		ID:           id,
 		Type:         archetype,
@@ -48,7 +49,7 @@ func addUnit(gs *engine.GameState, id engine.UnitID, pos engine.Coordinate, arch
 		BombMinRange: archetype.BombMinRange,
 		BombPower:    archetype.BombPower,
 		MaxBombCount: archetype.MaxBombCount,
-		Team:         1,
+		Team:         team,
 		HP:           archetype.BaseHP,
 		Role:         role,
 	}

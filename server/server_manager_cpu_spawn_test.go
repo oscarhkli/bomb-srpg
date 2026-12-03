@@ -38,3 +38,29 @@ func TestServerStateManager_ConsumeCPUTurn_DefaultSpawn(t *testing.T) {
 		t.Errorf("Expected unit %#x to have moved, got %#v", cpuUnitID, planGameEvents)
 	}
 }
+
+func TestServerStateManager_ConsumeCPUTurn_DefaultDecidePlansForTeam2(t *testing.T) {
+	held := holdCPUTurn(t)
+	roomID, tokens, s := newCPUTurnRoom(t, WithSpawner(held.spawn))
+	consumeCPUTurnPhase(t, s, roomID, tokens[0])
+	held.runOutsideRoomLock()
+
+	phase, plan := consumeCPUTurnPhase(t, s, roomID, tokens[0])
+
+	if phase != room.TurnPhaseReady || len(plan) == 0 {
+		t.Fatalf("phase = %v, plan = %#v, want %v with events", phase, plan, room.TurnPhaseReady)
+	}
+	for _, evt := range plan {
+		var actor engine.UnitID
+		if moved, ok := evt.(engine.UnitMoved); ok {
+			actor = moved.UnitID
+		} else if placed, ok := evt.(engine.BombPlaced); ok {
+			actor = placed.UnitID
+		} else {
+			continue
+		}
+		if team, _ := actor.Decode(); team != engine.Team2 {
+			t.Errorf("event %#v, want a team 2 actor", evt)
+		}
+	}
+}
