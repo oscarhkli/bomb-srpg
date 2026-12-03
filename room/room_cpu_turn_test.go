@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -999,6 +1000,18 @@ func TestRoom_CPUTurn_DrawsFromTheLoggedSeed(t *testing.T) {
 				t.Errorf("draw = %d, want %d from seed %d and turn %d", d.draws[0], want, seed, d.turns[0])
 			}
 		})
+	}
+}
+
+func TestRoom_Start_WithoutVsCPULogsNoSeed(t *testing.T) {
+	var out bytes.Buffer
+
+	startedFixtureWith(t, validGameCfg(), func(deps *Deps) {
+		deps.Logger = slog.New(slog.NewTextHandler(&out, nil))
+	})
+
+	if got := out.String(); strings.Contains(got, "cpuSeed") {
+		t.Errorf("log output = %q, want no cpuSeed", got)
 	}
 }
 

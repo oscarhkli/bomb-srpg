@@ -984,6 +984,33 @@ func TestDecide_TiedUnitsAreDrawn(t *testing.T) {
 	}
 }
 
+func TestDecide_TiedUnitsWithDifferentActionKindsAreDrawn(t *testing.T) {
+	gs := newTestGameState(5, 3)
+	addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 1})
+	king := addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 0, Y: 2})
+	king.HasMoved, king.HasUsedSkill = true, true
+	bomber := addFighter(gs, engine.NewUnitID(2, 2), engine.Coordinate{X: 1, Y: 2})
+	mover := addFighter(gs, engine.NewUnitID(2, 3), engine.Coordinate{X: 3, Y: 1})
+	setTerrainBlock(gs, engine.Coordinate{X: 1, Y: 1})
+	addSoftBlock(gs, 1, engine.Coordinate{X: 2, Y: 0})
+
+	actedFirst := map[engine.UnitID]bool{}
+	for seed := range uint64(20) {
+		cmds, err := Decide(gs, seeded(seed))
+		if err != nil {
+			t.Fatalf("Decide() error = %v", err)
+		}
+		if len(cmds) == 0 {
+			t.Fatal("Decide() = no commands, want a fighter command")
+		}
+		actedFirst[cmds[0].Actor()] = true
+	}
+
+	if !actedFirst[bomber.ID] || !actedFirst[mover.ID] {
+		t.Errorf("fighters that acted first = %v, want both %v and %v", actedFirst, bomber.ID, mover.ID)
+	}
+}
+
 func TestDecide_TiedTilesAreDrawn(t *testing.T) {
 	gs := newTestGameState(9, 9)
 	king := addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 0, Y: 0})
