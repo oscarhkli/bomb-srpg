@@ -31,6 +31,21 @@ export const BUTTON_SPRITE_MANIFEST: SpriteManifestEntry[] = [
   { key: 'button_label_back', png: 'buttons/Button-Back.png', json: 'buttons/Button-Back.json' },
   { key: 'button_label_yes', png: 'buttons/Button-Yes.png', json: 'buttons/Button-Yes.json' },
   { key: 'button_label_no', png: 'buttons/Button-No.png', json: 'buttons/Button-No.json' },
+  {
+    key: 'button_neutral_bw',
+    png: 'buttons/Button-Neutral-BW.png',
+    json: 'buttons/Button-Neutral-BW.json',
+  },
+  {
+    key: 'button_label_move_bw',
+    png: 'buttons/Button-Move-BW.png',
+    json: 'buttons/Button-Move-BW.json',
+  },
+  {
+    key: 'button_label_bomb_bw',
+    png: 'buttons/Button-Bomb-BW.png',
+    json: 'buttons/Button-Bomb-BW.json',
+  },
 ];
 
 export const SPRITE_MANIFEST: SpriteManifestEntry[] = [

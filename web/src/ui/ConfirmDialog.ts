@@ -78,7 +78,6 @@ export default class ConfirmDialog {
       y,
       labelKey,
       depth: DEPTH_CONFIRM_DIALOG,
-      enabled: true,
       onClick,
     });
     button.container.setScrollFactor(0);

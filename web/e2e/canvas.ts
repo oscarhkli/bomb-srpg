@@ -195,6 +195,42 @@ export async function clickBombButton(page: Page): Promise<void> {
   await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_BOMB }, 'Bomb button');
 }
 
+interface ButtonLook {
+  textures: string[];
+  inputEnabled: boolean;
+}
+
+export async function buttonLook(page: Page, labelKey: string): Promise<ButtonLook> {
+  let look: ButtonLook | undefined;
+  await expect
+    .poll(
+      async () =>
+        (look = await page.evaluate((key): ButtonLook | undefined => {
+          interface ButtonLike {
+            visible: boolean;
+            list?: { texture?: { key: string } }[];
+            input: { enabled: boolean } | null;
+          }
+          const scene = window.__game?.scene.getScenes(true)[0];
+          const button = (scene?.children.list as unknown as ButtonLike[] | undefined)?.find(
+            o => o.visible && o.list?.some(child => child.texture?.key === key)
+          );
+          return (
+            button && {
+              textures: (button.list ?? []).map(child => child.texture?.key ?? ''),
+              inputEnabled: button.input?.enabled === true,
+            }
+          );
+        }, labelKey)) !== undefined,
+      { message: `a button labelled ${labelKey}` }
+    )
+    .toBe(true);
+  if (!look) {
+    throw new Error(`the button labelled ${labelKey} disappeared`);
+  }
+  return look;
+}
+
 export async function textVisible(page: Page, label: string): Promise<boolean> {
   return (await targetCenter(page, { kind: 'text', label })) !== undefined;
 }

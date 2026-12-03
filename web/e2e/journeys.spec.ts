@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  buttonLook,
   clickAllowedTile,
   clickAllowedTileNextTo,
   clickBombButton,
@@ -17,7 +18,15 @@ import {
   waitForText,
 } from './canvas';
 import { endTurn, startStoryMatch, startTwoPlayerMatch } from './flows';
-import { MATCH_SUMMARY_BUTTON_LABEL, TILE_SIZE } from '../src/constants';
+import {
+  BUTTON_LABEL_BOMB,
+  BUTTON_LABEL_BOMB_BW,
+  BUTTON_LABEL_MOVE_BW,
+  BUTTON_TEXTURE_NEUTRAL,
+  BUTTON_TEXTURE_NEUTRAL_BW,
+  MATCH_SUMMARY_BUTTON_LABEL,
+  TILE_SIZE,
+} from '../src/constants';
 
 test('a queued move is accepted and ending the turn passes play to the other player', async ({
   page,
@@ -42,6 +51,23 @@ test('a queued move is accepted and ending the turn passes play to the other pla
     .poll(async () => (await matchState(request, room)).units.find(u => u.id === unit.id))
     .toMatchObject({ position: target, hasMoved: true });
 
+  await waitForInput(page);
+  await expect
+    .poll(async () => {
+      const at = await unitCenter(page, unit.id);
+      return Math.hypot(at.x - to.x, at.y - to.y);
+    })
+    .toBeLessThan(tilePx / 4);
+  await clickUnit(page, unit.id);
+  expect(await buttonLook(page, BUTTON_LABEL_MOVE_BW)).toEqual({
+    textures: [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_MOVE_BW],
+    inputEnabled: false,
+  });
+  expect(await buttonLook(page, BUTTON_LABEL_BOMB)).toEqual({
+    textures: [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_BOMB],
+    inputEnabled: true,
+  });
+
   await clickText(page, MATCH_SUMMARY_BUTTON_LABEL);
   await clickText(page, 'End this turn');
   await clickConfirmYes(page);
@@ -51,6 +77,20 @@ test('a queued move is accepted and ending the turn passes play to the other pla
 
   const after = await matchState(request, room);
   expect(after.units.find(u => u.id === unit.id)?.position).toEqual(target);
+
+  await waitForInput(page);
+  const opponent = await teamUnit(request, room, 2);
+  await clickUnit(page, opponent.id);
+  await clickBombButton(page);
+  await clickAllowedTile(page, 0);
+  await clickConfirmYes(page);
+  await expect.poll(async () => (await matchState(request, room)).bombs).toHaveLength(1);
+  await waitForInput(page);
+  await clickUnit(page, opponent.id);
+  expect(await buttonLook(page, BUTTON_LABEL_BOMB_BW)).toEqual({
+    textures: [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_BOMB_BW],
+    inputEnabled: false,
+  });
 });
 
 test('surrendering ends the match and returning to settings deletes it', async ({

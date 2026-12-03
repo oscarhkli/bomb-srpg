@@ -22,6 +22,11 @@ const BAN_INPUT = {
   message: 'Use the click helpers in e2e/canvas.ts.'
 }
 
+const BAN_GREY_FILTER = {
+  selector: 'MemberExpression[property.name=/^(addColorMatrix|desaturate|grayscale|blackWhite)$/]',
+  message: 'Grey a disabled look with a -BW sprite, not a filter.'
+}
+
 export default [
   { ignores: ['src/api/schema.gen.ts', 'e2e/test-results/**', 'e2e/playwright-report/**'] },
   { linterOptions: { noInlineConfig: true } },
@@ -91,6 +96,12 @@ export default [
           ]
         }
       ]
+    }
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', BAN_GREY_FILTER]
     }
   },
   {
