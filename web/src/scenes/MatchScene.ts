@@ -79,10 +79,9 @@ export default class MatchScene extends Phaser.Scene {
   private roomId!: string;
   private playerTokens!: string[];
   private gameState!: GameState;
-  private gameCfg!: GameCfg;
+  private gameCfg: GameCfg | undefined;
   private gameCfgPromise!: Promise<GameCfg>;
   private gameStateLoaded = false;
-  private gameCfgLoaded = false;
   private terrainObjects: Phaser.GameObjects.GameObject[] = [];
   private occupantObjects: Phaser.GameObjects.GameObject[] = [];
   private unitSpritesById = new Map<UnitID, Phaser.GameObjects.Sprite>();
@@ -126,7 +125,8 @@ export default class MatchScene extends Phaser.Scene {
     this.summaryPanelOpen = false;
     this.lifecycleConfirmOpen = false;
     this.gameStateLoaded = false;
-    this.gameCfgLoaded = false;
+    this.gameCfg = undefined;
+    this.allowedTilesCache.clear();
     this.events.once('shutdown', () => {
       this.generation++;
     });
@@ -184,7 +184,6 @@ export default class MatchScene extends Phaser.Scene {
           return;
         }
         this.gameCfg = cfg;
-        this.gameCfgLoaded = true;
         this.tryRenderStageBackground();
         this.refreshTurnPanelIfReady();
       })
@@ -199,7 +198,7 @@ export default class MatchScene extends Phaser.Scene {
   }
 
   private refreshTurnPanelIfReady(): void {
-    if (this.gameStateLoaded && this.gameCfgLoaded) {
+    if (this.gameStateLoaded && this.gameCfg) {
       this.turnPanel.update(this.gameState.turn, this.gameCfg.maxTurns, this.gameState.activeTeam);
     }
   }
@@ -207,7 +206,7 @@ export default class MatchScene extends Phaser.Scene {
   private async beginTurn(): Promise<void> {
     const gen = this.generation;
     this.interactionsEnabled = false;
-    let isCpuTurn = false;
+    let isCpuTurn = false as boolean;
     let resolveBannerDone: () => void = () => undefined;
     const bannerDone = new Promise<void>(resolve => {
       resolveBannerDone = resolve;
@@ -342,9 +341,7 @@ export default class MatchScene extends Phaser.Scene {
       return;
     }
 
-    await this.resyncFromServer(gen, true, freshState => {
-      this.turnPanel.update(freshState.turn, this.gameCfg.maxTurns, freshState.activeTeam);
-    });
+    await this.resyncFromServer(gen, true, () => this.refreshTurnPanelIfReady());
     if (gen !== this.generation) {
       return;
     }
@@ -450,7 +447,11 @@ export default class MatchScene extends Phaser.Scene {
     if (cached) {
       return cached;
     }
+    const gen = this.generation;
     const tiles = await getAllowedTiles({ unitId, turnCmdType });
+    if (gen !== this.generation) {
+      return [];
+    }
     this.allowedTilesCache.set(key, tiles);
     return tiles;
   }
@@ -596,7 +597,7 @@ export default class MatchScene extends Phaser.Scene {
   private async resyncFromServer(
     gen: number,
     succeeded: boolean,
-    afterAdopt?: (freshState: GameState) => void
+    afterAdopt?: () => void
   ): Promise<void> {
     try {
       const freshState = await getMatchState();
@@ -608,7 +609,7 @@ export default class MatchScene extends Phaser.Scene {
       } else {
         this.renderBoard(freshState);
       }
-      afterAdopt?.(freshState);
+      afterAdopt?.();
     } catch {
       if (gen !== this.generation) {
         return;
@@ -778,9 +779,7 @@ export default class MatchScene extends Phaser.Scene {
         }
         this.showError(err instanceof Error ? err.message : String(err));
       }
-      await this.resyncFromServer(gen, succeeded, freshState => {
-        this.turnPanel.update(freshState.turn, this.gameCfg.maxTurns, freshState.activeTeam);
-      });
+      await this.resyncFromServer(gen, succeeded, () => this.refreshTurnPanelIfReady());
       if (gen !== this.generation) {
         return;
       }
@@ -804,7 +803,7 @@ export default class MatchScene extends Phaser.Scene {
       return;
     }
     this.interactionsEnabled = false;
-    const isVsCpu = this.gameCfgLoaded && this.gameCfg.vsCpu;
+    const isVsCpu = this.gameCfg?.vsCpu === true;
     const returnLabel = isVsCpu ? 'Return to Title' : 'Return to Match Settings';
     this.victoryCutscene.play(winnerTeamId, returnLabel, {
       onRematch: () => this.handleRematchClicked(),
@@ -833,7 +832,7 @@ export default class MatchScene extends Phaser.Scene {
       this.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => resolve());
     });
-    const deleteDone = deleteMatch().catch(err =>
+    const deleteDone = deleteMatch().catch((err: unknown) =>
       console.error('Failed to delete match:', err instanceof Error ? err.message : err)
     );
     await Promise.all([fadeDone, deleteDone]);
@@ -845,9 +844,10 @@ export default class MatchScene extends Phaser.Scene {
     }
     this.victoryActionTaken = true;
     void this.fadeOutAndDeleteMatch().then(() => {
-      this.scene.start('MatchSettingsScene', {
-        gameCfg: this.gameCfg,
-      } satisfies MatchSettingsSceneData);
+      this.scene.start(
+        'MatchSettingsScene',
+        (this.gameCfg ? { gameCfg: this.gameCfg } : {}) satisfies MatchSettingsSceneData
+      );
     });
   }
 
@@ -871,7 +871,7 @@ export default class MatchScene extends Phaser.Scene {
   }
 
   private tryRenderStageBackground(): void {
-    if (!this.gameStateLoaded || !this.gameCfgLoaded) {
+    if (!this.gameStateLoaded || !this.gameCfg) {
       return;
     }
     renderStageBackground(this.boardCtx(), this.gameState.grid, this.gameCfg.stagePreset);

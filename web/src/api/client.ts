@@ -83,7 +83,7 @@ function unwrap<TWire, TResult extends TWire>({ data, error, response }: Answer<
 
 function unwrapVoid({ error, response }: Answer<undefined>): void {
   if (error !== undefined) {
-    throw new ApiError(response.status, String(error ?? ''));
+    throw new ApiError(response.status, String(error));
   }
 }
 
