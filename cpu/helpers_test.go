@@ -2,16 +2,22 @@ package cpu
 
 import (
 	"bomb-srpg/engine"
+	"math/rand/v2"
 	"testing"
 )
 
 func mustDecide(t *testing.T, gs *engine.GameState) []engine.TurnCommand {
 	t.Helper()
-	cmds, err := Decide(gs)
+	cmds, err := Decide(gs, seeded(1))
 	if err != nil {
 		t.Fatalf("Decide() error = %v", err)
 	}
 	return cmds
+}
+
+func seeded(seed uint64) *rand.Rand {
+	// #nosec G404 -- test helper, a fixed seed makes CPU tie breaks repeatable
+	return rand.New(rand.NewPCG(seed, seed))
 }
 
 func newTestGameState(width, height int) *engine.GameState {

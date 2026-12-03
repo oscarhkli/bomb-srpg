@@ -2,10 +2,16 @@ package room
 
 import (
 	"bomb-srpg/engine"
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"math/rand/v2"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -449,7 +455,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 
 func TestRoom_CPUTurn_PanicReleasesRoomMutex(t *testing.T) {
 	f := startedFixtureWith(t, cpuTurnCfg(),
-		withDecide(func(*engine.GameState) ([]engine.TurnCommand, error) { panic("decide exploded") }),
+		withDecide(func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error) { panic("decide exploded") }),
 		cpuTurnPending, bombPlacedBy(engine.NewUnitID(2, 0)))
 
 	consumeCPUTurnPhase(t, f.r, f.tokens[0])
@@ -787,7 +793,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 }
 
 func TestRoom_CPUTurn_DecideScribblingOnItsStateLeavesTheMatchAlone(t *testing.T) {
-	scribble := func(gs *engine.GameState) ([]engine.TurnCommand, error) {
+	scribble := func(gs *engine.GameState, _ *rand.Rand) ([]engine.TurnCommand, error) {
 		gs.Turn += 100
 		return nil, nil
 	}
@@ -849,5 +855,172 @@ func TestRoom_ConsumeCPUTurn_SpawnThatDropsRunKeepsPlanning(t *testing.T) {
 	}
 	if spawns != 2 {
 		t.Errorf("spawn calls after Rematch = %d, want 2", spawns)
+	}
+}
+
+type drawRecorder struct {
+	plan  func(call int) []engine.TurnCommand
+	draws []uint64
+	turns []int
+}
+
+func (d *drawRecorder) decide(gs *engine.GameState, rng *rand.Rand) ([]engine.TurnCommand, error) {
+	call := len(d.draws)
+	d.draws = append(d.draws, rng.Uint64())
+	d.turns = append(d.turns, gs.Turn)
+	if d.plan == nil {
+		return nil, nil
+	}
+	return d.plan(call), nil
+}
+
+func countingSeed() func() uint64 {
+	var seed uint64
+	return func() uint64 {
+		seed++
+		return seed
+	}
+}
+
+func seededFixture(t *testing.T, d *drawRecorder, out io.Writer) fixture {
+	t.Helper()
+	return cpuTurnFixture(t, func(deps *Deps) {
+		deps.Decide = d.decide
+		deps.NewSeed = countingSeed()
+		deps.Logger = slog.New(slog.NewTextHandler(out, nil))
+	})
+}
+
+func runCPUTurnNow(t *testing.T, f fixture) {
+	t.Helper()
+	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	f.held.runNext(t)
+	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+}
+
+func TestRoom_CPUTurn_SameSeedAndTurnDrawTheSame(t *testing.T) {
+	first, second := &drawRecorder{}, &drawRecorder{}
+
+	runCPUTurnNow(t, seededFixture(t, first, io.Discard))
+	runCPUTurnNow(t, seededFixture(t, second, io.Discard))
+
+	if !slices.Equal(first.draws, second.draws) {
+		t.Errorf("draws = %v and %v, want equal", first.draws, second.draws)
+	}
+}
+
+func TestRoom_CPUTurn_EachTurnDrawsAnew(t *testing.T) {
+	d := &drawRecorder{}
+	f := seededFixture(t, d, io.Discard)
+
+	runCPUTurnNow(t, f)
+	if _, _, err := f.r.Resolve(f.tokens[0]); err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	runCPUTurnNow(t, f)
+
+	if len(d.draws) != 2 || d.draws[0] == d.draws[1] {
+		t.Errorf("draws = %v, want two different values", d.draws)
+	}
+}
+
+func TestRoom_CPUTurn_ReplanDrawsAnew(t *testing.T) {
+	d := &drawRecorder{plan: func(call int) []engine.TurnCommand {
+		if call == 0 {
+			return []engine.TurnCommand{engine.NewMoveCommand(engine.NewUnitID(1, 0), engine.Coordinate{X: 1, Y: 1})}
+		}
+		return nil
+	}}
+
+	runCPUTurnNow(t, seededFixture(t, d, io.Discard))
+
+	if len(d.draws) != 2 || d.draws[0] == d.draws[1] {
+		t.Errorf("draws = %v, want two different values", d.draws)
+	}
+}
+
+func TestRoom_CPUTurn_DrawsFromTheLoggedSeed(t *testing.T) {
+	tests := []struct {
+		name      string
+		newMatch  func(t *testing.T, f *fixture)
+		wantSeeds int
+	}{
+		{
+			name:      "Start",
+			newMatch:  func(*testing.T, *fixture) {},
+			wantSeeds: 1,
+		},
+		{
+			name: "Rematch",
+			newMatch: func(t *testing.T, f *fixture) {
+				t.Helper()
+				if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+					t.Fatalf("Rematch() error = %v", err)
+				}
+			},
+			wantSeeds: 2,
+		},
+		{
+			name: "Delete then Start",
+			newMatch: func(t *testing.T, f *fixture) {
+				t.Helper()
+				endAndDelete(t, f.r, f.tokens[0])
+				tokens, err := f.r.Start(cpuTurnCfg())
+				if err != nil {
+					t.Fatalf("Start() error = %v", err)
+				}
+				f.tokens = tokens
+			},
+			wantSeeds: 2,
+		},
+	}
+	logged := regexp.MustCompile(`level=INFO .*cpuSeed=(\d+)`)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			d := &drawRecorder{}
+			f := seededFixture(t, d, &out)
+
+			tt.newMatch(t, &f)
+			runCPUTurnNow(t, f)
+
+			seeds := logged.FindAllStringSubmatch(out.String(), -1)
+			if len(seeds) != tt.wantSeeds || len(d.draws) != 1 {
+				t.Fatalf("logged seeds = %q and draws = %v, want %d seeds and 1 draw", seeds, d.draws, tt.wantSeeds)
+			}
+			if tt.wantSeeds == 2 && seeds[0][1] == seeds[1][1] {
+				t.Errorf("logged seeds = %q, want a new one for the new match", seeds)
+			}
+			seed, err := strconv.ParseUint(seeds[len(seeds)-1][1], 10, 64)
+			if err != nil {
+				t.Fatalf("ParseUint() error = %v", err)
+			}
+			// #nosec G404 -- test replays the logged seed to check the draw
+			if want := rand.New(rand.NewPCG(seed, uint64(max(d.turns[0], 0)))).Uint64(); d.draws[0] != want {
+				t.Errorf("draw = %d, want %d from seed %d and turn %d", d.draws[0], want, seed, d.turns[0])
+			}
+		})
+	}
+}
+
+func TestRoom_Start_WithoutVsCPULogsNoSeed(t *testing.T) {
+	var out bytes.Buffer
+
+	startedFixtureWith(t, validGameCfg(), func(deps *Deps) {
+		deps.Logger = slog.New(slog.NewTextHandler(&out, nil))
+	})
+
+	if got := out.String(); strings.Contains(got, "cpuSeed") {
+		t.Errorf("log output = %q, want no cpuSeed", got)
+	}
+}
+
+func TestRoom_DefaultSeedDiffersBetweenMatches(t *testing.T) {
+	first := startedFixture(t, vsCPUCfg())
+	second := startedFixture(t, vsCPUCfg())
+
+	if first.r.cpuSeed == second.r.cpuSeed {
+		t.Errorf("cpuSeed = %d for both matches, want different seeds", first.r.cpuSeed)
 	}
 }

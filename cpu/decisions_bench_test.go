@@ -70,7 +70,7 @@ func BenchmarkDecide(b *testing.B) {
 					gs := benchState(b, preset, roster, bombs)
 					b.ReportAllocs()
 					for b.Loop() {
-						if _, err := Decide(gs); err != nil {
+						if _, err := Decide(gs, seeded(1)); err != nil {
 							b.Fatalf("Decide() error = %v", err)
 						}
 					}

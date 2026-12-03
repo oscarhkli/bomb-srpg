@@ -65,8 +65,13 @@ func singleCommandPlans(unit *engine.Unit, gs *engine.GameState, turnCmdType eng
 		return plans
 	}
 
-	for pos := range allowedTiles {
-		plans = append(plans, []engine.TurnCommand{newCmd(unit.ID, pos)})
+	for y, row := range gs.Grid {
+		for x := range row {
+			pos := engine.Coordinate{X: x, Y: y}
+			if _, ok := allowedTiles[pos]; ok {
+				plans = append(plans, []engine.TurnCommand{newCmd(unit.ID, pos)})
+			}
+		}
 	}
 
 	return plans

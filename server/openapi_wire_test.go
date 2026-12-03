@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -450,7 +451,7 @@ func (r *openAPIRig) vsCPU() {
 	cpuUnit := engine.NewUnitID(2, 1)
 	hold := holdCPUTurn(t)
 	r.serve(
-		WithDecider(func(*engine.GameState) ([]engine.TurnCommand, error) {
+		WithDecider(func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error) {
 			return []engine.TurnCommand{engine.NewMoveCommand(cpuUnit, engine.Coordinate{X: 5, Y: 1})}, nil
 		}),
 		WithSpawner(hold.spawn),

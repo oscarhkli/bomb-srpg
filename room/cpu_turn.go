@@ -2,7 +2,10 @@ package room
 
 import (
 	"bomb-srpg/engine"
+	cryptorand "crypto/rand"
+	"encoding/binary"
 	"fmt"
+	"math/rand/v2"
 )
 
 const maxCPUReplanAttempts = 5
@@ -38,6 +41,12 @@ type CPUTurnResult struct {
 	Phase   CPUTurnPhase
 	Plan    []engine.GameEvent
 	Resolve []engine.GameEvent
+}
+
+func randomSeed() uint64 {
+	var b [8]byte
+	_, _ = cryptorand.Read(b[:])
+	return binary.LittleEndian.Uint64(b[:])
 }
 
 func cpuToMove(match *engine.Match) bool {
@@ -85,9 +94,11 @@ func (r *Room) runCPUTurn(match *engine.Match) {
 		}
 	}()
 
+	// #nosec G404 -- only breaks CPU plan ties, seeded so the logged seed reproduces them
+	rng := rand.New(rand.NewPCG(r.cpuSeed, uint64(max(match.WorkingState.Turn, 0))))
 	var err error
 	for attempt := range maxCPUReplanAttempts {
-		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy())
+		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy(), rng)
 		if decideErr != nil {
 			r.log.Warn("CPU decide reported errors", "attempt", attempt, "error", decideErr)
 		}

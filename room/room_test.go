@@ -31,6 +31,7 @@ func TestRoom_Rematch_KeepsMatchWhenBuildFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("State() error = %v", err)
 	}
+	wantSeed := r.cpuSeed
 
 	_, err = r.Rematch(tokens[0])
 	if !errors.Is(err, ErrInvalidConfig) {
@@ -43,6 +44,9 @@ func TestRoom_Rematch_KeepsMatchWhenBuildFails(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("State() after failed Rematch = %+v, want the first match's %+v", got, want)
+	}
+	if r.cpuSeed != wantSeed {
+		t.Errorf("cpuSeed after failed Rematch = %d, want the first match's %d", r.cpuSeed, wantSeed)
 	}
 }
 

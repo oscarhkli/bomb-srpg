@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"sync"
 	"testing"
 )
@@ -44,7 +45,7 @@ type recordingDecider struct {
 	observedBombs int
 }
 
-func (d *recordingDecider) decide(gs *engine.GameState) ([]engine.TurnCommand, error) {
+func (d *recordingDecider) decide(gs *engine.GameState, _ *rand.Rand) ([]engine.TurnCommand, error) {
 	call := d.calls
 	if call == 0 {
 		d.observedBombs = len(gs.Bombs)
@@ -57,7 +58,7 @@ func (d *recordingDecider) decide(gs *engine.GameState) ([]engine.TurnCommand, e
 	return d.plan(gs, call), d.err
 }
 
-func withDecide(decide func(*engine.GameState) ([]engine.TurnCommand, error)) func(*Deps) {
+func withDecide(decide func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error)) func(*Deps) {
 	return func(d *Deps) { d.Decide = decide }
 }
 
@@ -109,7 +110,7 @@ func newFixtureWith(tweak func(*Deps), arrange ...func(*engine.Match) error) fix
 	decides := new(int)
 	deps := Deps{
 		Logger: slog.New(slog.DiscardHandler),
-		Decide: func(*engine.GameState) ([]engine.TurnCommand, error) {
+		Decide: func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error) {
 			*decides++
 			return cpuPlan, nil
 		},
