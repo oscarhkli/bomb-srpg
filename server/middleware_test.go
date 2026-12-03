@@ -124,6 +124,9 @@ func TestAccessLog_Fields(t *testing.T) {
 			t.Errorf("%s = %v, want %v", key, line[key], val)
 		}
 	}
+	if _, ok := line["duration"].(float64); !ok {
+		t.Errorf("duration = %#v, want a JSON number", line["duration"])
+	}
 	for key, val := range line {
 		if s, ok := val.(string); ok && strings.Contains(s, "sekret") {
 			t.Errorf("%s = %q leaks a query value or header", key, s)
@@ -131,31 +134,50 @@ func TestAccessLog_Fields(t *testing.T) {
 	}
 }
 
+type codeSpy struct {
+	http.ResponseWriter
+	codes []int
+}
+
+func (s *codeSpy) WriteHeader(code int) {
+	s.codes = append(s.codes, code)
+	s.ResponseWriter.WriteHeader(code)
+}
+
 func TestAccessLog_Status(t *testing.T) {
 	tests := []struct {
 		name   string
 		handle http.HandlerFunc
 		want   float64
+		codes  []int
 	}{
-		{"nothing written", func(http.ResponseWriter, *http.Request) {}, 200},
-		{"write only", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }, 200},
+		{"nothing written", func(http.ResponseWriter, *http.Request) {}, 200, nil},
+		{"write only", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }, 200, nil},
 		{"informational then final", func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusEarlyHints)
 			w.WriteHeader(http.StatusNotFound)
-		}, 404},
+		}, 404, []int{103, 404}},
 		{"write then header", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("ok"))
 			w.WriteHeader(http.StatusInternalServerError)
-		}, 200},
+		}, 200, []int{500}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			spy := &codeSpy{}
 			line := accessLines(t, func(logger *slog.Logger) http.Handler {
-				return AccessLog(logger, tt.handle)
+				h := AccessLog(logger, tt.handle)
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					spy.ResponseWriter = w
+					h.ServeHTTP(spy, r)
+				})
 			}, httptest.NewRequest(http.MethodGet, "/", nil))[0]
 
 			if line["status"] != tt.want {
 				t.Errorf("status = %v, want %v", line["status"], tt.want)
+			}
+			if !slices.Equal(spy.codes, tt.codes) {
+				t.Errorf("forwarded codes = %v, want %v", spy.codes, tt.codes)
 			}
 		})
 	}

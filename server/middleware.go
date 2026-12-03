@@ -18,8 +18,6 @@ func SecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-const maxLoggedClientBytes = 128
-
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -42,6 +40,8 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 func (s *statusRecorder) Unwrap() http.ResponseWriter {
 	return s.ResponseWriter
 }
+
+const maxLoggedClientBytes = 128
 
 func AccessLog(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
