@@ -169,7 +169,7 @@ Refer to [Frontend README](frontend/README.md)
 
 ### TODO
 
-- [ ] Request-level access logging middleware
+- [x] Request-level access logging middleware
 - [ ] Hot-tunable `LOG_LEVEL`
 - [ ] Portainer (or equivalent)
 - [ ] CI/CD

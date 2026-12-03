@@ -62,7 +62,7 @@ func newHandler(ctx context.Context, logger *slog.Logger, webDir string) http.Ha
 
 	server.RegisterRoutes(r, handler)
 
-	return server.SecurityHeaders(server.RecoverPanic(logger, r))
+	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, r)))
 }
 
 func main() {
