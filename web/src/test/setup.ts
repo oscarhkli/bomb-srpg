@@ -66,13 +66,6 @@ export function createMockContainer(x = 0, y = 0) {
     setScrollFactor: vi.fn().mockReturnThis(),
     setInteractive: vi.fn().mockReturnThis(),
     disableInteractive: vi.fn().mockReturnThis(),
-    enableFilters: vi.fn().mockReturnThis(),
-    filters: {
-      internal: {
-        addColorMatrix: vi.fn(() => ({ colorMatrix: { desaturate: vi.fn() } })),
-        clear: vi.fn(),
-      },
-    },
     on: vi.fn().mockReturnThis(),
     off: vi.fn().mockReturnThis(),
     destroy: vi.fn(),

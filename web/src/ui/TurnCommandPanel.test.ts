@@ -11,6 +11,10 @@ import {
   BUTTON_LABEL_MOVE,
   BUTTON_LABEL_BOMB,
   BUTTON_LABEL_BACK,
+  BUTTON_LABEL_MOVE_BW,
+  BUTTON_LABEL_BOMB_BW,
+  BUTTON_TEXTURE_NEUTRAL,
+  BUTTON_TEXTURE_NEUTRAL_BW,
   ALLOWED_TILE_MOVE_COLOR,
   ALLOWED_TILE_MOVE_ALPHA,
   ALLOWED_TILE_BOMB_COLOR,
@@ -59,6 +63,24 @@ function latestConfirmCallbacks(showConfirm: ReturnType<typeof vi.fn>): {
   const lastCall = showConfirm.mock.calls.at(-1) as [() => void, () => void];
   return { onYes: lastCall[0], onNo: lastCall[1] };
 }
+
+function lastPanelTextures(): string[][] {
+  const keys = (mockScene.add.image.mock.calls as unknown as [number, number, string][]).map(
+    c => c[2]
+  );
+  const [moveBg, move, bombBg, bomb, backBg, back] = keys.slice(-6);
+  return [
+    [moveBg!, move!],
+    [bombBg!, bomb!],
+    [backBg!, back!],
+  ];
+}
+
+const COLOUR_MOVE = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_MOVE];
+const COLOUR_BOMB = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_BOMB];
+const COLOUR_BACK = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_BACK];
+const GREY_MOVE = [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_MOVE_BW];
+const GREY_BOMB = [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_BOMB_BW];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -115,45 +137,51 @@ describe('TurnCommandPanel', () => {
     );
   });
 
-  it('renders moveButton disabled (desaturated, non-interactive) when unit.hasMoved is true', () => {
+  it('greys only Move, and makes it unclickable, when unit.hasMoved is true', () => {
     const { panel } = makePanel();
 
     panel.openFor(makeUnit({ hasMoved: true }));
 
-    const [moveButtonContainer] = allContainers();
-    expect(moveButtonContainer!.disableInteractive).toHaveBeenCalled();
-    expect(moveButtonContainer!.filters.internal.addColorMatrix).toHaveBeenCalled();
-    expect(moveButtonContainer!.on).not.toHaveBeenCalledWith('pointerdown', expect.any(Function));
+    expect(lastPanelTextures()).toEqual([GREY_MOVE, COLOUR_BOMB, COLOUR_BACK]);
+    const [move, bomb, back] = allContainers();
+    expect(move!.setInteractive).not.toHaveBeenCalled();
+    expect(bomb!.setInteractive).toHaveBeenCalled();
+    expect(back!.setInteractive).toHaveBeenCalled();
   });
 
-  it('renders placeBombButton disabled when unit.hasUsedSkill is true', () => {
+  it.each([
+    ['unit.hasUsedSkill is true', { hasUsedSkill: true }],
+    ['no bomb charge is left', { hasUsedSkill: false, maxBombCount: 2, bombUsed: 2 }],
+  ])('greys only Bomb, and makes it unclickable, when %s', (_reason, unit) => {
     const { panel } = makePanel();
 
-    panel.openFor(makeUnit({ hasUsedSkill: true }));
+    panel.openFor(makeUnit(unit));
 
-    const [, placeBombButtonContainer] = allContainers();
-    expect(placeBombButtonContainer!.disableInteractive).toHaveBeenCalled();
+    expect(lastPanelTextures()).toEqual([COLOUR_MOVE, GREY_BOMB, COLOUR_BACK]);
+    const [move, bomb] = allContainers();
+    expect(move!.setInteractive).toHaveBeenCalled();
+    expect(bomb!.setInteractive).not.toHaveBeenCalled();
   });
 
-  it('renders placeBombButton disabled when unit has no bomb charge left, even with hasUsedSkill false', () => {
-    const { panel } = makePanel();
-
-    panel.openFor(makeUnit({ hasUsedSkill: false, maxBombCount: 2, bombUsed: 2 }));
-
-    const [, placeBombButtonContainer] = allContainers();
-    expect(placeBombButtonContainer!.disableInteractive).toHaveBeenCalled();
-  });
-
-  it('keeps placeBombButton disabled across a turn boundary while the placed bomb has not detonated, then re-enables once it has', () => {
+  it('keeps Bomb grey across a turn boundary while the placed bomb is live, then colour once a charge is free', () => {
     const { panel } = makePanel();
 
     panel.openFor(makeUnit({ hasUsedSkill: false, maxBombCount: 1, bombUsed: 1 }));
-    const [, stillDisabled] = lastContainers(3);
-    expect(stillDisabled!.disableInteractive).toHaveBeenCalled();
+    expect(lastPanelTextures()[1]).toEqual(GREY_BOMB);
 
     panel.openFor(makeUnit({ hasUsedSkill: false, maxBombCount: 1, bombUsed: 0 }));
-    const [, reenabled] = lastContainers(3);
-    expect(reenabled!.disableInteractive).not.toHaveBeenCalled();
+    expect(lastPanelTextures()[1]).toEqual(COLOUR_BOMB);
+    expect(lastContainers(3)[1]!.setInteractive).toHaveBeenCalled();
+  });
+
+  it('gives Move its colour back when reopened with hasMoved false', () => {
+    const { panel } = makePanel();
+    panel.openFor(makeUnit({ hasMoved: true }));
+
+    panel.openFor(makeUnit({ hasMoved: false }));
+
+    expect(lastPanelTextures()[0]).toEqual(COLOUR_MOVE);
+    expect(lastContainers(3)[0]!.setInteractive).toHaveBeenCalled();
   });
 
   it('renders placeBombButton enabled when unit has an unused action and a bomb charge left', () => {
@@ -161,8 +189,8 @@ describe('TurnCommandPanel', () => {
 
     panel.openFor(makeUnit({ hasUsedSkill: false, maxBombCount: 2, bombUsed: 1 }));
 
-    const [, placeBombButtonContainer] = allContainers();
-    expect(placeBombButtonContainer!.disableInteractive).not.toHaveBeenCalled();
+    expect(lastPanelTextures()[1]).toEqual(COLOUR_BOMB);
+    expect(allContainers()[1]!.setInteractive).toHaveBeenCalled();
   });
 
   it('hides the panel when backButton is clicked with nothing to roll back', () => {
