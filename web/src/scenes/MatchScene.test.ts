@@ -42,6 +42,7 @@ import {
 } from '../api/client';
 import { playResolveTurnEvents } from '../rendering/resolveTurnPlayer';
 import TurnBanner from '../ui/TurnBanner';
+import TurnPanel from '../ui/TurnPanel';
 import SuddenDeathCutscene from '../ui/SuddenDeathCutscene';
 import VictoryCutscene from '../ui/VictoryCutscene';
 import MatchScene, { type MatchSceneData } from './MatchScene';
@@ -2438,6 +2439,48 @@ describe('MatchScene', () => {
         CONFIRM_TEXT_RESET,
         expect.objectContaining({})
       );
+    });
+  });
+
+  describe('data left over from the previous match', () => {
+    it('does not open the summary with the previous match config while the new one is loading', async () => {
+      queueMatchStates(makeState({ grid: [[plainTile()]] }));
+      const scene = await bootScene();
+
+      fireShutdown();
+      vi.mocked(getMatchConfig).mockReturnValueOnce(new Promise<GameCfg>(() => undefined));
+      mockScene.add.graphics.mockClear();
+      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      await flush();
+      pointerDownOf(matchSummaryButtonGraphics())();
+
+      expect(mockScene.add.text).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.any(Number),
+        'Match config is still loading, please try again shortly',
+        expect.objectContaining({})
+      );
+    });
+
+    it('updates the turn panel from the fresh state after a match-ending resolve', async () => {
+      const update = vi.spyOn(TurnPanel.prototype, 'update');
+      queueMatchStates(
+        makeState({ turn: 1, grid: [[plainTile()]] }),
+        makeState({ turn: 2, grid: [[plainTile()]] })
+      );
+      vi.mocked(resolveTurn).mockResolvedValue({
+        planGameEvents: [],
+        resolveTurnGameEvents: [{ type: 'matchEnded', winnerTeamId: 1 }],
+      });
+      await bootScene();
+
+      clickSummaryPanelButton('resolve');
+      const [yesButton] = lastContainers(2);
+      pointerDownOf(yesButton!)();
+      await flush();
+
+      expect(update).toHaveBeenLastCalledWith(2, makeCfg().maxTurns, 1);
+      update.mockRestore();
     });
   });
 });
