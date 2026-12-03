@@ -11,6 +11,8 @@ import {
   BUTTON_LABEL_MOVE,
   BUTTON_LABEL_BOMB,
   BUTTON_LABEL_BACK,
+  BUTTON_LABEL_MOVE_BW,
+  BUTTON_LABEL_BOMB_BW,
   SPRITE_BUTTON_ROW_SPACING,
   TILE_SIZE,
   GAME_CONTROL_REGION_HEIGHT,
@@ -83,7 +85,7 @@ export default class TurnCommandPanel {
       centerX,
       firstCenterY,
       BUTTON_LABEL_MOVE,
-      !unit.hasMoved,
+      unit.hasMoved ? BUTTON_LABEL_MOVE_BW : undefined,
       buttonHeight,
       0,
       () => {
@@ -94,14 +96,14 @@ export default class TurnCommandPanel {
       centerX,
       firstCenterY,
       BUTTON_LABEL_BOMB,
-      !unit.hasUsedSkill && unit.bombUsed < unit.maxBombCount,
+      unit.hasUsedSkill || unit.bombUsed >= unit.maxBombCount ? BUTTON_LABEL_BOMB_BW : undefined,
       buttonHeight,
       1,
       () => {
         void this.onActionButtonClick('placeBomb');
       }
     );
-    this.drawButton(centerX, firstCenterY, BUTTON_LABEL_BACK, true, buttonHeight, 2, () =>
+    this.drawButton(centerX, firstCenterY, BUTTON_LABEL_BACK, undefined, buttonHeight, 2, () =>
       this.onBackButtonClick()
     );
   }
@@ -110,7 +112,7 @@ export default class TurnCommandPanel {
     centerX: number,
     firstCenterY: number,
     labelKey: string,
-    enabled: boolean,
+    disabledLabelKey: string | undefined,
     buttonHeight: number,
     row: number,
     onClick: () => void
@@ -121,8 +123,8 @@ export default class TurnCommandPanel {
         x: centerX,
         y,
         labelKey,
+        disabledLabelKey,
         depth: DEPTH_TURN_COMMAND_PANEL,
-        enabled,
         onClick,
       })
     );

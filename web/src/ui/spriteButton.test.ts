@@ -7,6 +7,8 @@ import {
   BUTTON_TEXTURE_SELECTED,
   BUTTON_TEXTURE_CLICKED,
   BUTTON_LABEL_MOVE,
+  BUTTON_LABEL_MOVE_BW,
+  BUTTON_TEXTURE_NEUTRAL_BW,
   DEPTH_TURN_COMMAND_PANEL,
   SPRITE_BUTTON_CLICKED_LABEL_OFFSET_Y,
 } from '../constants';
@@ -16,17 +18,21 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-function makeButton(overrides: Partial<{ enabled: boolean; onClick: () => void }> = {}) {
+function makeButton(overrides: Partial<{ disabledLabelKey: string; onClick: () => void }> = {}) {
   const onClick = overrides.onClick ?? vi.fn();
   const button = new SpriteButton(mockScene as never, {
     x: 10,
     y: 20,
     labelKey: BUTTON_LABEL_MOVE,
+    disabledLabelKey: overrides.disabledLabelKey,
     depth: DEPTH_TURN_COMMAND_PANEL,
-    enabled: overrides.enabled ?? true,
     onClick,
   });
   return { button, onClick };
+}
+
+function textureKeys(): string[] {
+  return (mockScene.add.image.mock.calls as unknown as [number, number, string][]).map(c => c[2]);
 }
 
 describe('SpriteButton', () => {
@@ -74,7 +80,7 @@ describe('SpriteButton', () => {
   });
 
   it('swaps to Selected on pointerover and back to Neutral on pointerout when enabled', () => {
-    makeButton({ enabled: true });
+    makeButton();
 
     const [container] = allContainers();
     const [buttonImage] = allImages();
@@ -92,7 +98,7 @@ describe('SpriteButton', () => {
   });
 
   it('swaps to Clicked and shifts the label 2px down on pointerdown, invoking onClick', () => {
-    const { onClick } = makeButton({ enabled: true });
+    const { onClick } = makeButton();
 
     const [container] = allContainers();
     const [buttonImage, labelImage] = allImages();
@@ -107,7 +113,7 @@ describe('SpriteButton', () => {
   });
 
   it('reverts Clicked back to Neutral and the label to y=0 on pointerup outside', () => {
-    makeButton({ enabled: true });
+    makeButton();
 
     const [container] = allContainers();
     const [buttonImage, labelImage] = allImages();
@@ -121,36 +127,21 @@ describe('SpriteButton', () => {
     expect(labelImage!.y).toBe(0);
   });
 
-  it('does not wire pointer handlers or fire onClick when created disabled', () => {
-    const { onClick } = makeButton({ enabled: false });
+  it('shows the grey textures and takes no clicks when disabledLabelKey is given', () => {
+    makeButton({ disabledLabelKey: BUTTON_LABEL_MOVE_BW });
 
     const [container] = allContainers();
+    expect(textureKeys()).toEqual([BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_MOVE_BW]);
+    expect(container!.setInteractive).not.toHaveBeenCalled();
     expect(container!.on).not.toHaveBeenCalled();
-    expect(container!.disableInteractive).toHaveBeenCalled();
-    expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('desaturates the container while disabled and clears the filter once re-enabled', () => {
-    const { button } = makeButton({ enabled: false });
+  it('shows the colour textures and is clickable without disabledLabelKey', () => {
+    makeButton();
 
     const [container] = allContainers();
-    expect(container!.enableFilters).toHaveBeenCalled();
-    expect(container!.filters.internal.addColorMatrix).toHaveBeenCalled();
-
-    button.setEnabled(true);
-    expect(container!.filters.internal.clear).toHaveBeenCalled();
+    expect(textureKeys()).toEqual([BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_MOVE]);
     expect(container!.setInteractive).toHaveBeenCalled();
-  });
-
-  it('stays usable when the renderer has no filters (Canvas fallback)', () => {
-    const { button, onClick } = makeButton({ enabled: false });
-    const [container] = allContainers();
-    container!.filters = null as never;
-
-    expect(() => button.setEnabled(false)).not.toThrow();
-    expect(() => button.setEnabled(true)).not.toThrow();
-    clickPointerdown(container!);
-    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('destroy() destroys the container', () => {

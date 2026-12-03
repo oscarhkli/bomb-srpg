@@ -3,6 +3,7 @@ import {
   BUTTON_TEXTURE_NEUTRAL,
   BUTTON_TEXTURE_SELECTED,
   BUTTON_TEXTURE_CLICKED,
+  BUTTON_TEXTURE_NEUTRAL_BW,
   SPRITE_BUTTON_CLICKED_LABEL_OFFSET_Y,
 } from '../constants';
 import { firstNonBaseFrame } from '../rendering/spriteFrames';
@@ -11,8 +12,8 @@ export interface SpriteButtonConfig {
   x: number;
   y: number;
   labelKey: string;
+  disabledLabelKey?: string | undefined;
   depth: number;
-  enabled: boolean;
   onClick: () => void;
 }
 
@@ -38,15 +39,17 @@ export default class SpriteButton {
 
     this.container = scene.add.container(config.x, config.y);
     this.container.setDepth(config.depth);
-    // Filters exist only on the WebGL renderer; the Canvas fallback leaves container.filters null.
-    this.container.enableFilters();
+
+    const disabled = config.disabledLabelKey !== undefined;
+    const textureKey = disabled ? BUTTON_TEXTURE_NEUTRAL_BW : BUTTON_TEXTURE_NEUTRAL;
+    const labelKey = config.disabledLabelKey ?? config.labelKey;
 
     this.buttonImage = scene.add
-      .image(0, 0, BUTTON_TEXTURE_NEUTRAL, firstNonBaseFrame(scene, BUTTON_TEXTURE_NEUTRAL))
+      .image(0, 0, textureKey, firstNonBaseFrame(scene, textureKey))
       .setOrigin(0.5, 0.5)
       .setDepth(0);
     this.labelImage = scene.add
-      .image(0, 0, config.labelKey, firstNonBaseFrame(scene, config.labelKey))
+      .image(0, 0, labelKey, firstNonBaseFrame(scene, labelKey))
       .setOrigin(0.5, 0.5)
       .setDepth(1);
     this.container.add([this.buttonImage, this.labelImage]);
@@ -57,27 +60,9 @@ export default class SpriteButton {
     // local coordinate before hit-testing, so this rectangle must be top-left-based, not centered.
     this.hitArea = new Phaser.Geom.Rectangle(0, 0, width, height);
 
-    this.setEnabled(config.enabled);
-  }
-
-  setEnabled(enabled: boolean): void {
-    this.container.off('pointerover');
-    this.container.off('pointerout');
-    this.container.off('pointerdown');
-    this.container.off('pointerup');
-    this.container.off('pointerupoutside');
-
-    this.container.filters?.internal.clear();
-
-    if (!enabled) {
-      this.hovered = false;
-      this.setButtonTexture(BUTTON_TEXTURE_NEUTRAL);
-      this.labelImage.y = 0;
-      this.container.disableInteractive();
-      this.container.filters?.internal.addColorMatrix().colorMatrix.desaturate();
+    if (disabled) {
       return;
     }
-
     this.container.setInteractive(
       this.hitArea,
       (shape: Phaser.Geom.Rectangle, px: number, py: number) =>
