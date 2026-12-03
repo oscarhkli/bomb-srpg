@@ -94,7 +94,8 @@ func (r *Room) runCPUTurn(match *engine.Match) {
 		}
 	}()
 
-	rng := rand.New(rand.NewPCG(r.cpuSeed, uint64(max(match.WorkingState.Turn, 0)))) // #nosec G404 -- only breaks ties between equal-scored CPU moves; replay needs a seeded source
+	// #nosec G404 -- only breaks CPU plan ties, seeded so the logged seed reproduces them
+	rng := rand.New(rand.NewPCG(r.cpuSeed, uint64(max(match.WorkingState.Turn, 0))))
 	var err error
 	for attempt := range maxCPUReplanAttempts {
 		cmds, decideErr := r.deps.Decide(match.WorkingState.DeepCopy(), rng)
