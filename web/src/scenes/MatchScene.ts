@@ -206,7 +206,7 @@ export default class MatchScene extends Phaser.Scene {
   private async beginTurn(): Promise<void> {
     const gen = this.generation;
     this.interactionsEnabled = false;
-    let isCpuTurn = false;
+    let isCpuTurn = false as boolean;
     let resolveBannerDone: () => void = () => undefined;
     const bannerDone = new Promise<void>(resolve => {
       resolveBannerDone = resolve;
@@ -832,7 +832,7 @@ export default class MatchScene extends Phaser.Scene {
       this.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => resolve());
     });
-    const deleteDone = deleteMatch().catch(err =>
+    const deleteDone = deleteMatch().catch((err: unknown) =>
       console.error('Failed to delete match:', err instanceof Error ? err.message : err)
     );
     await Promise.all([fadeDone, deleteDone]);

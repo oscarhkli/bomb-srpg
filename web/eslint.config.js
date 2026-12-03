@@ -26,7 +26,7 @@ export default [
   { ignores: ['src/api/schema.gen.ts', 'e2e/test-results/**', 'e2e/playwright-report/**'] },
   { linterOptions: { noInlineConfig: true } },
   js.configs.recommended,
-  ...tsPlugin.configs['flat/recommended-type-checked'],
+  ...tsPlugin.configs['flat/strict-type-checked'],
   ...tsPlugin.configs['flat/stylistic-type-checked'],
   {
     files: TS,
@@ -45,10 +45,10 @@ export default [
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'sonarjs/cognitive-complexity': ['error', 15],
       'no-inline-comments': 'error',
       'local/max-comment-lines': ['error', { max: 2 }]
@@ -67,7 +67,14 @@ export default [
   {
     files: ['src/**/*.test.ts', 'src/test/**/*.ts'],
     rules: {
-      '@typescript-eslint/no-non-null-assertion': 'off'
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-extraneous-class': 'off'
+    }
+  },
+  {
+    files: ['src/api/client.ts'],
+    rules: {
+      '@typescript-eslint/no-unnecessary-type-parameters': 'off'
     }
   },
   {

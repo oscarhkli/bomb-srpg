@@ -81,7 +81,7 @@ export default class MatchSettingsScene extends Phaser.Scene {
         this.buildPages(catalog);
         this.showPage(0);
       })
-      .catch(err => {
+      .catch((err: unknown) => {
         if (gen !== this.generation) {
           return;
         }
