@@ -68,7 +68,7 @@ func TestPlayout(t *testing.T) {
 		secondStart, second := playout(t, cfg, 1)
 
 		if !reflect.DeepEqual(firstStart, secondStart) {
-			t.Fatalf("seed 1 started as %+v and %+v, want equal", firstStart, secondStart)
+			t.Fatalf("seed 1 started with %+v and %+v, want equal states", firstStart.TurnStartEvents, secondStart.TurnStartEvents)
 		}
 		if !reflect.DeepEqual(first.WorkingState, second.WorkingState) || first.WinnerTeamID != second.WinnerTeamID {
 			t.Errorf("seed 1 ended at turn %d winner %d and turn %d winner %d, want the same match",
