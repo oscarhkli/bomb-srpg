@@ -25,6 +25,7 @@ func TestPlansFor(t *testing.T) {
 			name: "Unit fully boxed in by hard blocks",
 			setup: func() (*engine.GameState, *engine.Unit) {
 				gs := newTestGameState(9, 9)
+				gs.ActiveTeam = 1
 				center := engine.Coordinate{X: 4, Y: 4}
 				unit := addFighter(gs, engine.NewUnitID(1, 1), center)
 				for _, off := range crossOffsets(unit.Speed) {
@@ -38,6 +39,7 @@ func TestPlansFor(t *testing.T) {
 			name: "Full combo enumeration in a 1-wide corridor",
 			setup: func() (*engine.GameState, *engine.Unit) {
 				gs := newTestGameState(7, 1)
+				gs.ActiveTeam = 1
 				unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0})
 				return gs, unit
 			},
@@ -54,6 +56,7 @@ func TestPlansFor(t *testing.T) {
 			name: "Bomb already used this turn",
 			setup: func() (*engine.GameState, *engine.Unit) {
 				gs := newTestGameState(5, 5)
+				gs.ActiveTeam = 1
 				unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 2, Y: 2})
 				unit.BombUsed = unit.MaxBombCount
 				return gs, unit
@@ -68,6 +71,7 @@ func TestPlansFor(t *testing.T) {
 			name: "Skill already used this turn",
 			setup: func() (*engine.GameState, *engine.Unit) {
 				gs := newTestGameState(5, 5)
+				gs.ActiveTeam = 1
 				unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 2, Y: 2})
 				unit.HasUsedSkill = true
 				return gs, unit
@@ -82,6 +86,7 @@ func TestPlansFor(t *testing.T) {
 			name: "Unit already moved this turn",
 			setup: func() (*engine.GameState, *engine.Unit) {
 				gs := newTestGameState(5, 5)
+				gs.ActiveTeam = 1
 				unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 2, Y: 2})
 				unit.HasMoved = true
 				return gs, unit
@@ -109,6 +114,7 @@ func TestPlansFor(t *testing.T) {
 
 func TestPlansFor_OpenField(t *testing.T) {
 	gs := newTestGameState(9, 9)
+	gs.ActiveTeam = 1
 	center := engine.Coordinate{X: 4, Y: 4}
 	unit := addFighter(gs, engine.NewUnitID(1, 1), center)
 

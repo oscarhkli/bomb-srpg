@@ -296,6 +296,7 @@ func TestEvaluate_MutualKingTradeNotDoubleCounted(t *testing.T) {
 
 func TestEvaluate_OriginalGameStateUntouched(t *testing.T) {
 	gs := newTestGameState(5, 5)
+	gs.ActiveTeam = 1
 	actor := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 2, Y: 2})
 	allyKing := addKing(gs, engine.NewUnitID(1, 2), engine.Coordinate{X: 0, Y: 4})
 	opponentKing := addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 4, Y: 4})

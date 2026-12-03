@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"math/rand/v2"
 	"testing"
 
 	"bomb-srpg/engine"
@@ -10,8 +11,8 @@ import (
 type matchArrangement func(*engine.Match) error
 
 func arrangedMatch(arrangements ...matchArrangement) Option {
-	return WithMatchFactory(func(gameCfg engine.GameCfg) (*engine.Match, error) {
-		match, err := engine.InitGame(gameCfg)
+	return WithMatchFactory(func(gameCfg engine.GameCfg, hazards rand.PCG) (*engine.Match, error) {
+		match, err := engine.InitGame(gameCfg, hazards)
 		if err != nil {
 			return nil, err
 		}

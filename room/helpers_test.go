@@ -115,8 +115,8 @@ func newFixtureWith(tweak func(*Deps), arrange ...func(*engine.Match) error) fix
 			return cpuPlan, nil
 		},
 		Spawn: held.spawn,
-		NewMatch: func(cfg engine.GameCfg) (*engine.Match, error) {
-			match, err := engine.InitGame(cfg)
+		NewMatch: func(cfg engine.GameCfg, hazards rand.PCG) (*engine.Match, error) {
+			match, err := engine.InitGame(cfg, hazards)
 			if err != nil {
 				return nil, err
 			}

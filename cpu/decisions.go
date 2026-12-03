@@ -57,7 +57,7 @@ func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext
 		if u.HP <= 0 {
 			continue
 		}
-		if team, _ := u.ID.Decode(); team == engine.Team2 {
+		if u.Team == gs.ActiveTeam {
 			allies = append(allies, u)
 			base.allyIDs = append(base.allyIDs, u.ID)
 			if isKingRole(u) {

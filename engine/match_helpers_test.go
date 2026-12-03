@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"math/rand/v2"
 	"testing"
 )
 
@@ -160,7 +161,7 @@ func newCloneFixture(t *testing.T) *Match {
 		P1Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Fighter", Role: RoleNormal}},
 		P2Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Witch", Role: RoleNormal}},
 		MaxTurns:    10,
-	})
+	}, *rand.NewPCG(1, 1))
 	if err != nil {
 		t.Fatalf("InitGame() error = %v", err)
 	}

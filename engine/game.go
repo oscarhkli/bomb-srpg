@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"slices"
 )
 
@@ -26,7 +27,7 @@ func terrainToken() map[rune]TerrainType {
 }
 
 // InitGame returns a Match with turn 1 already begun.
-func InitGame(gameCfg GameCfg) (*Match, error) {
+func InitGame(gameCfg GameCfg, hazards rand.PCG) (*Match, error) {
 	gameState, err := initGameState(gameCfg)
 	if err != nil {
 		return nil, err
@@ -36,6 +37,7 @@ func InitGame(gameCfg GameCfg) (*Match, error) {
 		trueState:    gameState,
 		WorkingState: gameState.DeepCopy(),
 		GameCfg:      gameCfg,
+		hazards:      hazards,
 	}
 	m.beginTurn()
 

@@ -65,6 +65,7 @@ func TestApplyCandidate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gs := newTestGameState(5, 5)
+			gs.ActiveTeam = 1
 			unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0})
 
 			err := applyCandidate(gs, candidate{turnCommands: tt.turnCommands(unit)})
@@ -81,6 +82,7 @@ func TestApplyCandidate(t *testing.T) {
 
 	t.Run("Move succeeds: position updated", func(t *testing.T) {
 		gs := newTestGameState(5, 5)
+		gs.ActiveTeam = 1
 		unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0})
 		want := engine.Coordinate{X: 2, Y: 0}
 
@@ -94,6 +96,7 @@ func TestApplyCandidate(t *testing.T) {
 
 	t.Run("PlaceBomb succeeds: bomb registered", func(t *testing.T) {
 		gs := newTestGameState(5, 5)
+		gs.ActiveTeam = 1
 		unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0})
 		target := engine.Coordinate{X: 2, Y: 0}
 
@@ -113,6 +116,7 @@ func TestApplyCandidate(t *testing.T) {
 
 	t.Run("Second command fails: first command's move is not rolled back", func(t *testing.T) {
 		gs := newTestGameState(5, 5)
+		gs.ActiveTeam = 1
 		unit := addFighter(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0})
 		first := engine.Coordinate{X: 2, Y: 0}
 		cmds := []engine.TurnCommand{
@@ -832,12 +836,12 @@ func TestDecide_SkippedUnitFailureKeepsOtherUnitsCommands(t *testing.T) {
 	corridorWithBreakthrough(gs)
 	addFighter(gs, engine.NewUnitID(2, 3), engine.Coordinate{X: 0, Y: 1})
 	broken := addFighter(gs, engine.NewUnitID(2, 4), engine.Coordinate{X: 7, Y: 0})
-	broken.Team = 2
+	gs.Grid[broken.Position.Y][broken.Position.X].OccupantID = 0xFF
 
 	cmds, err := Decide(gs, seeded(1))
 
-	if !errors.Is(err, engine.ErrNotActiveTeam) {
-		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrNotActiveTeam)
+	if !errors.Is(err, engine.ErrDesynced) {
+		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrDesynced)
 	}
 	if len(cmds) == 0 {
 		t.Errorf("Decide() = no commands, want the commands of the units that did not fail")
@@ -847,22 +851,21 @@ func TestDecide_SkippedUnitFailureKeepsOtherUnitsCommands(t *testing.T) {
 	}
 }
 
-func TestDecide_ReturnsErrorWhenActiveTeamIsNotCPU(t *testing.T) {
-	gs := newTestGameState(9, 5)
-	fighter1, fighter2 := twinCorridorWithBreakthrough(gs, false)
-	gs.ActiveTeam = 2
+func TestDecide_PlansForTheActiveTeam(t *testing.T) {
+	gs := newTestGameState(9, 9)
+	gs.ActiveTeam = 1
+	addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0})
+	addFighter(gs, engine.NewUnitID(1, 2), engine.Coordinate{X: 2, Y: 0})
+	addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 8, Y: 8})
 
-	cmds, err := Decide(gs, seeded(1))
+	cmds := mustDecide(t, gs)
 
-	if !errors.Is(err, engine.ErrNotActiveTeam) {
-		t.Fatalf("Decide() error = %v, want %v", err, engine.ErrNotActiveTeam)
+	if len(cmds) == 0 {
+		t.Fatal("Decide() = no commands, want team 1's plan")
 	}
-	if len(cmds) != 0 {
-		t.Errorf("Decide() = %+v, want no commands", cmds)
-	}
-	for _, fighter := range []*engine.Unit{fighter1, fighter2} {
-		if want := fmt.Sprintf("%#x", fighter.ID); !strings.Contains(err.Error(), want) {
-			t.Errorf("Decide() error = %q, want it to name unit %s", err, want)
+	for _, cmd := range cmds {
+		if team, _ := cmd.Actor().Decode(); team != engine.Team1 {
+			t.Errorf("Decide() command %+v, want only team 1 units", cmd)
 		}
 	}
 }
@@ -908,16 +911,17 @@ func TestDecide_RepeatedUnitFailure_ReportedOnce(t *testing.T) {
 			allyKing := addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 0, Y: 0})
 			addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 8, Y: 8})
 			if tt.allyKingFail {
-				allyKing.Team = 2
+				gs.Grid[allyKing.Position.Y][allyKing.Position.X].OccupantID = 0xFF
 			}
 			for i, id := range tt.failing {
-				addFighter(gs, id, engine.Coordinate{X: 0, Y: 2 + i}).Team = 2
+				fighter := addFighter(gs, id, engine.Coordinate{X: 0, Y: 2 + i})
+				gs.Grid[fighter.Position.Y][fighter.Position.X].OccupantID = 0xFF
 			}
 
 			got, err := Decide(gs, seeded(1))
 
-			if !errors.Is(err, engine.ErrNotActiveTeam) {
-				t.Fatalf("Decide() error = %v, want ErrNotActiveTeam", err)
+			if !errors.Is(err, engine.ErrDesynced) {
+				t.Fatalf("Decide() error = %v, want ErrDesynced", err)
 			}
 			joined, ok := err.(interface{ Unwrap() []error })
 			if !ok {

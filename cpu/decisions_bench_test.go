@@ -3,6 +3,7 @@ package cpu
 import (
 	"bomb-srpg/engine"
 	"fmt"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -35,7 +36,7 @@ func benchState(b *testing.B, preset string, roster benchRoster, bombs int) *eng
 		P1Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Fighter", Role: engine.RoleNormal}},
 		P2Slots:     roster.slots,
 		MaxTurns:    100,
-	})
+	}, *rand.NewPCG(1, 1))
 	if err != nil {
 		b.Fatalf("InitGame() error = %v", err)
 	}
