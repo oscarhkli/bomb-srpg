@@ -195,7 +195,7 @@ export async function clickBombButton(page: Page): Promise<void> {
   await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_BOMB }, 'Bomb button');
 }
 
-export interface ButtonLook {
+interface ButtonLook {
   textures: string[];
   inputEnabled: boolean;
 }
