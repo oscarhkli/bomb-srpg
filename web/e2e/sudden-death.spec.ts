@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
   clickAllowedTile,
+  clickBombButton,
   clickConfirmYes,
-  clickMoveButton,
   clickText,
   clickUnit,
   matchState,
@@ -90,18 +90,14 @@ test('hot-seat sudden death drops the hazards once per turn, after the cutscene 
 
   const unit = await teamUnit(request, room, 1);
   await clickUnit(page, unit.id);
-  await clickMoveButton(page);
+  await clickBombButton(page);
   await clickAllowedTile(page, 0);
   await clickConfirmYes(page);
-  await expect
-    .poll(async () => (await matchState(request, room)).units.find(u => u.id === unit.id))
-    .toMatchObject({ hasMoved: true });
+  await expect.poll(async () => (await matchState(request, room)).bombs).toHaveLength(3);
   await clickText(page, MATCH_SUMMARY_BUTTON_LABEL);
   await clickText(page, RESET_BUTTON_LABEL);
   await clickConfirmYes(page);
-  await expect
-    .poll(async () => (await matchState(request, room)).units.find(u => u.id === unit.id))
-    .toMatchObject({ hasMoved: false });
+  await expect.poll(async () => (await matchState(request, room)).bombs).toHaveLength(2);
   await waitForInput(page);
 
   const afterReset = await matchState(request, room);
