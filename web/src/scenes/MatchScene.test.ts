@@ -12,6 +12,7 @@ import {
   flush,
   tweenConfigAt,
   fireShutdown,
+  allSprites,
   fireLastShutdownListener,
   fireCameraFadeOutComplete,
   delayedCallAt,
@@ -2481,6 +2482,68 @@ describe('MatchScene', () => {
 
       expect(update).toHaveBeenLastCalledWith(2, makeCfg().maxTurns, 1);
       update.mockRestore();
+    });
+
+    function clickLastSpriteThenMove(): void {
+      pointerDownOf(allSprites().at(-1)!)();
+      pointerDownOf(lastContainers(3)[MOVE_BUTTON]!)();
+    }
+
+    it('asks the server for allowed tiles again in a new match', async () => {
+      const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
+      queueMatchStates(makeState({ grid: [[plainTile()]], units: [unit] }));
+      vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 0, y: 0 }]);
+      const scene = await bootScene();
+      clickLastSpriteThenMove();
+      await flush();
+
+      fireShutdown();
+      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      await flush();
+      clickLastSpriteThenMove();
+      await flush();
+
+      expect(getAllowedTiles).toHaveBeenCalledTimes(2);
+    });
+
+    async function startNewMatchWithTileReplyPending(): Promise<(tiles: Coordinate[]) => void> {
+      const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
+      queueMatchStates(makeState({ grid: [[plainTile()]], units: [unit] }));
+      let resolveTiles: (tiles: Coordinate[]) => void = () => undefined;
+      vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 0, y: 0 }]);
+      vi.mocked(getAllowedTiles).mockReturnValueOnce(
+        new Promise<Coordinate[]>(resolve => {
+          resolveTiles = resolve;
+        })
+      );
+      const scene = await bootScene();
+      clickLastSpriteThenMove();
+
+      fireShutdown();
+      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      await flush();
+      return resolveTiles;
+    }
+
+    it('does not draw a tile reply that arrives after a new match starts', async () => {
+      const resolveTiles = await startNewMatchWithTileReplyPending();
+      mockScene.add.graphics.mockClear();
+
+      resolveTiles([{ x: 0, y: 0 }]);
+      await flush();
+
+      expect(mockScene.add.graphics).not.toHaveBeenCalled();
+    });
+
+    it('does not cache a tile reply that arrives after a new match starts', async () => {
+      const resolveTiles = await startNewMatchWithTileReplyPending();
+      resolveTiles([{ x: 0, y: 0 }]);
+      await flush();
+
+      clickLastSpriteThenMove();
+      await flush();
+
+      expect(getAllowedTiles).toHaveBeenCalledTimes(2);
     });
   });
 });

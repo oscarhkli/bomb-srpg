@@ -126,6 +126,7 @@ export default class MatchScene extends Phaser.Scene {
     this.lifecycleConfirmOpen = false;
     this.gameStateLoaded = false;
     this.gameCfg = undefined;
+    this.allowedTilesCache.clear();
     this.events.once('shutdown', () => {
       this.generation++;
     });
@@ -446,7 +447,11 @@ export default class MatchScene extends Phaser.Scene {
     if (cached) {
       return cached;
     }
+    const gen = this.generation;
     const tiles = await getAllowedTiles({ unitId, turnCmdType });
+    if (gen !== this.generation) {
+      return [];
+    }
     this.allowedTilesCache.set(key, tiles);
     return tiles;
   }
