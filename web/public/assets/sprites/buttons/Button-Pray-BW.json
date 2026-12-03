@@ -1,0 +1,20 @@
+{ "frames": [
+   {
+    "filename": "Button #Pray-BW.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 54, "h": 21 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 75, "y": 55, "w": 54, "h": 21 },
+    "sourceSize": { "w": 254, "h": 128 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-dev",
+  "image": "Button-Pray-BW.png",
+  "format": "RGBA8888",
+  "size": { "w": 54, "h": 21 },
+  "scale": "1"
+ }
+}
