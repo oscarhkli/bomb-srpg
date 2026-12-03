@@ -1,10 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/v2"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -156,5 +160,91 @@ func TestNewHandlerRejectsDuplicateKeys(t *testing.T) {
 				t.Errorf("status = %d, want %d, body %q", rr.Code, tt.want, rr.Body.String())
 			}
 		})
+	}
+}
+
+type panicOn struct {
+	slog.Handler
+	message string
+}
+
+func (p panicOn) Handle(ctx context.Context, r slog.Record) error {
+	if r.Message == p.message {
+		panic("forced by test")
+	}
+	return p.Handler.Handle(ctx, r)
+}
+
+type requestLine struct {
+	Msg     string `json:"msg"`
+	Level   string `json:"level"`
+	Pattern string `json:"pattern"`
+	Status  int    `json:"status"`
+}
+
+func serveLogged(t *testing.T, webDir, panicMessage string, req *http.Request) requestLine {
+	t.Helper()
+	var buf bytes.Buffer
+	jsonHandler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := newHandler(ctx, slog.New(panicOn{jsonHandler, panicMessage}), webDir)
+
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	var lines []requestLine
+	for raw := range bytes.Lines(buf.Bytes()) {
+		var line requestLine
+		if err := json.Unmarshal(raw, &line); err != nil {
+			t.Fatalf("decode log line: %v", err)
+		}
+		if line.Msg == "request" {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) != 1 {
+		t.Fatalf("request lines = %d, want 1", len(lines))
+	}
+	return lines[0]
+}
+
+func TestNewHandlerAccessLog(t *testing.T) {
+	webDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(webDir, "index.html"), []byte("<html></html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name            string
+		method          string
+		path            string
+		ifModifiedSince string
+		want            requestLine
+	}{
+		{name: "health", method: http.MethodGet, path: "/api/health", want: requestLine{"request", "DEBUG", "GET /api/health", 200}},
+		{name: "static file", method: http.MethodGet, path: "/", want: requestLine{"request", "INFO", "GET /", 200}},
+		{name: "not modified", method: http.MethodGet, path: "/", ifModifiedSince: "Fri, 01 Jan 2100 00:00:00 GMT", want: requestLine{"request", "INFO", "GET /", 304}},
+		{name: "unrouted method", method: http.MethodPost, path: "/nope", want: requestLine{"request", "INFO", "", 405}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			if tt.ifModifiedSince != "" {
+				req.Header.Set("If-Modified-Since", tt.ifModifiedSince)
+			}
+
+			if got := serveLogged(t, webDir, "", req); got != tt.want {
+				t.Errorf("line = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewHandlerAccessLogsPanic(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/match-rooms", nil)
+
+	got := serveLogged(t, t.TempDir(), "match room created", req)
+
+	if want := (requestLine{"request", "ERROR", "POST /api/match-rooms", 500}); got != want {
+		t.Errorf("line = %+v, want %+v", got, want)
 	}
 }
