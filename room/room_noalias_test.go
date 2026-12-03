@@ -4,6 +4,7 @@ import (
 	"bomb-srpg/engine"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"testing"
@@ -174,8 +175,8 @@ func TestRoom_NewMatch_RoomKeepsNoPointerTheFactoryHolds(t *testing.T) {
 	var received []engine.GameCfg
 	r := New("room", Deps{
 		Logger: slog.New(slog.DiscardHandler),
-		NewMatch: func(cfg engine.GameCfg) (*engine.Match, error) {
-			match, err := engine.InitGame(cfg)
+		NewMatch: func(cfg engine.GameCfg, hazards rand.PCG) (*engine.Match, error) {
+			match, err := engine.InitGame(cfg, hazards)
 			if err == nil {
 				built = append(built, match)
 				received = append(received, cfg)

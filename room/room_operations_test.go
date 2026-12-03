@@ -3,6 +3,7 @@ package room
 import (
 	"bomb-srpg/engine"
 	"errors"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"testing"
@@ -177,7 +178,7 @@ func TestRoom_Delete(t *testing.T) {
 func TestRoom_State(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		r, _ := startedRoom(t)
-		fresh, err := engine.InitGame(validGameCfg())
+		fresh, err := engine.InitGame(validGameCfg(), *rand.NewPCG(1, 1))
 		if err != nil {
 			t.Fatalf("InitGame() error = %v", err)
 		}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"bomb-srpg/engine"
@@ -8,8 +9,8 @@ import (
 
 func TestWithMatchFactory_UsedByCreateMatchAndRematch(t *testing.T) {
 	var built []*engine.Match
-	factory := func(gameCfg engine.GameCfg) (*engine.Match, error) {
-		match, err := engine.InitGame(gameCfg)
+	factory := func(gameCfg engine.GameCfg, hazards rand.PCG) (*engine.Match, error) {
+		match, err := engine.InitGame(gameCfg, hazards)
 		if err != nil {
 			return nil, err
 		}

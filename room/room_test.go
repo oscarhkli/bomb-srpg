@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,12 +17,12 @@ func TestRoom_Rematch_KeepsMatchWhenBuildFails(t *testing.T) {
 	builds := 0
 	r := New("room", Deps{
 		Logger: slog.New(slog.DiscardHandler),
-		NewMatch: func(cfg engine.GameCfg) (*engine.Match, error) {
+		NewMatch: func(cfg engine.GameCfg, hazards rand.PCG) (*engine.Match, error) {
 			builds++
 			if builds > 1 {
 				return nil, buildErr
 			}
-			return engine.InitGame(cfg)
+			return engine.InitGame(cfg, hazards)
 		},
 	})
 	tokens, err := r.Start(validGameCfg())
@@ -100,5 +102,30 @@ func TestRoom_LogsCarryRoomID(t *testing.T) {
 
 	if got := out.String(); !strings.Contains(got, "roomID=room-42") {
 		t.Errorf("log output = %q, want it to carry roomID=room-42", got)
+	}
+}
+
+func TestRoom_NewMatch_ReceivesAFreshHazardSource(t *testing.T) {
+	var got []rand.PCG
+	r := New("room", Deps{
+		Logger:  slog.New(slog.DiscardHandler),
+		NewSeed: countingSeed(),
+		NewMatch: func(cfg engine.GameCfg, hazards rand.PCG) (*engine.Match, error) {
+			got = append(got, hazards)
+			return engine.InitGame(cfg, hazards)
+		},
+	})
+
+	tokens, err := r.Start(validGameCfg())
+	if err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	if _, err := r.Rematch(tokens[0]); err != nil {
+		t.Fatalf("Rematch() error = %v", err)
+	}
+
+	want := []rand.PCG{*rand.NewPCG(1, 2), *rand.NewPCG(4, 5)}
+	if !slices.Equal(got, want) {
+		t.Errorf("hazard sources = %v, want %v", got, want)
 	}
 }

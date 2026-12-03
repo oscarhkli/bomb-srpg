@@ -3,6 +3,7 @@ package room
 import (
 	"bomb-srpg/engine"
 	"errors"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"testing"
@@ -93,7 +94,7 @@ func TestApplyPlan(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			match, err := engine.InitGame(validGameCfg())
+			match, err := engine.InitGame(validGameCfg(), *rand.NewPCG(1, 1))
 			if err != nil {
 				t.Fatalf("InitGame() error = %v", err)
 			}

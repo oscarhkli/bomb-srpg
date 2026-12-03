@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"math/rand/v2"
 	"reflect"
 	"testing"
 )
@@ -758,7 +759,7 @@ func TestMatch_BeginTurn(t *testing.T) {
 				MaxTurns:    maxTurns,
 				P1Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Fighter", Role: RoleNormal}},
 				P2Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Bandit", Role: RoleNormal}},
-			})
+			}, *rand.NewPCG(1, 1))
 			if err != nil {
 				t.Fatalf("InitGame() error = %v", err)
 			}
@@ -969,4 +970,54 @@ func TestMatch_Clone_SharesNoMemory(t *testing.T) {
 			t.Errorf("Clone() = %+v, want %+v", got, m)
 		}
 	})
+}
+
+func hazardMatch(t *testing.T, seed uint64) *Match {
+	t.Helper()
+	m, err := InitGame(GameCfg{
+		StagePreset: "Standard",
+		P1Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Fighter", Role: RoleNormal}},
+		P2Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Bandit", Role: RoleNormal}},
+	}, *rand.NewPCG(seed, seed))
+	if err != nil {
+		t.Fatalf("InitGame() error = %v", err)
+	}
+	return m
+}
+
+func TestMatch_Hazards_FollowTheSource(t *testing.T) {
+	first := hazardMatch(t, 1).WorkingState.Bombs
+
+	if same := hazardMatch(t, 1).WorkingState.Bombs; !reflect.DeepEqual(same, first) {
+		t.Errorf("bombs from equal sources = %v and %v, want equal", first, same)
+	}
+	if other := hazardMatch(t, 2).WorkingState.Bombs; reflect.DeepEqual(other, first) {
+		t.Errorf("bombs from different sources are both %v, want different", first)
+	}
+}
+
+func TestMatch_Hazards_SourceAdvancesOnEachDrop(t *testing.T) {
+	m := hazardMatch(t, 1)
+	before := m.hazards
+
+	m.ResolveTurn()
+
+	if m.WinnerTeamID != 0 {
+		t.Fatalf("WinnerTeamID = %d, want the match in progress so the next bombs drop", m.WinnerTeamID)
+	}
+	if m.hazards == before {
+		t.Error("hazard source did not advance with the next drop")
+	}
+}
+
+func TestMatch_Clone_DoesNotAdvanceTheOriginalsHazards(t *testing.T) {
+	m, control := hazardMatch(t, 1), hazardMatch(t, 1)
+
+	m.Clone().ResolveTurn()
+	m.ResolveTurn()
+	control.ResolveTurn()
+
+	if !reflect.DeepEqual(m.WorkingState.Bombs, control.WorkingState.Bombs) {
+		t.Errorf("bombs = %v, want the control match's %v", m.WorkingState.Bombs, control.WorkingState.Bombs)
+	}
 }

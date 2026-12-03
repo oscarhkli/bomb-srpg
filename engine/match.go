@@ -2,7 +2,7 @@ package engine
 
 import (
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"slices"
 )
 
@@ -219,7 +219,7 @@ func (m *Match) injectSuddenDeathHazards() {
 		}
 	}
 
-	rand.Shuffle(len(emptyTilePos), func(i int, j int) {
+	rand.New(&m.hazards).Shuffle(len(emptyTilePos), func(i int, j int) {
 		emptyTilePos[i], emptyTilePos[j] = emptyTilePos[j], emptyTilePos[i]
 	})
 

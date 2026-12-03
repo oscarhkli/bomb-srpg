@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
@@ -656,7 +657,7 @@ func TestInitGame_AllGood(t *testing.T) {
 		P1Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Fighter", Role: RoleNormal}},
 		P2Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Bandit", Role: RoleNormal}},
 	}
-	match, err := InitGame(gameCfg)
+	match, err := InitGame(gameCfg, *rand.NewPCG(1, 1))
 	if err != nil {
 		t.Fatalf("Expected game initialization to succeed, got error: %v", err)
 	}
@@ -674,7 +675,7 @@ func TestInitGame_ErrorConditions(t *testing.T) {
 		P1Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}},
 		P2Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}},
 	}
-	_, err := InitGame(invalidCfgs)
+	_, err := InitGame(invalidCfgs, *rand.NewPCG(1, 1))
 
 	if err == nil {
 		t.Fatalf("Expected game initialization to fail due to invalid config, but it succeeded")

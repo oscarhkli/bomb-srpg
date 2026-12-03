@@ -29,7 +29,7 @@ type Deps struct {
 	Logger   *slog.Logger
 	Decide   func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error)
 	Spawn    func(func())
-	NewMatch func(engine.GameCfg) (*engine.Match, error)
+	NewMatch func(engine.GameCfg, rand.PCG) (*engine.Match, error)
 	Now      func() time.Time
 	NewSeed  func() uint64
 }
@@ -107,7 +107,7 @@ func (r *Room) validateAnyMatchPlayerTokenLocked(token string) error {
 func (r *Room) buildMatchLocked(cfg engine.GameCfg) (*engine.Match, error) {
 	cfg.P1Slots = slices.Clone(cfg.P1Slots)
 	cfg.P2Slots = slices.Clone(cfg.P2Slots)
-	match, err := r.deps.NewMatch(cfg)
+	match, err := r.deps.NewMatch(cfg, *rand.NewPCG(r.deps.NewSeed(), r.deps.NewSeed()))
 	if err != nil {
 		r.log.Error("invalid game config", "gameCfg", cfg, "error", err)
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)

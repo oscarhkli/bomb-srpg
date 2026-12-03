@@ -97,7 +97,7 @@ type ServerStateManager struct {
 	generateRoomID func(int) (string, error)
 	decide         func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error)
 	spawn          func(func())
-	newMatch       func(engine.GameCfg) (*engine.Match, error)
+	newMatch       func(engine.GameCfg, rand.PCG) (*engine.Match, error)
 	Logger         *slog.Logger
 }
 
@@ -121,7 +121,7 @@ func WithSpawner(spawn func(func())) Option {
 	}
 }
 
-func WithMatchFactory(newMatch func(engine.GameCfg) (*engine.Match, error)) Option {
+func WithMatchFactory(newMatch func(engine.GameCfg, rand.PCG) (*engine.Match, error)) Option {
 	return func(s *ServerStateManager) {
 		s.newMatch = newMatch
 	}

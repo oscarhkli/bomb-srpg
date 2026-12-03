@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"slices"
 )
 
@@ -254,6 +255,7 @@ type Match struct {
 	PlaybackLog []GameEvent
 	// 0 = in progress, 1/2 = winner, -1 = draw
 	WinnerTeamID int
+	hazards      rand.PCG
 }
 
 const (
