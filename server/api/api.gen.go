@@ -16,6 +16,36 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ActiveSkillKind.
+const (
+	Active ActiveSkillKind = "active"
+)
+
+// Valid indicates whether the value is a known member of the ActiveSkillKind enum.
+func (e ActiveSkillKind) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ActiveSkillName.
+const (
+	Pray ActiveSkillName = "Pray"
+)
+
+// Valid indicates whether the value is a known member of the ActiveSkillName enum.
+func (e ActiveSkillName) Valid() bool {
+	switch e {
+	case Pray:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BombCountdownUpdatedEventType.
 const (
 	BombCountdownUpdated BombCountdownUpdatedEventType = "bombCountdownUpdated"
@@ -139,6 +169,39 @@ func (e OccupantType) Valid() bool {
 	}
 }
 
+// Defines values for PassiveSkillKind.
+const (
+	Passive PassiveSkillKind = "passive"
+)
+
+// Valid indicates whether the value is a known member of the PassiveSkillKind enum.
+func (e PassiveSkillKind) Valid() bool {
+	switch e {
+	case Passive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PassiveSkillName.
+const (
+	Fly  PassiveSkillName = "Fly"
+	Jump PassiveSkillName = "Jump"
+)
+
+// Valid indicates whether the value is a known member of the PassiveSkillName enum.
+func (e PassiveSkillName) Valid() bool {
+	switch e {
+	case Fly:
+		return true
+	case Jump:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlaceBombCommandType.
 const (
 	PlaceBombCommandTypePlaceBomb PlaceBombCommandType = "placeBomb"
@@ -148,24 +211,6 @@ const (
 func (e PlaceBombCommandType) Valid() bool {
 	switch e {
 	case PlaceBombCommandTypePlaceBomb:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SkillType.
-const (
-	Fly  SkillType = "Fly"
-	Jump SkillType = "Jump"
-)
-
-// Valid indicates whether the value is a known member of the SkillType enum.
-func (e SkillType) Valid() bool {
-	switch e {
-	case Fly:
-		return true
-	case Jump:
 		return true
 	default:
 		return false
@@ -298,12 +343,25 @@ func (e UnitRole) Valid() bool {
 	}
 }
 
+// ActiveSkill defines model for ActiveSkill.
+type ActiveSkill struct {
+	Kind  ActiveSkillKind `json:"kind"`
+	Name  ActiveSkillName `json:"name"`
+	Range int             `json:"range"`
+}
+
+// ActiveSkillKind defines model for ActiveSkill.Kind.
+type ActiveSkillKind string
+
+// ActiveSkillName defines model for ActiveSkillName.
+type ActiveSkillName string
+
 // Archetype defines model for Archetype.
 type Archetype struct {
-	BombMaxRange int         `json:"bombMaxRange"`
-	Name         string      `json:"name"`
-	Skills       []SkillType `json:"skills"`
-	Speed        int         `json:"speed"`
+	BombMaxRange int     `json:"bombMaxRange"`
+	Name         string  `json:"name"`
+	Skills       []Skill `json:"skills"`
+	Speed        int     `json:"speed"`
 }
 
 // Bomb defines model for Bomb.
@@ -445,6 +503,18 @@ type MoveCommandType string
 // OccupantType defines model for OccupantType.
 type OccupantType string
 
+// PassiveSkill defines model for PassiveSkill.
+type PassiveSkill struct {
+	Kind PassiveSkillKind `json:"kind"`
+	Name PassiveSkillName `json:"name"`
+}
+
+// PassiveSkillKind defines model for PassiveSkill.Kind.
+type PassiveSkillKind string
+
+// PassiveSkillName defines model for PassiveSkillName.
+type PassiveSkillName string
+
 // PlaceBombCommand defines model for PlaceBombCommand.
 type PlaceBombCommand struct {
 	Target Coordinate           `json:"target"`
@@ -461,8 +531,10 @@ type ResolveTurnResponse struct {
 	ResolveTurnGameEvents []GameEvent `json:"resolveTurnGameEvents"`
 }
 
-// SkillType defines model for SkillType.
-type SkillType string
+// Skill defines model for Skill.
+type Skill struct {
+	union json.RawMessage
+}
 
 // SoftBlock defines model for SoftBlock.
 type SoftBlock struct {
@@ -520,19 +592,19 @@ type TurnCommand struct {
 
 // Unit defines model for Unit.
 type Unit struct {
-	BombMaxRange int         `json:"bombMaxRange"`
-	BombPower    int         `json:"bombPower"`
-	BombUsed     int         `json:"bombUsed"`
-	HasMoved     bool        `json:"hasMoved"`
-	HasUsedSkill bool        `json:"hasUsedSkill"`
-	Hp           int         `json:"hp"`
-	ID           int         `json:"id"`
-	MaxBombCount int         `json:"maxBombCount"`
-	Position     Coordinate  `json:"position"`
-	Skills       []SkillType `json:"skills"`
-	Speed        int         `json:"speed"`
-	Team         int         `json:"team"`
-	Type         string      `json:"type"`
+	BombMaxRange int        `json:"bombMaxRange"`
+	BombPower    int        `json:"bombPower"`
+	BombUsed     int        `json:"bombUsed"`
+	HasMoved     bool       `json:"hasMoved"`
+	HasUsedSkill bool       `json:"hasUsedSkill"`
+	Hp           int        `json:"hp"`
+	ID           int        `json:"id"`
+	MaxBombCount int        `json:"maxBombCount"`
+	Position     Coordinate `json:"position"`
+	Skills       []Skill    `json:"skills"`
+	Speed        int        `json:"speed"`
+	Team         int        `json:"team"`
+	Type         string     `json:"type"`
 }
 
 // UnitDamagedEvent defines model for UnitDamagedEvent.
@@ -901,6 +973,107 @@ func (t GameEvent) MarshalJSON() ([]byte, error) {
 }
 
 func (t *GameEvent) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsActiveSkill returns the union data inside the Skill as a ActiveSkill
+func (t Skill) AsActiveSkill() (ActiveSkill, error) {
+	var body ActiveSkill
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromActiveSkill overwrites any union data inside the Skill as the provided ActiveSkill
+func (t *Skill) FromActiveSkill(v ActiveSkill) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"active"}`))
+	t.union = b
+	return err
+}
+
+// MergeActiveSkill performs a merge with any union data inside the Skill, using the provided ActiveSkill
+func (t *Skill) MergeActiveSkill(v ActiveSkill) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"active"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPassiveSkill returns the union data inside the Skill as a PassiveSkill
+func (t Skill) AsPassiveSkill() (PassiveSkill, error) {
+	var body PassiveSkill
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPassiveSkill overwrites any union data inside the Skill as the provided PassiveSkill
+func (t *Skill) FromPassiveSkill(v PassiveSkill) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"passive"}`))
+	t.union = b
+	return err
+}
+
+// MergePassiveSkill performs a merge with any union data inside the Skill, using the provided PassiveSkill
+func (t *Skill) MergePassiveSkill(v PassiveSkill) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"passive"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Skill) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t Skill) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "active":
+		return t.AsActiveSkill()
+	case "passive":
+		return t.AsPassiveSkill()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t Skill) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Skill) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

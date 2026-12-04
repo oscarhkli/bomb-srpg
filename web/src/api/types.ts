@@ -4,7 +4,6 @@ type S = components['schemas'];
 
 export type TerrainType = S['TerrainType'];
 export type OccupantType = S['OccupantType'];
-export type SkillType = S['SkillType'];
 export type TurnCmdType = S['TurnCmdType'];
 export type UnitRole = S['UnitRole'];
 export type CPUTurnPhase = S['CPUTurnPhase'];

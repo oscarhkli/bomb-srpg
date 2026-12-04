@@ -106,51 +106,37 @@ type StagePreset struct {
 	P2StartingPositions [5]Coordinate
 }
 
-type skillType uint32
+type ActiveSkillName string
 
-const skillNone skillType = 0
+type PassiveSkillName string
+
+const SkillPray ActiveSkillName = "Pray"
+
 const (
-	skillCanJump skillType = 1 << iota
-	skillCanFly
+	SkillJump PassiveSkillName = "Jump"
+	SkillFly  PassiveSkillName = "Fly"
 )
 
-func allSkills() []skillType {
-	return []skillType{skillCanJump, skillCanFly}
+type ActiveSkill struct {
+	Name  ActiveSkillName
+	Range int
 }
 
-func (s skillType) String() string {
-	switch s {
-	case skillNone:
-		return "None"
-	case skillCanFly:
-		return "Fly"
-	case skillCanJump:
-		return "Jump"
-	default:
-		return "Unknown"
-	}
-}
-
-func (s skillType) Names() []string {
-	names := []string{}
-	for _, skill := range allSkills() {
-		if skill&s != 0 {
-			names = append(names, skill.String())
-		}
-	}
-	return names
+type PassiveSkill struct {
+	Name PassiveSkillName
 }
 
 type Archetype struct {
-	Name         string
-	BaseSpeed    int
-	BombMaxRange int
-	BombMinRange int
-	BombPower    int
-	MaxBombCount int
-	BaseHP       int
-	PresetSkills skillType
-	Selectable   bool
+	Name          string
+	BaseSpeed     int
+	BombMaxRange  int
+	BombMinRange  int
+	BombPower     int
+	MaxBombCount  int
+	BaseHP        int
+	ActiveSkills  []ActiveSkill
+	PassiveSkills []PassiveSkill
+	Selectable    bool
 }
 
 type UnitRole int
@@ -198,12 +184,13 @@ type Unit struct {
 	BombUsed     int
 	// 1 = P1, 2 = P2 / COM
 	Team int
-	// alive while above 0; every archetype currently has 1
-	HP           int
-	Skills       skillType
-	Role         UnitRole
-	HasMoved     bool
-	HasUsedSkill bool
+	// alive while above 0
+	HP            int
+	ActiveSkills  []ActiveSkill
+	PassiveSkills []PassiveSkill
+	Role          UnitRole
+	HasMoved      bool
+	HasUsedSkill  bool
 }
 
 type Bomb struct {

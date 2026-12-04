@@ -1,9 +1,6 @@
 package engine
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
 func TestTerrainTypeString(t *testing.T) {
 	tests := []struct {
@@ -46,49 +43,6 @@ func TestOccupantTypeString(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.occupant.String(); got != tt.want {
 				t.Errorf("OccupantType.String() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSkillTypeString(t *testing.T) {
-	tests := []struct {
-		name  string
-		skill skillType
-		want  string
-	}{
-		{"Skill None", skillNone, "None"},
-		{"Skill Fly", skillCanFly, "Fly"},
-		{"Skill Jump", skillCanJump, "Jump"},
-		{"Invalid Value", skillType(123), "Unknown"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.skill.String(); got != tt.want {
-				t.Errorf("SkillType.String() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSkillTypeNames(t *testing.T) {
-	tests := []struct {
-		name  string
-		skill skillType
-		want  []string
-	}{
-		{"none", skillNone, []string{}},
-		{"jump", skillCanJump, []string{"Jump"}},
-		{"fly", skillCanFly, []string{"Fly"}},
-		{"both, jump before fly", skillCanJump | skillCanFly, []string{"Jump", "Fly"}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := tt.skill.Names()
-			if got == nil || !slices.Equal(got, tt.want) {
-				t.Errorf("Names() = %#v, want %#v", got, tt.want)
 			}
 		})
 	}

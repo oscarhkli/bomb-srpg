@@ -348,7 +348,7 @@ export default class UnitPage implements SettingsPage {
     this.archetypeObjects.push(bombText);
 
     const skillY = statsY + UNIT_CARD_LINE_GAP;
-    const skillText = scene.add.text(cx, skillY, archetype.skills[0] ?? '-', {
+    const skillText = scene.add.text(cx, skillY, archetype.skills[0]?.name ?? '-', {
       fontFamily: GAME_FONT_FAMILY,
       fontSize: `${SETTINGS_TEXT_FONT_SIZE}px`,
       color: colorToCss(0xffffff),
