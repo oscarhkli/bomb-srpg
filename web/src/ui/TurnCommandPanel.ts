@@ -38,7 +38,7 @@ export interface TurnCommandPanelCallbacks {
 
 type ActionStackEntry =
   | { kind: 'panelOpen' }
-  | { kind: 'allowedTilesShown'; turnCmdType: TurnCmdType }
+  | { kind: 'allowedTilesShown'; turnCmdType: TurnCmdType; tiles: Coordinate[] }
   | { kind: 'confirmPending'; turnCmdType: TurnCmdType; target: Coordinate };
 
 const BUTTON_COUNT = 3;
@@ -53,6 +53,7 @@ export default class TurnCommandPanel {
   private overlayTiles: Phaser.GameObjects.Graphics[] = [];
   private actionStack: ActionStackEntry[] = [];
   private currentUnit: Unit | undefined;
+  private latestRequest = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -67,6 +68,7 @@ export default class TurnCommandPanel {
   }
 
   closeImmediately(): void {
+    this.latestRequest++;
     this.callbacks.hideConfirm();
     this.hideAllowedTiles();
     destroyAll(this.panelObjects);
@@ -147,6 +149,7 @@ export default class TurnCommandPanel {
   }
 
   private restoreTopOfStack(): void {
+    this.latestRequest++;
     this.hideAllowedTiles();
     const top = this.actionStack[this.actionStack.length - 1];
     if (!top) {
@@ -154,7 +157,7 @@ export default class TurnCommandPanel {
       return;
     }
     if (top.kind === 'allowedTilesShown' && this.currentUnit) {
-      void this.showAllowedTilesFor(this.currentUnit, top.turnCmdType, false);
+      this.renderAllowedTiles(top.tiles, top.turnCmdType, this.currentUnit);
     }
   }
 
@@ -162,22 +165,23 @@ export default class TurnCommandPanel {
     if (this.callbacks.isConfirmOpen() || this.callbacks.isLocked() || !this.currentUnit) {
       return;
     }
-    await this.showAllowedTilesFor(this.currentUnit, turnCmdType, true);
+    await this.showAllowedTilesFor(this.currentUnit, turnCmdType);
   }
 
-  private async showAllowedTilesFor(
-    unit: Unit,
-    turnCmdType: TurnCmdType,
-    pushStack: boolean
-  ): Promise<void> {
+  private async showAllowedTilesFor(unit: Unit, turnCmdType: TurnCmdType): Promise<void> {
+    const request = ++this.latestRequest;
     try {
       const tiles = await this.callbacks.getAllowedTiles(unit.id, turnCmdType);
+      if (request !== this.latestRequest) {
+        return;
+      }
       this.hideAllowedTiles();
       this.renderAllowedTiles(tiles, turnCmdType, unit);
-      if (pushStack) {
-        this.actionStack.push({ kind: 'allowedTilesShown', turnCmdType });
-      }
+      this.actionStack.push({ kind: 'allowedTilesShown', turnCmdType, tiles });
     } catch (err) {
+      if (request !== this.latestRequest) {
+        return;
+      }
       this.callbacks.onError(err instanceof Error ? err.message : String(err));
     }
   }
@@ -204,6 +208,7 @@ export default class TurnCommandPanel {
         if (this.callbacks.isConfirmOpen() || this.callbacks.isLocked()) {
           return;
         }
+        this.latestRequest++;
         g.lineStyle(1, selectedColor, 1);
         g.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
         this.actionStack.push({ kind: 'confirmPending', turnCmdType, target: position });

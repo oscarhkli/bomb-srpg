@@ -57,7 +57,7 @@
 
 ## 7. Network Sync, Transaction Pipeline & Idempotency Invariants
 
-- **Localized Client-Side State Machine**: UI sub-phases—including tile discovery, reachability shading, and trajectory selection—execute strictly inside the client container to hit zero network overhead. The canvas client does this with decoupled logic over static memory snapshots of the movement grid.
+- **Client-side selection state**: choosing a command and a target is UI state in the client. The Go engine computes the allowed tiles; the client fetches them when the player picks a command, and the open command panel holds them.
 - **Atomic Command Transaction Execution**: Turn commitment passes actions through a single atomic `POST /api/match/actions` transaction. The backend parses the payload packet, pushes it into the master engine loop, applies verification rules, and drops a consolidated state bundle containing the evaluation snapshot and resolution log vectors.
 - **Retained Playback Logs**: The sequence remains preserved throughout the turn resolution pass to drive localized client actions (canvas animation frames and audio triggers). The array is wiped clean on the initialization boundary of a new turn sequence.
 - **Idempotency and Self-Healing Synchronization**: Network drops and state desynchronizations drop down to zero-overhead overwriting loops. Because the engine treats every network interaction as an absolute state delivery event, the client handles incoming engine payloads as immutable truth, instantly wiping and rewriting local memory allocations without complex rolling diff checks.

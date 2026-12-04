@@ -96,7 +96,6 @@ export default class MatchScene extends Phaser.Scene {
   private bombGraphicsById = new Map<BombID, BombGraphics>();
   private hazardsPlayedTurn = 0;
   private softBlockSpritesById = new Map<SoftBlockID, Phaser.GameObjects.Sprite>();
-  private allowedTilesCache = new Map<string, Coordinate[]>();
   private turnCommandPanel!: TurnCommandPanel;
   private confirmDialog!: ConfirmDialog;
   private turnPanel!: TurnPanel;
@@ -133,7 +132,6 @@ export default class MatchScene extends Phaser.Scene {
     this.lifecycleConfirmOpen = false;
     this.gameStateLoaded = false;
     this.gameCfg = undefined;
-    this.allowedTilesCache.clear();
     this.lifetime = sceneLifetime(this);
     const lifetime = this.lifetime;
     initRoom(data.roomId);
@@ -152,7 +150,7 @@ export default class MatchScene extends Phaser.Scene {
       onSurrenderButtonClicked: () => this.onSurrenderButtonClicked(),
     });
     this.turnCommandPanel = new TurnCommandPanel(this, {
-      getAllowedTiles: (unitId, turnCmdType) => this.getAllowedTilesCached(unitId, turnCmdType),
+      getAllowedTiles: (unitId, turnCmdType) => this.fetchAllowedTiles(unitId, turnCmdType),
       onError: message => this.showError(message),
       onConfirmedSubmit: cmd => void this.handleTurnCommand(cmd),
       showConfirm: (onYes, onNo) => this.confirmDialog.show(onYes, onNo, 'Confirm?'),
@@ -452,21 +450,12 @@ export default class MatchScene extends Phaser.Scene {
     });
   }
 
-  private async getAllowedTilesCached(
-    unitId: UnitID,
-    turnCmdType: TurnCmdType
-  ): Promise<Coordinate[]> {
-    const key = `${unitId}:${turnCmdType}`;
-    const cached = this.allowedTilesCache.get(key);
-    if (cached) {
-      return cached;
-    }
+  private async fetchAllowedTiles(unitId: UnitID, turnCmdType: TurnCmdType): Promise<Coordinate[]> {
     const lifetime = this.lifetime;
     const tiles = await getAllowedTiles({ unitId, turnCmdType });
     if (isShutDown(lifetime)) {
       return [];
     }
-    this.allowedTilesCache.set(key, tiles);
     return tiles;
   }
 
@@ -484,7 +473,6 @@ export default class MatchScene extends Phaser.Scene {
         if (isShutDown(lifetime)) {
           return;
         }
-        this.allowedTilesCache.clear();
         this.turnCommandPanel.closeImmediately();
         succeeded = true;
         for (const event of gameEvents) {

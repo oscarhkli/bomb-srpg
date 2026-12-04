@@ -240,28 +240,77 @@ describe('MatchScene', () => {
     consoleSpy.mockRestore();
   });
 
-  it('caches getAllowedTiles per (unitId, turnCmdType): repeat moveButton clicks skip the network call', async () => {
+  describe('allowed tiles are requested again', () => {
     const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
-    queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] }));
-    vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 1, y: 0 }]);
+    const playerState = makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] });
 
-    await bootScene();
+    async function openMoveThenBomb(): Promise<void> {
+      pointerDownOf(allSprites().at(-1)!)();
+      const buttons = lastContainers(3);
+      pointerDownOf(buttons[MOVE_BUTTON]!)();
+      await flush();
+      pointerDownOf(buttons[BOMB_BUTTON]!)();
+      await flush();
+    }
 
-    const onUnitPointerDown = pointerDownOf(occupantSprite(0));
+    async function confirmLifecycle(button: 'resolve' | 'reset'): Promise<void> {
+      clickSummaryPanelButton(button);
+      const [yesButtonContainer] = lastContainers(2);
+      pointerDownOf(yesButtonContainer!)();
+      await flush();
+    }
 
-    onUnitPointerDown();
-    const [moveButtonContainer] = lastContainers(3);
-    const clickMove = (): void => pointerDownOf(moveButtonContainer!)();
-    clickMove();
-    await flush();
+    function expectMoveAndBombRequestedTwice(): void {
+      const requested = vi.mocked(getAllowedTiles).mock.calls.map(([req]) => req.turnCmdType);
+      expect(requested).toEqual(['move', 'placeBomb', 'move', 'placeBomb']);
+    }
 
-    onUnitPointerDown();
-    onUnitPointerDown();
-    clickMove();
-    await flush();
+    beforeEach(() => {
+      vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 0, y: 0 }]);
+      vi.mocked(resolveTurn).mockResolvedValue({ planGameEvents: [], resolveTurnGameEvents: [] });
+    });
 
-    expect(getAllowedTiles).toHaveBeenCalledTimes(1);
-    expect(getAllowedTiles).toHaveBeenCalledWith({ unitId: 7, turnCmdType: 'move' });
+    it('after the panel is reopened', async () => {
+      queueMatchStates(playerState);
+      await bootScene();
+
+      await openMoveThenBomb();
+      await openMoveThenBomb();
+
+      expectMoveAndBombRequestedTwice();
+    });
+
+    it.each(['reset', 'resolve'] as const)('after a %s', async button => {
+      queueMatchStates(playerState);
+      vi.mocked(resetTurn).mockResolvedValue(undefined);
+      await bootScene();
+      await openMoveThenBomb();
+
+      await confirmLifecycle(button);
+      await openMoveThenBomb();
+
+      expectMoveAndBombRequestedTwice();
+    });
+
+    it('after a CPU turn', async () => {
+      vi.mocked(getMatchConfig).mockResolvedValue(makeCfg({ vsCpu: true }));
+      const cpuState = { ...playerState, activeTeam: 2 };
+      queueMatchStates(playerState, cpuState, cpuState, { ...playerState, turn: 2 });
+      vi.mocked(consumeCpuTurn).mockResolvedValue({
+        turnPhase: 'TurnPhaseReady',
+        planGameEvents: [],
+        resolveTurnGameEvents: [],
+      });
+      await bootScene();
+      await openMoveThenBomb();
+
+      await confirmLifecycle('resolve');
+      await flush();
+      expect(consumeCpuTurn).toHaveBeenCalled();
+      await openMoveThenBomb();
+
+      expectMoveAndBombRequestedTwice();
+    });
   });
 
   it('shows an error when getAllowedTiles rejects', async () => {
@@ -2624,23 +2673,6 @@ describe('MatchScene', () => {
       pointerDownOf(lastContainers(3)[MOVE_BUTTON]!)();
     }
 
-    it('asks the server for allowed tiles again in a new match', async () => {
-      const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
-      queueMatchStates(makeState({ grid: [[plainTile()]], units: [unit] }));
-      vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 0, y: 0 }]);
-      const scene = await bootScene();
-      clickLastSpriteThenMove();
-      await flush();
-
-      fireShutdown();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
-      await flush();
-      clickLastSpriteThenMove();
-      await flush();
-
-      expect(getAllowedTiles).toHaveBeenCalledTimes(2);
-    });
-
     async function startNewMatchWithTileReplyPending(): Promise<(tiles: Coordinate[]) => void> {
       const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
       queueMatchStates(makeState({ grid: [[plainTile()]], units: [unit] }));
@@ -2668,17 +2700,6 @@ describe('MatchScene', () => {
       await flush();
 
       expect(mockScene.add.graphics).not.toHaveBeenCalled();
-    });
-
-    it('does not cache a tile reply that arrives after a new match starts', async () => {
-      const resolveTiles = await startNewMatchWithTileReplyPending();
-      resolveTiles([{ x: 0, y: 0 }]);
-      await flush();
-
-      clickLastSpriteThenMove();
-      await flush();
-
-      expect(getAllowedTiles).toHaveBeenCalledTimes(2);
     });
   });
 });
