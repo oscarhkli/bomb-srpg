@@ -141,6 +141,10 @@ func TestPrayTwice(t *testing.T) {
 	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unit already used skill this turn") {
 		t.Errorf("second pray status = %d, body = %q, want 409 with the used-skill error", rr.Code, rr.Body.String())
 	}
+	rr = doRequest(t, h, "POST", path, `{"type":"placeBomb","unitId":17,"target":{"x":3,"y":7}}`, tokens[0])
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unit already used skill this turn") {
+		t.Errorf("bomb after pray status = %d, body = %q, want 409 with the used-skill error", rr.Code, rr.Body.String())
+	}
 	if rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", tokens[0]); rr.Code != http.StatusNoContent {
 		t.Fatalf("reset status = %d, body %q", rr.Code, rr.Body.String())
 	}
