@@ -879,8 +879,8 @@ func TestGameStateDeepCopy_NilEntries(t *testing.T) {
 }
 
 func TestCompileGrid_NonASCIILayoutRune(t *testing.T) {
-	// U+0142 has the low byte 0x42, the token for TerrainBlock; the row is 2 bytes wide.
-	preset := StagePreset{Name: "NonASCII", Width: 2, Height: 1, LayoutGrid: []string{"ł"}}
+	const twoByteRuneWithTerrainBlockLowByte = "\u0142"
+	preset := StagePreset{Name: "NonASCII", Width: len(twoByteRuneWithTerrainBlockLowByte), Height: 1, LayoutGrid: []string{twoByteRuneWithTerrainBlockLowByte}}
 
 	_, err := compileGrid(preset)
 

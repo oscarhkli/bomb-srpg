@@ -48,19 +48,23 @@ function graphicsSince(since: number): ReturnType<typeof allGraphics> {
   return allGraphics().slice(since);
 }
 
-// renderActivePage() draws graphics in order: badge, 5 slots, N cards, nextButton.
-const PAGE_GRAPHICS_COUNT = 7 + N;
+const BADGE_COUNT = 1;
+const SLOT_COUNT = 5;
+const FIRST_SLOT_INDEX = BADGE_COUNT;
+const FIRST_CARD_INDEX = FIRST_SLOT_INDEX + SLOT_COUNT;
+const NEXT_BUTTON_INDEX = FIRST_CARD_INDEX + N;
+const PAGE_GRAPHICS_COUNT = NEXT_BUTTON_INDEX + 1;
 function currentPageGraphics(): ReturnType<typeof allGraphics> {
   return lastGraphics(PAGE_GRAPHICS_COUNT);
 }
 function slotGraphics(g: ReturnType<typeof allGraphics>, displayPos: number): (typeof g)[number] {
-  return g[1 + displayPos]!;
+  return g[FIRST_SLOT_INDEX + displayPos]!;
 }
 function cardGraphics(g: ReturnType<typeof allGraphics>, cardIndex: number): (typeof g)[number] {
-  return g[6 + cardIndex]!;
+  return g[FIRST_CARD_INDEX + cardIndex]!;
 }
 function nextButtonGraphics(g: ReturnType<typeof allGraphics>): (typeof g)[number] {
-  return g[6 + N]!;
+  return g[NEXT_BUTTON_INDEX]!;
 }
 
 beforeEach(() => {

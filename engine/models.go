@@ -192,7 +192,7 @@ type Unit struct {
 	BombUsed     int
 	// 1 = P1, 2 = P2 / COM
 	Team int
-	// alive while above 0; every archetype currently has 1
+	// alive while above 0
 	HP            int
 	ActiveSkills  []ActiveSkill
 	PassiveSkills []PassiveSkill
