@@ -644,8 +644,8 @@ func (r *openAPIRig) assertEnums() {
 		"OccupantType":     textEnumNames[engine.OccupantType](),
 		"UnitRole":         textEnumNames[engine.UnitRole](),
 		"CPUTurnPhase":     textEnumNames[room.CPUTurnPhase](),
-		"ActiveSkillName":  engine.ActiveSkillNames(),
-		"PassiveSkillName": engine.PassiveSkillNames(),
+		"ActiveSkillName":  {string(engine.SkillPray)},
+		"PassiveSkillName": {string(engine.SkillJump), string(engine.SkillFly)},
 		"TurnCmdType":      {string(engine.TurnCmdMove), string(engine.TurnCmdPlaceBomb)},
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.doc.Components.Schemas)) {

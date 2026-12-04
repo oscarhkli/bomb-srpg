@@ -117,14 +117,6 @@ const (
 	SkillFly  PassiveSkillName = "Fly"
 )
 
-func ActiveSkillNames() []string {
-	return []string{string(SkillPray)}
-}
-
-func PassiveSkillNames() []string {
-	return []string{string(SkillJump), string(SkillFly)}
-}
-
 type ActiveSkill struct {
 	Name  ActiveSkillName
 	Range int
