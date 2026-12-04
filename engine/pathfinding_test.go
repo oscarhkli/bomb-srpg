@@ -717,8 +717,8 @@ func TestGameState_NeverExplodingBomb(t *testing.T) {
 	want := map[Coordinate]int{{3, 1}: 2}
 
 	t.Run("is in reach", func(t *testing.T) {
-		if got := m.WorkingState.findBombsInReach(Coordinate{3, 3}, rule); !maps.Equal(got, want) {
-			t.Errorf("findBombsInReach() = %v, want %v", got, want)
+		if got := m.WorkingState.findReachableBombTiles(Coordinate{3, 3}, rule); !maps.Equal(got, want) {
+			t.Errorf("findReachableBombTiles() = %v, want %v", got, want)
 		}
 	})
 	t.Run("is not a Pray target", func(t *testing.T) {

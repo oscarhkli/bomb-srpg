@@ -148,7 +148,7 @@ func (gs *GameState) findAllowedTiles(start Coordinate, rule MovementRule, occup
 	return allowed
 }
 
-func (gs *GameState) findBombsInReach(from Coordinate, rule MovementRule) map[Coordinate]int {
+func (gs *GameState) findReachableBombTiles(from Coordinate, rule MovementRule) map[Coordinate]int {
 	reachable := gs.FindReachableTiles(from, rule)
 	maps.DeleteFunc(reachable, func(pos Coordinate, _ int) bool {
 		return gs.Grid[pos.Y][pos.X].OccupantType != OccupantBomb
@@ -157,7 +157,7 @@ func (gs *GameState) findBombsInReach(from Coordinate, rule MovementRule) map[Co
 }
 
 func (gs *GameState) findPrayTargets(from Coordinate, maxRange int) map[Coordinate]int {
-	targets := gs.findBombsInReach(from, MovementRule{
+	targets := gs.findReachableBombTiles(from, MovementRule{
 		MaxSteps:        maxRange,
 		Pattern:         patternCardinal,
 		PassPermissions: PassUnits | PassSoftBlocks | PassHardBlocks | PassItems | PassBombs,
