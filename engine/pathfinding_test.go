@@ -634,3 +634,124 @@ func TestGameState_FindReachableTiles_Rules(t *testing.T) {
 		})
 	}
 }
+
+func newPrayMatch(t *testing.T) (*Match, UnitID) {
+	t.Helper()
+	m := newActiveMatch(7, 7)
+	cleric := NewUnitID(1, 0)
+	m.addUnit(1, 0, mustArchetype(t, "Cleric"), RoleNormal, Coordinate{3, 3}, 1)
+	return m, cleric
+}
+
+func TestGameState_FindPrayTargets(t *testing.T) {
+	own, enemy := NewUnitID(1, 0), NewUnitID(2, 0)
+	tests := []struct {
+		name     string
+		maxRange int
+		arrange  func(t *testing.T, m *Match)
+		want     map[Coordinate]int
+	}{
+		{
+			name:     "own, enemy and sudden-death bombs in each direction",
+			maxRange: 8,
+			arrange: func(_ *testing.T, m *Match) {
+				m.addBomb(1, own, Coordinate{3, 1}, 2, 5)
+				m.addBomb(2, enemy, Coordinate{3, 4}, 2, 5)
+				m.addBomb(3, SystemUnitID, Coordinate{0, 3}, 2, 5)
+				m.addBomb(4, own, Coordinate{6, 3}, 2, 5)
+			},
+			want: map[Coordinate]int{{3, 1}: 2, {3, 4}: 1, {0, 3}: 3, {6, 3}: 3},
+		},
+		{
+			name:     "range limit",
+			maxRange: 2,
+			arrange: func(_ *testing.T, m *Match) {
+				m.addBomb(1, own, Coordinate{5, 3}, 2, 5)
+				m.addBomb(2, own, Coordinate{0, 3}, 2, 5)
+			},
+			want: map[Coordinate]int{{5, 3}: 2},
+		},
+		{
+			name:     "off the cardinal lines",
+			maxRange: 8,
+			arrange: func(_ *testing.T, m *Match) {
+				m.addBomb(1, own, Coordinate{4, 4}, 2, 5)
+			},
+			want: map[Coordinate]int{},
+		},
+		{
+			name:     "through a hard block, a soft block, a unit and a bomb",
+			maxRange: 8,
+			arrange: func(t *testing.T, m *Match) {
+				m.WorkingState.Grid[2][3].Type = TerrainBlock
+				m.addBomb(1, own, Coordinate{3, 1}, 2, 5)
+				m.addSoftBlock(1, Coordinate{3, 4})
+				m.addBomb(2, own, Coordinate{3, 5}, 2, 5)
+				m.addUnit(2, 0, mustArchetype(t, "Fighter"), RoleNormal, Coordinate{4, 3}, 1)
+				m.addBomb(3, own, Coordinate{5, 3}, 2, 5)
+				m.addBomb(4, own, Coordinate{6, 3}, 2, 5)
+			},
+			want: map[Coordinate]int{{3, 1}: 2, {3, 5}: 2, {5, 3}: 2, {6, 3}: 3},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _ := newPrayMatch(t)
+			tt.arrange(t, m)
+
+			got := m.WorkingState.findPrayTargets(Coordinate{3, 3}, tt.maxRange)
+
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("findPrayTargets() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGameState_NeverExplodingBomb(t *testing.T) {
+	m, cleric := newPrayMatch(t)
+	m.addBomb(1, cleric, Coordinate{3, 1}, 2, -1)
+	rule := MovementRule{MaxSteps: 8, Pattern: patternCardinal, PassPermissions: PassBombs}
+	want := map[Coordinate]int{{3, 1}: 2}
+
+	t.Run("is in reach", func(t *testing.T) {
+		if got := m.WorkingState.findBombsInReach(Coordinate{3, 3}, rule); !maps.Equal(got, want) {
+			t.Errorf("findBombsInReach() = %v, want %v", got, want)
+		}
+	})
+	t.Run("is not a Pray target", func(t *testing.T) {
+		if got := m.WorkingState.findPrayTargets(Coordinate{3, 3}, 8); len(got) != 0 {
+			t.Errorf("findPrayTargets() = %v, want none", got)
+		}
+	})
+}
+
+func TestGameState_FindAllowedTilesForCommand_Pray(t *testing.T) {
+	tests := []struct {
+		name   string
+		skills []ActiveSkill
+		want   map[Coordinate]int
+	}{
+		{name: "lists the bombs within the unit's own range", skills: []ActiveSkill{{Name: SkillPray, Range: 2}}, want: map[Coordinate]int{{3, 1}: 2}},
+		{name: "a unit without Pray gets none", skills: nil, want: map[Coordinate]int{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, cleric := newPrayMatch(t)
+			m.WorkingState.Units[cleric].ActiveSkills = tt.skills
+			m.addBomb(1, cleric, Coordinate{3, 1}, 2, 5)
+			m.addBomb(2, cleric, Coordinate{3, 6}, 2, 5)
+
+			got, err := m.WorkingState.FindAllowedTilesForCommand(cleric, TurnCmdPray)
+
+			if err != nil {
+				t.Fatalf("FindAllowedTilesForCommand() error = %v", err)
+			}
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("FindAllowedTilesForCommand() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

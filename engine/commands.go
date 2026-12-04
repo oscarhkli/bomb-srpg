@@ -5,6 +5,7 @@ type TurnCmdType string
 const (
 	TurnCmdMove      TurnCmdType = "move"
 	TurnCmdPlaceBomb TurnCmdType = "placeBomb"
+	TurnCmdPray      TurnCmdType = "pray"
 )
 
 //sumtype:decl
