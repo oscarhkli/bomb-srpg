@@ -53,7 +53,7 @@
 - **Mapped Wire Types on the Web Boundary**: `server/http_handlers.go` maps engine values to the wire types generated from the OpenAPI spec (`server/api`), and the generated strict server writes them as JSON. The compiler checks each success response against the spec, and the engine's own types never reach the wire.
 - **Flat Package Web Architecture**: The `/server` package holds the HTTP handlers, routing and middleware in one flat package. Each distinct concept gets its own small package beside it (`/engine`, `/room`, `/cpu`), and the OpenAPI spec and the API code generated from it live in `server/api`.
 - **Pointer-Driven Memory Persistence (`*engine.Match`)**: HTTP handlers act on the match through a `*engine.Match` reference, so user actions mutate the match in place and no copy of the grid is made.
-- **Service Entry Gate (`ApplyTurnCommand`)**: HTTP handlers build one of the sealed `TurnCommand` variants (`MoveCommand`, `PlaceBombCommand`) and pass it to `ApplyTurnCommand`, so the engine works as a decoupled command processor. Events are sealed the same way (`GameEvent` has one struct per kind), and `gochecksumtype` fails any type switch that misses a variant.
+- **Service Entry Gate (`ApplyTurnCommand`)**: HTTP handlers build one of the sealed `TurnCommand` variants (`MoveCommand`, `PlaceBombCommand`, `PrayCommand`) and pass it to `ApplyTurnCommand`, so the engine works as a decoupled command processor. Events are sealed the same way (`GameEvent` has one struct per kind), and `gochecksumtype` fails any type switch that misses a variant.
 
 ## 7. Network Sync, Transaction Pipeline & Idempotency Invariants
 
@@ -105,7 +105,7 @@ Surrender: `POST /surrender` (either team, any time).
 - **Game Framework**: Phaser 4.2.0 (breaking changes from v3: renderer, filter system, tint mechanism). Latest stable build compatible with procedural Graphics API.
 - **Test Runner**: Vitest integrates with Vite, reuses Vite's config, maintains Jest-compatible APIs for rapid iteration.
 - **Linting & Formatting**: ESLint + @typescript-eslint for static analysis, Prettier for deterministic code style.
-- **Logical Resolution**: Canvas is `1280x720` (16×9 aspect ratio). As of Phase 4.2, `MatchScene` additionally renders through its own second `640x360` camera (viewport at canvas origin, scrolled to world origin) — the canvas itself is unchanged, pending a future phase that resizes it directly.
+- **Logical Resolution**: Canvas is `640x360` (16×9 aspect ratio).
 - **Tile Size**: `32px` per cell.
 - **Mock Mode**: TitleScene includes an offline-play button for development (test game flow without backend connectivity).
 - **Input Model**: Click-only interaction for Phase 3 (keyboard shortcuts deferred to Phase 5+ polish pass).
@@ -151,11 +151,11 @@ The game flow operates through a decoupled presentation layer managed entirely o
 
 To preserve strategic depth and prevent infinite execution exploits within a single sandbox turn planning cycle, each individual `Unit` is strictly bounded by a rigid action economy:
 
-- **The Rule of 1-Move & 1-Bomb**: Within a single turn loop, all alive character units are permitted to execute a maximum of **one move action** and **one bomb placement action** each.
+- **The Rule of 1-Move & 1-Bomb-or-Skill**: Within a single turn loop, all alive character units are permitted to execute a maximum of **one move action** and **one of a bomb placement or a skill** each.
 - **Order Independent**: The execution sequence is completely flexible. A unit may choose to:
-  - Move first, then drop a bomb.
-  - Drop a bomb first, then move away.
-  - Execute _only_ a move action or _only_ a bomb action.
+  - Move first, then drop a bomb or use a skill.
+  - Drop a bomb or use a skill first, then move away.
+  - Execute _only_ a move action or _only_ a bomb or skill action.
   - Do nothing.
 - **Sandbox Verification**: These status restrictions operate entirely within the engine's `WorkingState` scratchpad.
   - Executing a `/reset` system command completely restores a unit's action availability flags.
