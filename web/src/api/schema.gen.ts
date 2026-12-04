@@ -242,7 +242,27 @@ export interface components {
         /** @enum {string} */
         OccupantType: "OccupantNone" | "OccupantUnit" | "OccupantBomb" | "OccupantSoftBlock" | "OccupantItem";
         /** @enum {string} */
-        SkillType: "Jump" | "Fly";
+        ActiveSkillName: "Pray";
+        /** @enum {string} */
+        PassiveSkillName: "Jump" | "Fly";
+        Skill: components["schemas"]["ActiveSkill"] | components["schemas"]["PassiveSkill"];
+        ActiveSkill: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "active";
+            name: components["schemas"]["ActiveSkillName"];
+            range: number;
+        };
+        PassiveSkill: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "passive";
+            name: components["schemas"]["PassiveSkillName"];
+        };
         /** @enum {string} */
         TurnCmdType: "move" | "placeBomb";
         Tile: {
@@ -264,7 +284,7 @@ export interface components {
             bombUsed: number;
             team: number;
             hp: number;
-            skills: components["schemas"]["SkillType"][];
+            skills: components["schemas"]["Skill"][];
             hasMoved: boolean;
             hasUsedSkill: boolean;
         };
@@ -430,7 +450,7 @@ export interface components {
             name: string;
             speed: number;
             bombMaxRange: number;
-            skills: components["schemas"]["SkillType"][];
+            skills: components["schemas"]["Skill"][];
         };
         StagePreset: {
             name: string;

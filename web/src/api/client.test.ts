@@ -90,7 +90,7 @@ describe('api.ts', () => {
   describe('getCatalog', () => {
     it('should fetch catalog and return parsed array', async () => {
       const archetypesFixture: Archetype[] = [
-        { name: 'Bomber', speed: 3, bombMaxRange: 2, skills: ['Jump'] },
+        { name: 'Bomber', speed: 3, bombMaxRange: 2, skills: [{ kind: 'passive', name: 'Jump' }] },
       ];
       const stagePresetsFixture: StagePreset[] = [
         {

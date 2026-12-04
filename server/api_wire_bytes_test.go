@@ -7,19 +7,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 )
-
-func withSkills(t *testing.T, field any, bits uint64) {
-	t.Helper()
-	target := reflect.ValueOf(field).Elem()
-	if !target.CanUint() {
-		t.Fatalf("%T is not an unsigned integer set", field)
-	}
-	target.SetUint(bits)
-}
 
 func writtenBytes(t *testing.T, visit func(w http.ResponseWriter) error) string {
 	t.Helper()
@@ -138,7 +128,8 @@ func TestWireStateBytes(t *testing.T) {
 		return u
 	}
 	skilled := stats(engine.Unit{ID: 18, Type: engine.Archetype{Name: "Witch"}, Position: pos, Team: 2, HasUsedSkill: true})
-	withSkills(t, &skilled.Skills, 3)
+	skilled.ActiveSkills = []engine.ActiveSkill{{Name: engine.SkillPray, Range: 2}}
+	skilled.PassiveSkills = []engine.PassiveSkill{{Name: engine.SkillJump}}
 
 	full := &engine.GameState{
 		Turn: 2, InSuddenDeath: true, ActiveTeam: 2, Grid: grid,
@@ -178,7 +169,7 @@ func TestWireStateBytes(t *testing.T) {
 		`"turnStartEvents":[{"bombId":70000,"countdown":3,"position":{"x":1,"y":2},"range":2,"type":"bombPlaced","unitId":17}],` +
 		`"units":[` +
 		unitHead + `true,"hasUsedSkill":false` + unitMid + `17` + unitTail + `[],"speed":3,"team":1,"type":"King"},` +
-		unitHead + `false,"hasUsedSkill":true` + unitMid + `18` + unitTail + `["Jump","Fly"],"speed":3,"team":2,"type":"Witch"},` +
+		unitHead + `false,"hasUsedSkill":true` + unitMid + `18` + unitTail + `[{"kind":"active","name":"Pray","range":2},{"kind":"passive","name":"Jump"}],"speed":3,"team":2,"type":"Witch"},` +
 		unitHead + `false,"hasUsedSkill":false` + unitMid + `19` + unitTail + `[],"speed":3,"team":2,"type":"Bandit"},` +
 		unitHead + `false,"hasUsedSkill":false` + unitMid + `20` + unitTail + `[],"speed":3,"team":2,"type":"Fighter"}]}`
 
@@ -253,8 +244,11 @@ func TestWireConfigBytes(t *testing.T) {
 }
 
 func TestWireCatalogBytes(t *testing.T) {
-	witch := engine.Archetype{Name: "Witch", BaseSpeed: 3, BombMaxRange: 4}
-	withSkills(t, &witch.PresetSkills, 1)
+	witch := engine.Archetype{
+		Name: "Witch", BaseSpeed: 3, BombMaxRange: 4,
+		ActiveSkills:  []engine.ActiveSkill{{Name: engine.SkillPray, Range: 2}},
+		PassiveSkills: []engine.PassiveSkill{{Name: engine.SkillJump}},
+	}
 	tests := []struct {
 		name       string
 		archetypes []engine.Archetype
@@ -263,7 +257,7 @@ func TestWireCatalogBytes(t *testing.T) {
 		{
 			"an archetype with skills",
 			[]engine.Archetype{witch},
-			`{"archetypes":[{"bombMaxRange":4,"name":"Witch","skills":["Jump"],"speed":3}],` +
+			`{"archetypes":[{"bombMaxRange":4,"name":"Witch","skills":[{"kind":"active","name":"Pray","range":2},{"kind":"passive","name":"Jump"}],"speed":3}],` +
 				`"stagePresets":[{"description":"d","height":1,"maxTurns":5,"name":"Plain","width":2}]}`,
 		},
 		{

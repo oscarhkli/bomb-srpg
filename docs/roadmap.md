@@ -138,8 +138,6 @@ Refer to [Frontend README](frontend/README.md)
 ### TODO
 
 - [ ] Engine
-  - [ ] Skill definition
-  - [ ] Active/Passive skill
   - [ ] Skill Turn Command
 - [ ] Server
   - [ ] Various HTTP APIs plumbing

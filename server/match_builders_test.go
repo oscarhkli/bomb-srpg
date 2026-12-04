@@ -52,6 +52,17 @@ func unitWithHP(unitID engine.UnitID, hp int) matchArrangement {
 	}
 }
 
+func unitWithSkills(unitID engine.UnitID, active []engine.ActiveSkill, passive []engine.PassiveSkill) matchArrangement {
+	return func(match *engine.Match) error {
+		unit, ok := match.WorkingState.Units[unitID]
+		if !ok {
+			return errors.New("unit not found")
+		}
+		unit.ActiveSkills, unit.PassiveSkills = active, passive
+		return nil
+	}
+}
+
 func bombPlacedBy(unitID engine.UnitID) matchArrangement {
 	return func(match *engine.Match) error {
 		unit, ok := match.WorkingState.Units[unitID]

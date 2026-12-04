@@ -4,6 +4,7 @@ import {
   allGraphics,
   allTexts,
   allSprites,
+  textCalls,
   clickPointerdown,
   pointerDownOf,
 } from '../../test/sceneHelpers';
@@ -20,7 +21,7 @@ beforeEach(() => {
 
 const ARCHETYPES: Archetype[] = [
   { name: 'Fighter', speed: 2, bombMaxRange: 2, skills: [] },
-  { name: 'Witch', speed: 1, bombMaxRange: 3, skills: ['Fly'] },
+  { name: 'Witch', speed: 1, bombMaxRange: 3, skills: [{ kind: 'passive', name: 'Fly' }] },
 ];
 
 function bodyBounds(): PageBounds {
@@ -202,6 +203,21 @@ describe('UnitPage — UnitCard sprites', () => {
     );
     const sprite = allSprites()[0]!;
     expect(sprite.setOrigin).toHaveBeenCalledWith(0.5, 1);
+  });
+});
+
+describe('UnitPage — UnitCard skill line', () => {
+  const skillLine = (archetype: Archetype) => {
+    new UnitPage(1, makeCfg(), [archetype], nav()).renderBody(mockScene as never, bodyBounds());
+    return textCalls().map(call => call[2]);
+  };
+
+  it('shows the name of the first skill', () => {
+    expect(skillLine(ARCHETYPES[1]!)).toContain('Fly');
+  });
+
+  it('shows "-" for an archetype without skills', () => {
+    expect(skillLine(ARCHETYPES[0]!)).toContain('-');
   });
 });
 

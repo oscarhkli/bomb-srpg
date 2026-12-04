@@ -367,8 +367,23 @@ func wireCoordinates(cs []engine.Coordinate) []api.Coordinate {
 	return mapSlice(cs, wireCoordinate)
 }
 
-func wireSkills(names []string) []api.SkillType {
-	return mapSlice(names, func(name string) api.SkillType { return api.SkillType(name) })
+func wireSkills(active []engine.ActiveSkill, passive []engine.PassiveSkill) []api.Skill {
+	out := make([]api.Skill, 0, len(active)+len(passive))
+	for _, s := range active {
+		var skill api.Skill
+		if err := skill.FromActiveSkill(api.ActiveSkill{Name: api.ActiveSkillName(s.Name), Range: s.Range}); err != nil {
+			panic(fmt.Sprintf("wireSkills: %v", err))
+		}
+		out = append(out, skill)
+	}
+	for _, s := range passive {
+		var skill api.Skill
+		if err := skill.FromPassiveSkill(api.PassiveSkill{Name: api.PassiveSkillName(s.Name)}); err != nil {
+			panic(fmt.Sprintf("wireSkills: %v", err))
+		}
+		out = append(out, skill)
+	}
+	return out
 }
 
 func wireGameEvent(evt engine.GameEvent) api.GameEvent {
@@ -448,7 +463,7 @@ func wireUnit(u *engine.Unit) api.Unit {
 		BombUsed:     u.BombUsed,
 		Team:         u.Team,
 		Hp:           u.HP,
-		Skills:       wireSkills(u.Skills.Names()),
+		Skills:       wireSkills(u.ActiveSkills, u.PassiveSkills),
 		HasMoved:     u.HasMoved,
 		HasUsedSkill: u.HasUsedSkill,
 	}
@@ -517,7 +532,7 @@ func wireGameCfg(cfg engine.GameCfg) api.GameCfg {
 func wireCatalog(archetypes []engine.Archetype, stagePresets []engine.StagePreset) api.Catalog {
 	return api.Catalog{
 		Archetypes: mapSlice(archetypes, func(a engine.Archetype) api.Archetype {
-			return api.Archetype{Name: a.Name, Speed: a.BaseSpeed, BombMaxRange: a.BombMaxRange, Skills: wireSkills(a.PresetSkills.Names())}
+			return api.Archetype{Name: a.Name, Speed: a.BaseSpeed, BombMaxRange: a.BombMaxRange, Skills: wireSkills(a.ActiveSkills, a.PassiveSkills)}
 		}),
 		StagePresets: mapSlice(stagePresets, func(p engine.StagePreset) api.StagePreset {
 			return api.StagePreset{Name: p.Name, Description: p.Description, Width: p.Width, Height: p.Height, MaxTurns: p.MaxTurns}

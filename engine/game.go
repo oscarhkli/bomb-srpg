@@ -193,19 +193,20 @@ func createUnits(
 		}
 		id := NewUnitID(teamID, i)
 		units[id] = &Unit{
-			ID:           id,
-			Type:         archetype,
-			Position:     startingPositions[i],
-			Speed:        applyGlobalOverride(archetype.BaseSpeed, gameCfg.GlobalSpeedOverride),
-			BombMaxRange: applyGlobalOverride(archetype.BombMaxRange, gameCfg.GlobalBombMaxRangeOverride),
-			BombMinRange: archetype.BombMinRange,
-			BombPower:    archetype.BombPower,
-			MaxBombCount: archetype.MaxBombCount,
-			BombUsed:     0,
-			Team:         teamID,
-			HP:           archetype.BaseHP,
-			Skills:       archetype.PresetSkills,
-			Role:         ts.Role,
+			ID:            id,
+			Type:          archetype,
+			Position:      startingPositions[i],
+			Speed:         applyGlobalOverride(archetype.BaseSpeed, gameCfg.GlobalSpeedOverride),
+			BombMaxRange:  applyGlobalOverride(archetype.BombMaxRange, gameCfg.GlobalBombMaxRangeOverride),
+			BombMinRange:  archetype.BombMinRange,
+			BombPower:     archetype.BombPower,
+			MaxBombCount:  archetype.MaxBombCount,
+			BombUsed:      0,
+			Team:          teamID,
+			HP:            archetype.BaseHP,
+			ActiveSkills:  slices.Clone(archetype.ActiveSkills),
+			PassiveSkills: slices.Clone(archetype.PassiveSkills),
+			Role:          ts.Role,
 		}
 
 		grid[startingPositions[i].Y][startingPositions[i].X].OccupantType = OccupantUnit
@@ -230,6 +231,12 @@ func (gs *GameState) DeepCopy() *GameState {
 	clone := *gs
 	clone.Grid = gs.cloneGridSnapshot()
 	clone.Units = cloneEntities(gs.Units)
+	for _, u := range clone.Units {
+		u.ActiveSkills = slices.Clone(u.ActiveSkills)
+		u.PassiveSkills = slices.Clone(u.PassiveSkills)
+		u.Type.ActiveSkills = slices.Clone(u.Type.ActiveSkills)
+		u.Type.PassiveSkills = slices.Clone(u.Type.PassiveSkills)
+	}
 	clone.Bombs = cloneEntities(gs.Bombs)
 	clone.SoftBlocks = cloneEntities(gs.SoftBlocks)
 	if gs.TurnCommands != nil {
