@@ -363,31 +363,178 @@ describe('TurnCommandPanel', () => {
     expect(showConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('invoking the onNo passed to showConfirm re-fetches and re-shows the allowedTiles overlay', async () => {
-    const target: Coordinate = { x: 1, y: 0 };
-    const getAllowedTiles = vi.fn().mockResolvedValue([target]);
+  async function settle(): Promise<void> {
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  it('invoking the onNo passed to showConfirm redraws the allowedTiles with no new request', async () => {
+    const getAllowedTiles = vi.fn().mockResolvedValue([{ x: 1, y: 0 }]);
     const { panel, showConfirm } = makePanel({ getAllowedTiles });
-    const unit = makeUnit({ id: unitID(9) });
-    panel.openFor(unit);
+    panel.openFor(makeUnit({ id: unitID(9) }));
 
     const [moveButtonContainer] = allContainers();
     clickPointerdown(moveButtonContainer!);
-    await Promise.resolve();
-    await Promise.resolve();
+    await settle();
 
     const [overlayTileGraphics] = allGraphics();
     clickPointerdown(overlayTileGraphics!);
 
     const { onNo } = latestConfirmCallbacks(showConfirm);
     onNo();
-    await Promise.resolve();
-    await Promise.resolve();
+    await settle();
+
+    expect(getAllowedTiles).toHaveBeenCalledOnce();
+    expect(overlayTileGraphics!.destroy).toHaveBeenCalled();
+    expect(allGraphics()).toHaveLength(2);
+    expect(allGraphics()[1]!.destroy).not.toHaveBeenCalled();
+  });
+
+  it('Back from Bomb redraws the Move tiles with no new request', async () => {
+    const getAllowedTiles = vi.fn().mockResolvedValue([{ x: 1, y: 0 }]);
+    const { panel } = makePanel({ getAllowedTiles });
+    panel.openFor(makeUnit());
+    const [move, bomb, back] = allContainers();
+
+    clickPointerdown(move!);
+    await settle();
+    clickPointerdown(bomb!);
+    await settle();
+    clickPointerdown(back!);
+    await settle();
 
     expect(getAllowedTiles).toHaveBeenCalledTimes(2);
-    expect(overlayTileGraphics!.destroy).toHaveBeenCalled();
-    const newOverlayGraphics = allGraphics().at(-1);
-    expect(newOverlayGraphics).toBeDefined();
-    expect(newOverlayGraphics).not.toBe(overlayTileGraphics);
+    expect(allGraphics()).toHaveLength(3);
+    const redrawn = allGraphics()[2]!;
+    expect(redrawn.fillStyle).toHaveBeenCalledWith(
+      ALLOWED_TILE_MOVE_COLOR,
+      ALLOWED_TILE_MOVE_ALPHA
+    );
+    expect(redrawn.destroy).not.toHaveBeenCalled();
+  });
+
+  describe('late allowed-tiles replies', () => {
+    const TILES: Coordinate[] = [{ x: 1, y: 0 }];
+
+    function holdReplies(count: number) {
+      const replies = Array.from({ length: count }, () => Promise.withResolvers<Coordinate[]>());
+      const getAllowedTiles = vi.fn<() => Promise<Coordinate[]>>();
+      replies.forEach(r => getAllowedTiles.mockReturnValueOnce(r.promise));
+      return { replies, getAllowedTiles };
+    }
+
+    it.each([
+      ['closeImmediately', (panel: TurnCommandPanel) => panel.closeImmediately()],
+      [
+        'openFor another unit',
+        (panel: TurnCommandPanel) => panel.openFor(makeUnit({ id: unitID(2) })),
+      ],
+    ])('draws nothing after %s', async (_name, supersede) => {
+      const { replies, getAllowedTiles } = holdReplies(1);
+      const { panel } = makePanel({ getAllowedTiles });
+      panel.openFor(makeUnit({ id: unitID(1) }));
+      clickPointerdown(allContainers()[0]!);
+
+      supersede(panel);
+      replies[0]!.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(0);
+    });
+
+    it('draws nothing after a tile click made while another action is pending', async () => {
+      const { replies, getAllowedTiles } = holdReplies(2);
+      const { panel } = makePanel({ getAllowedTiles });
+      panel.openFor(makeUnit());
+      const [move, bomb] = allContainers();
+      clickPointerdown(move!);
+      replies[0]!.resolve(TILES);
+      await settle();
+      clickPointerdown(bomb!);
+
+      const moveTile = allGraphics()[0]!;
+      clickPointerdown(moveTile);
+      replies[1]!.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(1);
+      expect(moveTile.destroy).not.toHaveBeenCalled();
+    });
+
+    it('draws no Bomb tiles after Back, and one more Back closes the panel', async () => {
+      const { replies, getAllowedTiles } = holdReplies(2);
+      const { panel } = makePanel({ getAllowedTiles });
+      panel.openFor(makeUnit());
+      const [move, bomb, back] = allContainers();
+      clickPointerdown(move!);
+      replies[0]!.resolve(TILES);
+      await settle();
+      clickPointerdown(bomb!);
+
+      clickPointerdown(back!);
+      replies[1]!.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(1);
+      expect(back!.destroy).not.toHaveBeenCalled();
+      clickPointerdown(back!);
+      expect(back!.destroy).toHaveBeenCalled();
+    });
+
+    it('still draws the pending tiles after clicks ignored by a guard', async () => {
+      const { replies, getAllowedTiles } = holdReplies(1);
+      const isLocked = vi.fn(() => false);
+      const { panel } = makePanel({ getAllowedTiles, isLocked });
+      panel.openFor(makeUnit());
+      const [move, bomb, back] = allContainers();
+      clickPointerdown(move!);
+
+      isLocked.mockReturnValue(true);
+      clickPointerdown(bomb!);
+      clickPointerdown(back!);
+      replies[0]!.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(1);
+    });
+
+    it('shows only the newest tiles when replies land newest first', async () => {
+      const { replies, getAllowedTiles } = holdReplies(2);
+      const { panel } = makePanel({ getAllowedTiles });
+      panel.openFor(makeUnit());
+      const [move, bomb, back] = allContainers();
+      clickPointerdown(move!);
+      clickPointerdown(bomb!);
+
+      replies[1]!.resolve(TILES);
+      await settle();
+      replies[0]!.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(1);
+      const [bombTile] = allGraphics();
+      expect(bombTile!.fillStyle).toHaveBeenCalledWith(ALLOWED_TILE_BOMB_COLOR, expect.any(Number));
+      expect(bombTile!.destroy).not.toHaveBeenCalled();
+
+      clickPointerdown(back!);
+
+      expect(bombTile!.destroy).toHaveBeenCalled();
+      expect(allGraphics()).toHaveLength(1);
+      expect(back!.destroy).not.toHaveBeenCalled();
+    });
+
+    it('does not call onError for a superseded request that rejects', async () => {
+      const { replies, getAllowedTiles } = holdReplies(1);
+      const { panel, onError } = makePanel({ getAllowedTiles });
+      panel.openFor(makeUnit());
+      clickPointerdown(allContainers()[0]!);
+
+      panel.closeImmediately();
+      replies[0]!.reject(new Error('network down'));
+      await settle();
+
+      expect(onError).not.toHaveBeenCalled();
+    });
   });
 
   describe('isLocked guard (spec003-log issue #4 / spec008 interaction lock contract)', () => {
