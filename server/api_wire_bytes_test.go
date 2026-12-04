@@ -33,6 +33,11 @@ func TestWireEventBytes(t *testing.T) {
 			`{"from":{"x":1,"y":2},"to":{"x":3,"y":4},"type":"unitMoved","unitId":17}`,
 		},
 		{
+			"unit prayed",
+			engine.UnitPrayed{UnitID: 17, Target: pos},
+			`{"target":{"x":1,"y":2},"type":"unitPrayed","unitId":17}`,
+		},
+		{
 			"unit damaged",
 			engine.UnitDamaged{UnitID: 17, Position: pos, NewHP: 4},
 			`{"newHp":4,"position":{"x":1,"y":2},"type":"unitDamaged","unitId":17}`,
@@ -184,13 +189,15 @@ func TestWireStateBytes(t *testing.T) {
 			`{"activeTeam":1,"bombs":[],"grid":` + gridJSON + `,"inSuddenDeath":false,"softBlocks":[],"turn":1,"turnCommands":[],"turnStartEvents":[],"units":[]}`,
 		},
 		{
-			"a move and a placeBomb in turnCommands",
+			"a move, a placeBomb and a pray in turnCommands",
 			&engine.GameState{Turn: 1, ActiveTeam: 1, Grid: grid, TurnCommands: []engine.TurnCommand{
 				engine.NewMoveCommand(17, pos),
 				engine.NewPlaceBombCommand(17, engine.Coordinate{X: 1, Y: 3}),
+				engine.NewPrayCommand(17, engine.Coordinate{X: 1, Y: 4}),
 			}},
 			`{"activeTeam":1,"bombs":[],"grid":` + gridJSON + `,"inSuddenDeath":false,"softBlocks":[],"turn":1,` +
-				`"turnCommands":[{"target":{"x":1,"y":2},"type":"move","unitId":17},{"target":{"x":1,"y":3},"type":"placeBomb","unitId":17}],` +
+				`"turnCommands":[{"target":{"x":1,"y":2},"type":"move","unitId":17},{"target":{"x":1,"y":3},"type":"placeBomb","unitId":17},` +
+				`{"target":{"x":1,"y":4},"type":"pray","unitId":17}],` +
 				`"turnStartEvents":[],"units":[]}`,
 		},
 		{"units, bombs and soft blocks in ID order", full, wantFull},

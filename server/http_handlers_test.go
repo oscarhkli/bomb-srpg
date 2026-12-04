@@ -427,6 +427,15 @@ func TestHandleGetCatalog(t *testing.T) {
 		}
 	})
 
+	t.Run("Success: the Cleric is listed with its Pray skill", func(t *testing.T) {
+		rr := doRequest(t, h, "GET", "/api/catalog", "", "")
+
+		const want = `{"bombMaxRange":1,"name":"Cleric","skills":[{"kind":"active","name":"Pray","range":8}],"speed":1}`
+		if got := rr.Body.String(); !strings.Contains(got, want) {
+			t.Errorf("body = %s, want it to contain %s", got, want)
+		}
+	})
+
 	t.Run("Failure: failed to Encode", func(t *testing.T) {
 		testEncodeFailure(t, routedMux(h),
 			func() *http.Request {

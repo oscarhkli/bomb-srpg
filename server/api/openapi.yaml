@@ -363,7 +363,7 @@ components:
       required: [kind, name]
     TurnCmdType:
       type: string
-      enum: [move, placeBomb]
+      enum: [move, placeBomb, pray]
     Tile:
       type: object
       additionalProperties: false
@@ -443,11 +443,13 @@ components:
       oneOf:
         - $ref: '#/components/schemas/MoveCommand'
         - $ref: '#/components/schemas/PlaceBombCommand'
+        - $ref: '#/components/schemas/PrayCommand'
       discriminator:
         propertyName: type
         mapping:
           move: '#/components/schemas/MoveCommand'
           placeBomb: '#/components/schemas/PlaceBombCommand'
+          pray: '#/components/schemas/PrayCommand'
     MoveCommand:
       type: object
       additionalProperties: false
@@ -476,9 +478,24 @@ components:
         target:
           $ref: '#/components/schemas/Coordinate'
       required: [type, unitId, target]
+    PrayCommand:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum: [pray]
+        unitId:
+          type: integer
+          minimum: 0
+          maximum: 255
+        target:
+          $ref: '#/components/schemas/Coordinate'
+      required: [type, unitId, target]
     GameEvent:
       oneOf:
         - $ref: '#/components/schemas/UnitMovedEvent'
+        - $ref: '#/components/schemas/UnitPrayedEvent'
         - $ref: '#/components/schemas/UnitDamagedEvent'
         - $ref: '#/components/schemas/UnitDiedEvent'
         - $ref: '#/components/schemas/BombPlacedEvent'
@@ -490,6 +507,7 @@ components:
         propertyName: type
         mapping:
           unitMoved: '#/components/schemas/UnitMovedEvent'
+          unitPrayed: '#/components/schemas/UnitPrayedEvent'
           unitDamaged: '#/components/schemas/UnitDamagedEvent'
           unitDied: '#/components/schemas/UnitDiedEvent'
           bombPlaced: '#/components/schemas/BombPlacedEvent'
@@ -513,6 +531,20 @@ components:
         to:
           $ref: '#/components/schemas/Coordinate'
       required: [type, unitId, from, to]
+    UnitPrayedEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum: [unitPrayed]
+        unitId:
+          type: integer
+          minimum: 0
+          maximum: 255
+        target:
+          $ref: '#/components/schemas/Coordinate'
+      required: [type, unitId, target]
     UnitDamagedEvent:
       type: object
       additionalProperties: false

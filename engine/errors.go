@@ -23,6 +23,8 @@ var (
 	ErrInvalidStageLayout   = errors.New("invalid stage layout")
 	ErrInvalidTerrain       = errors.New("invalid terrain")
 	errInvalidUnitRole      = errors.New("invalid unit role")
+	errNoSkill              = errors.New("unit does not have the skill")
+	errInvalidPrayTarget    = errors.New("invalid pray target")
 	ErrUnknownArchetype     = errors.New("unknown archetype")
 
 	ErrOutOfBounds = errors.New("out of bounds")

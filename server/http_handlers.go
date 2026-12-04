@@ -396,6 +396,11 @@ func wireGameEvent(evt engine.GameEvent) api.GameEvent {
 			From:   wireCoordinate(evt.From),
 			To:     wireCoordinate(evt.To),
 		})
+	case engine.UnitPrayed:
+		err = out.FromUnitPrayedEvent(api.UnitPrayedEvent{
+			UnitID: int(evt.UnitID),
+			Target: wireCoordinate(evt.Target),
+		})
 	case engine.UnitDamaged:
 		err = out.FromUnitDamagedEvent(api.UnitDamagedEvent{
 			UnitID:   int(evt.UnitID),
@@ -491,6 +496,8 @@ func wireTurnCommand(cmd engine.TurnCommand) api.TurnCommand {
 		err = out.FromMoveCommand(api.MoveCommand{Type: api.MoveCommandTypeMove, UnitID: int(cmd.UnitID), Target: wireCoordinate(cmd.Target)})
 	case engine.PlaceBombCommand:
 		err = out.FromPlaceBombCommand(api.PlaceBombCommand{Type: api.PlaceBombCommandTypePlaceBomb, UnitID: int(cmd.UnitID), Target: wireCoordinate(cmd.Target)})
+	case engine.PrayCommand:
+		err = out.FromPrayCommand(api.PrayCommand{Type: api.PrayCommandTypePray, UnitID: int(cmd.UnitID), Target: wireCoordinate(cmd.Target)})
 	default:
 		panic(fmt.Sprintf("wireTurnCommand: unsupported command %T", cmd))
 	}
@@ -567,6 +574,8 @@ func engineTurnCommand(cmd api.TurnCommand) (engine.TurnCommand, error) {
 		return engine.NewMoveCommand(unitID, target), nil
 	case string(api.TurnCmdTypePlaceBomb):
 		return engine.NewPlaceBombCommand(unitID, target), nil
+	case string(api.TurnCmdTypePray):
+		return engine.NewPrayCommand(unitID, target), nil
 	default:
 		return nil, fmt.Errorf("%w: %w: %s", room.ErrInvalidTurnCmd, engine.ErrUnsupportedCommand, head.Type)
 	}

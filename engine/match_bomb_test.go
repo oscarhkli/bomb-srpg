@@ -513,7 +513,7 @@ func TestMatch_ResolveTurn_ExplosionAndBlast(t *testing.T) {
 				}
 			case SoftBlockDestroyed:
 				softBlockDestroyedEventsCount++
-			case UnitMoved, BombPlaced, BombCountdownUpdated, BombExploded, MatchEnded:
+			case UnitMoved, UnitPrayed, BombPlaced, BombCountdownUpdated, BombExploded, MatchEnded:
 			}
 		}
 		if damageEventsCount != 2 {

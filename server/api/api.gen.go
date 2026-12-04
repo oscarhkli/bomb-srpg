@@ -33,13 +33,13 @@ func (e ActiveSkillKind) Valid() bool {
 
 // Defines values for ActiveSkillName.
 const (
-	Pray ActiveSkillName = "Pray"
+	ActiveSkillNamePray ActiveSkillName = "Pray"
 )
 
 // Valid indicates whether the value is a known member of the ActiveSkillName enum.
 func (e ActiveSkillName) Valid() bool {
 	switch e {
-	case Pray:
+	case ActiveSkillNamePray:
 		return true
 	default:
 		return false
@@ -217,6 +217,21 @@ func (e PlaceBombCommandType) Valid() bool {
 	}
 }
 
+// Defines values for PrayCommandType.
+const (
+	PrayCommandTypePray PrayCommandType = "pray"
+)
+
+// Valid indicates whether the value is a known member of the PrayCommandType enum.
+func (e PrayCommandType) Valid() bool {
+	switch e {
+	case PrayCommandTypePray:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SoftBlockDestroyedEventType.
 const (
 	SoftBlockDestroyed SoftBlockDestroyedEventType = "softBlockDestroyed"
@@ -263,6 +278,7 @@ func (e TerrainType) Valid() bool {
 const (
 	TurnCmdTypeMove      TurnCmdType = "move"
 	TurnCmdTypePlaceBomb TurnCmdType = "placeBomb"
+	TurnCmdTypePray      TurnCmdType = "pray"
 )
 
 // Valid indicates whether the value is a known member of the TurnCmdType enum.
@@ -271,6 +287,8 @@ func (e TurnCmdType) Valid() bool {
 	case TurnCmdTypeMove:
 		return true
 	case TurnCmdTypePlaceBomb:
+		return true
+	case TurnCmdTypePray:
 		return true
 	default:
 		return false
@@ -316,6 +334,21 @@ const (
 func (e UnitMovedEventType) Valid() bool {
 	switch e {
 	case UnitMoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UnitPrayedEventType.
+const (
+	UnitPrayed UnitPrayedEventType = "unitPrayed"
+)
+
+// Valid indicates whether the value is a known member of the UnitPrayedEventType enum.
+func (e UnitPrayedEventType) Valid() bool {
+	switch e {
+	case UnitPrayed:
 		return true
 	default:
 		return false
@@ -525,6 +558,16 @@ type PlaceBombCommand struct {
 // PlaceBombCommandType defines model for PlaceBombCommand.Type.
 type PlaceBombCommandType string
 
+// PrayCommand defines model for PrayCommand.
+type PrayCommand struct {
+	Target Coordinate      `json:"target"`
+	Type   PrayCommandType `json:"type"`
+	UnitID int             `json:"unitId"`
+}
+
+// PrayCommandType defines model for PrayCommand.Type.
+type PrayCommandType string
+
 // ResolveTurnResponse defines model for ResolveTurnResponse.
 type ResolveTurnResponse struct {
 	PlanGameEvents        []GameEvent `json:"planGameEvents"`
@@ -639,6 +682,16 @@ type UnitMovedEvent struct {
 // UnitMovedEventType defines model for UnitMovedEvent.Type.
 type UnitMovedEventType string
 
+// UnitPrayedEvent defines model for UnitPrayedEvent.
+type UnitPrayedEvent struct {
+	Target Coordinate          `json:"target"`
+	Type   UnitPrayedEventType `json:"type"`
+	UnitID int                 `json:"unitId"`
+}
+
+// UnitPrayedEventType defines model for UnitPrayedEvent.Type.
+type UnitPrayedEventType string
+
 // UnitRole defines model for UnitRole.
 type UnitRole string
 
@@ -685,6 +738,40 @@ func (t *GameEvent) MergeUnitMovedEvent(v UnitMovedEvent) error {
 		return err
 	}
 	b, err = runtime.JSONMerge(b, []byte(`{"type":"unitMoved"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsUnitPrayedEvent returns the union data inside the GameEvent as a UnitPrayedEvent
+func (t GameEvent) AsUnitPrayedEvent() (UnitPrayedEvent, error) {
+	var body UnitPrayedEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromUnitPrayedEvent overwrites any union data inside the GameEvent as the provided UnitPrayedEvent
+func (t *GameEvent) FromUnitPrayedEvent(v UnitPrayedEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"unitPrayed"}`))
+	t.union = b
+	return err
+}
+
+// MergeUnitPrayedEvent performs a merge with any union data inside the GameEvent, using the provided UnitPrayedEvent
+func (t *GameEvent) MergeUnitPrayedEvent(v UnitPrayedEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"unitPrayed"}`))
 	if err != nil {
 		return err
 	}
@@ -962,6 +1049,8 @@ func (t GameEvent) ValueByDiscriminator() (interface{}, error) {
 		return t.AsUnitDiedEvent()
 	case "unitMoved":
 		return t.AsUnitMovedEvent()
+	case "unitPrayed":
+		return t.AsUnitPrayedEvent()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -1146,6 +1235,40 @@ func (t *TurnCommand) MergePlaceBombCommand(v PlaceBombCommand) error {
 	return err
 }
 
+// AsPrayCommand returns the union data inside the TurnCommand as a PrayCommand
+func (t TurnCommand) AsPrayCommand() (PrayCommand, error) {
+	var body PrayCommand
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPrayCommand overwrites any union data inside the TurnCommand as the provided PrayCommand
+func (t *TurnCommand) FromPrayCommand(v PrayCommand) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"pray"}`))
+	t.union = b
+	return err
+}
+
+// MergePrayCommand performs a merge with any union data inside the TurnCommand, using the provided PrayCommand
+func (t *TurnCommand) MergePrayCommand(v PrayCommand) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"pray"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t TurnCommand) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -1164,6 +1287,8 @@ func (t TurnCommand) ValueByDiscriminator() (interface{}, error) {
 		return t.AsMoveCommand()
 	case "placeBomb":
 		return t.AsPlaceBombCommand()
+	case "pray":
+		return t.AsPrayCommand()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}

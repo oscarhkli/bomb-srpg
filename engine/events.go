@@ -11,6 +11,11 @@ type UnitMoved struct {
 	To     Coordinate
 }
 
+type UnitPrayed struct {
+	UnitID UnitID
+	Target Coordinate
+}
+
 type UnitDamaged struct {
 	UnitID   UnitID
 	Position Coordinate
@@ -52,6 +57,7 @@ type MatchEnded struct {
 }
 
 func (UnitMoved) isGameEvent()            {}
+func (UnitPrayed) isGameEvent()           {}
 func (UnitDamaged) isGameEvent()          {}
 func (UnitDied) isGameEvent()             {}
 func (BombPlaced) isGameEvent()           {}

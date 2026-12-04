@@ -89,6 +89,8 @@ func planTag(plan []engine.TurnCommand) string {
 			parts[i] = fmt.Sprintf("%s(%d,%d)", engine.TurnCmdMove, cmd.Target.X, cmd.Target.Y)
 		case engine.PlaceBombCommand:
 			parts[i] = fmt.Sprintf("%s(%d,%d)", engine.TurnCmdPlaceBomb, cmd.Target.X, cmd.Target.Y)
+		case engine.PrayCommand:
+			parts[i] = fmt.Sprintf("%s(%d,%d)", engine.TurnCmdPray, cmd.Target.X, cmd.Target.Y)
 		}
 	}
 	return strings.Join(parts, "+")
