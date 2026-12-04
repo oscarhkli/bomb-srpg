@@ -2198,6 +2198,29 @@ describe('MatchScene', () => {
       expect(mockScene.scene.restart).toHaveBeenCalledTimes(1);
     });
 
+    it('accepts Rematch again in the next match', async () => {
+      queueMatchStates(makeState({ grid: [[plainTile()]] }));
+      vi.mocked(rematch).mockResolvedValue({ success: true, playerTokens: ['t1', 't2'] });
+      vi.mocked(surrender).mockResolvedValue([{ type: 'matchEnded', winnerTeamId: 2 }]);
+      const scene = await bootScene();
+      for (const visit of [0, 1]) {
+        if (visit === 1) {
+          fireShutdown();
+          mockScene.add.graphics.mockClear();
+          mockScene.cameras.main.once.mockClear();
+          scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], isRematch: true });
+          await flush();
+        }
+        clickSummaryPanelButton('surrender');
+        pointerDownOf(lastContainers(2)[0]!)();
+        await flush();
+        victoryCutscenePlay.mock.calls[visit]![2].onRematch();
+        fireCameraFadeOutComplete();
+      }
+
+      expect(mockScene.scene.restart).toHaveBeenCalledTimes(2);
+    });
+
     it('ignores a second Return-to-Settings click while the first fade-out/delete is already in progress', async () => {
       await resolveWithMatchEnded(1);
 
