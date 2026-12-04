@@ -5,13 +5,13 @@ import (
 	"bomb-srpg/room"
 	"bomb-srpg/server/api"
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -138,6 +138,78 @@ func (r *openAPIRig) walk(at string, v any) error {
 		}
 	}
 	return nil
+}
+
+func TestOpenAPISkills(t *testing.T) {
+	unitID := engine.NewUnitID(1, 1)
+	rig := newOpenAPIRig(t)
+	rig.serve(arrangedMatch(unitWithSkills(unitID,
+		[]engine.ActiveSkill{{Name: engine.SkillPray, Range: 2}},
+		[]engine.PassiveSkill{{Name: engine.SkillJump}},
+	)))
+	room := rig.newRoom()
+	rig.startMatch(room, validWireGameCfg())
+
+	var got struct {
+		Units []struct {
+			ID     engine.UnitID  `json:"id"`
+			Skills jsontext.Value `json:"skills"`
+		} `json:"units"`
+	}
+	decodeBody(t, rig.do(call{method: http.MethodGet, path: room + "/match/state"}, http.StatusOK), &got)
+
+	skills := map[engine.UnitID]string{}
+	for _, u := range got.Units {
+		skills[u.ID] = string(u.Skills)
+	}
+	const want = `[{"kind":"active","name":"Pray","range":2},{"kind":"passive","name":"Jump"}]`
+	if skills[unitID] != want {
+		t.Errorf("skills = %s, want %s", skills[unitID], want)
+	}
+}
+
+func TestOpenAPISkillsRejects(t *testing.T) {
+	validState := `{"turn":1,"inSuddenDeath":false,"activeTeam":1,` +
+		`"grid":[[{"type":"TerrainPlain","occupantType":"OccupantNone","occupantId":0}]],` +
+		`"units":[{"id":17,"type":"King","position":{"x":0,"y":0},"speed":1,"bombMaxRange":1,"bombPower":1,` +
+		`"maxBombCount":1,"bombUsed":0,"team":1,"hp":1,"hasMoved":false,"hasUsedSkill":false,` +
+		`"skills":[{"kind":"active","name":"Pray","range":2},{"kind":"passive","name":"Jump"}]}],` +
+		`"bombs":[],"softBlocks":[],"turnCommands":[],"turnStartEvents":[]}`
+	const statePath = "/api/match-rooms/abc/match/state"
+
+	rig := newOpenAPIRig(t)
+	if err := rig.check("GET", statePath, 200, []byte(validState)); err != nil {
+		t.Fatalf("valid state rejected: %v", err)
+	}
+
+	tests := []struct {
+		name        string
+		old         string
+		replacement string
+		wantErr     string
+	}{
+		{"a passive with a range", `"name":"Jump"`, `"name":"Jump","range":1`, `"range"`},
+		{"an active without a range", `,"range":2`, ``, `"range"`},
+		{"an active named Jump", `"name":"Pray"`, `"name":"Jump"`, `Error at "/name"`},
+		{"an unknown kind", `"kind":"passive"`, `"kind":"aura"`, "aura"},
+		{"a string item", `"skills":[`, `"skills":["Jump",`, "/skills/0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(validState, tt.old) {
+				t.Fatalf("valid state lacks %q", tt.old)
+			}
+
+			err := rig.check("GET", statePath, 200, []byte(strings.Replace(validState, tt.old, tt.replacement, 1)))
+
+			if err == nil {
+				t.Fatal("check() accepted the body, want an error")
+			}
+			if !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("check() error = %v, want it to contain %q", err, tt.wantErr)
+			}
+		})
+	}
 }
 
 func TestOpenAPIValidatorRejects(t *testing.T) {
@@ -547,21 +619,6 @@ func textEnumNames[T interface {
 	}
 }
 
-func engineSkillNames(t *testing.T) []string {
-	t.Helper()
-	field, ok := reflect.TypeFor[engine.Archetype]().FieldByName("PresetSkills")
-	if !ok {
-		t.Fatal("engine.Archetype has no PresetSkills field")
-	}
-	all := reflect.New(field.Type).Elem()
-	all.SetUint(1<<32 - 1)
-	names, ok := reflect.TypeAssert[[]string](all.MethodByName("Names").Call(nil)[0])
-	if !ok {
-		t.Fatal("PresetSkills.Names() does not return []string")
-	}
-	return names
-}
-
 func (r *openAPIRig) specEnum(name string) []string {
 	r.t.Helper()
 	ref := r.doc.Components.Schemas[name]
@@ -583,12 +640,13 @@ func (r *openAPIRig) assertEnums() {
 	t := r.t
 	t.Helper()
 	want := map[string][]string{
-		"TerrainType":  textEnumNames[engine.TerrainType](),
-		"OccupantType": textEnumNames[engine.OccupantType](),
-		"UnitRole":     textEnumNames[engine.UnitRole](),
-		"CPUTurnPhase": textEnumNames[room.CPUTurnPhase](),
-		"SkillType":    engineSkillNames(t),
-		"TurnCmdType":  {string(engine.TurnCmdMove), string(engine.TurnCmdPlaceBomb)},
+		"TerrainType":      textEnumNames[engine.TerrainType](),
+		"OccupantType":     textEnumNames[engine.OccupantType](),
+		"UnitRole":         textEnumNames[engine.UnitRole](),
+		"CPUTurnPhase":     textEnumNames[room.CPUTurnPhase](),
+		"ActiveSkillName":  engine.ActiveSkillNames(),
+		"PassiveSkillName": engine.PassiveSkillNames(),
+		"TurnCmdType":      {string(engine.TurnCmdMove), string(engine.TurnCmdPlaceBomb)},
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.doc.Components.Schemas)) {
 		if len(r.doc.Components.Schemas[name].Value.Enum) > 0 && want[name] == nil {

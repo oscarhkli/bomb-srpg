@@ -37,8 +37,9 @@ func checkNoSharedReferences(t *testing.T, path string, original, clone reflect.
 }
 
 var (
-	sharedKinds     = []reflect.Kind{reflect.Map, reflect.Slice, reflect.Pointer}
-	unclonableKinds = []reflect.Kind{reflect.Chan, reflect.Func, reflect.Interface, reflect.UnsafePointer}
+	sharedKinds      = []reflect.Kind{reflect.Map, reflect.Slice, reflect.Pointer}
+	unclonableKinds  = []reflect.Kind{reflect.Chan, reflect.Func, reflect.Interface, reflect.UnsafePointer}
+	clonedByDeepCopy = []string{"Unit.ActiveSkills", "Unit.PassiveSkills", "Unit.Type.ActiveSkills", "Unit.Type.PassiveSkills"}
 )
 
 func isEmpty(v reflect.Value) bool {
@@ -56,6 +57,23 @@ func TestGameState_DeepCopy_NoSharedReferences(t *testing.T) {
 func TestMatch_Clone_NoSharedReferences(t *testing.T) {
 	m := newCloneFixture(t)
 	assertNoSharedReferences(t, m, m.Clone())
+}
+
+func TestGameState_DeepCopy_ClonesUnitSkillLists(t *testing.T) {
+	gs := newCloneFixture(t).WorkingState
+	id := NewUnitID(1, 0)
+	u := gs.Units[id]
+	u.ActiveSkills = []ActiveSkill{{Name: SkillPray, Range: 1}}
+	u.PassiveSkills = []PassiveSkill{{Name: SkillJump}}
+	u.Type.ActiveSkills = []ActiveSkill{{Name: SkillPray, Range: 2}}
+	u.Type.PassiveSkills = []PassiveSkill{{Name: SkillFly}}
+
+	got := gs.DeepCopy().Units[id]
+
+	assertNoSharedReferences(t, u, got)
+	if !reflect.DeepEqual(got, u) {
+		t.Errorf("cloned unit = %+v, want %+v", got, u)
+	}
 }
 
 func TestEntities_HoldNoReferenceFields(t *testing.T) {
@@ -78,6 +96,8 @@ func assertHoldsValuesOnly(t *testing.T, path string, typ reflect.Type) {
 	t.Helper()
 	kind := typ.Kind()
 	switch {
+	case slices.Contains(clonedByDeepCopy, path):
+		assertHoldsValuesOnly(t, path+"[]", typ.Elem())
 	case kind == reflect.Struct:
 		for f := range typ.Fields() {
 			assertHoldsValuesOnly(t, path+"."+f.Name, f.Type)

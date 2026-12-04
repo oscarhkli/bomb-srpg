@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -55,19 +56,20 @@ func mustArchetype(t *testing.T, name string) Archetype {
 func (m *Match) addUnit(team, idx int, archetype Archetype, role UnitRole, pos Coordinate, hp int) {
 	id := NewUnitID(team, idx)
 	u := &Unit{
-		ID:           id,
-		Type:         archetype,
-		Position:     pos,
-		Speed:        archetype.BaseSpeed,
-		BombMaxRange: archetype.BombMaxRange,
-		BombMinRange: archetype.BombMinRange,
-		BombPower:    archetype.BombPower,
-		MaxBombCount: archetype.MaxBombCount,
-		BombUsed:     0,
-		Team:         team,
-		HP:           hp,
-		Skills:       archetype.PresetSkills,
-		Role:         role,
+		ID:            id,
+		Type:          archetype,
+		Position:      pos,
+		Speed:         archetype.BaseSpeed,
+		BombMaxRange:  archetype.BombMaxRange,
+		BombMinRange:  archetype.BombMinRange,
+		BombPower:     archetype.BombPower,
+		MaxBombCount:  archetype.MaxBombCount,
+		BombUsed:      0,
+		Team:          team,
+		HP:            hp,
+		ActiveSkills:  slices.Clone(archetype.ActiveSkills),
+		PassiveSkills: slices.Clone(archetype.PassiveSkills),
+		Role:          role,
 	}
 	m.WorkingState.Units[id] = u
 	m.WorkingState.Grid[pos.Y][pos.X] = Tile{

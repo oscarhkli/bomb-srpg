@@ -772,7 +772,6 @@ func TestGameStateDeepCopy_Fidelity(t *testing.T) {
 				BombUsed:     1,
 				Team:         2,
 				HP:           2,
-				Skills:       skillNone,
 				Role:         RoleKing,
 				HasMoved:     true,
 				HasUsedSkill: true,

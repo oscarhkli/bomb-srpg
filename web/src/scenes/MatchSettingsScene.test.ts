@@ -22,7 +22,7 @@ vi.mock('../api/client');
 
 const ARCHETYPES: Archetype[] = [
   { name: 'Fighter', speed: 2, bombMaxRange: 2, skills: [] },
-  { name: 'Witch', speed: 1, bombMaxRange: 3, skills: ['Fly'] },
+  { name: 'Witch', speed: 1, bombMaxRange: 3, skills: [{ kind: 'passive', name: 'Fly' }] },
 ];
 const N = ARCHETYPES.length;
 const STAGE_PRESETS: Catalog['stagePresets'] = [

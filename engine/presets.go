@@ -17,7 +17,6 @@ func archetypesRegistry() []Archetype {
 			BombPower:    2,
 			MaxBombCount: 1,
 			BaseHP:       1,
-			PresetSkills: skillNone,
 			Selectable:   false,
 		},
 		{
@@ -28,7 +27,6 @@ func archetypesRegistry() []Archetype {
 			BombPower:    2,
 			MaxBombCount: 1,
 			BaseHP:       1,
-			PresetSkills: skillNone,
 			Selectable:   true,
 		},
 		{
@@ -39,7 +37,6 @@ func archetypesRegistry() []Archetype {
 			BombPower:    2,
 			MaxBombCount: 1,
 			BaseHP:       1,
-			PresetSkills: skillNone,
 			Selectable:   true,
 		},
 		{
@@ -50,7 +47,6 @@ func archetypesRegistry() []Archetype {
 			BombPower:    2,
 			MaxBombCount: 1,
 			BaseHP:       1,
-			PresetSkills: skillNone,
 			Selectable:   true,
 		},
 		{
@@ -61,7 +57,6 @@ func archetypesRegistry() []Archetype {
 			BombPower:    2,
 			MaxBombCount: 1,
 			BaseHP:       1,
-			PresetSkills: skillNone,
 			Selectable:   false,
 		},
 	}

@@ -324,9 +324,43 @@ components:
     OccupantType:
       type: string
       enum: [OccupantNone, OccupantUnit, OccupantBomb, OccupantSoftBlock, OccupantItem]
-    SkillType:
+    ActiveSkillName:
+      type: string
+      enum: [Pray]
+    PassiveSkillName:
       type: string
       enum: [Jump, Fly]
+    Skill:
+      oneOf:
+        - $ref: '#/components/schemas/ActiveSkill'
+        - $ref: '#/components/schemas/PassiveSkill'
+      discriminator:
+        propertyName: kind
+        mapping:
+          active: '#/components/schemas/ActiveSkill'
+          passive: '#/components/schemas/PassiveSkill'
+    ActiveSkill:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [active]
+        name:
+          $ref: '#/components/schemas/ActiveSkillName'
+        range:
+          type: integer
+      required: [kind, name, range]
+    PassiveSkill:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [passive]
+        name:
+          $ref: '#/components/schemas/PassiveSkillName'
+      required: [kind, name]
     TurnCmdType:
       type: string
       enum: [move, placeBomb]
@@ -371,7 +405,7 @@ components:
         skills:
           type: array
           items:
-            $ref: '#/components/schemas/SkillType'
+            $ref: '#/components/schemas/Skill'
         hasMoved:
           type: boolean
         hasUsedSkill:
@@ -651,7 +685,7 @@ components:
         skills:
           type: array
           items:
-            $ref: '#/components/schemas/SkillType'
+            $ref: '#/components/schemas/Skill'
       required: [name, speed, bombMaxRange, skills]
     StagePreset:
       type: object
