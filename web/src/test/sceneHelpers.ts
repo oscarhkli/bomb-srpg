@@ -43,9 +43,8 @@ export function allTexts(): ReturnType<typeof mockScene.add.text>[] {
   return mockScene.add.text.mock.results.map(r => r.value as ReturnType<typeof mockScene.add.text>);
 }
 
-// Casts add.text's mock.calls, whose inferred call signature is empty.
-export function textCalls(): [number, number, string, ...unknown[]][] {
-  return mockScene.add.text.mock.calls as unknown as [number, number, string, ...unknown[]][];
+export function textCalls(): Parameters<typeof mockScene.add.text>[] {
+  return mockScene.add.text.mock.calls;
 }
 
 export function textByContent(content: string): ReturnType<typeof mockScene.add.text> {

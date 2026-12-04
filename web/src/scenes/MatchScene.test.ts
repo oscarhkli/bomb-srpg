@@ -72,18 +72,18 @@ vi.mock('../ui/TurnBanner');
 vi.mock('../ui/SuddenDeathCutscene');
 vi.mock('../ui/VictoryCutscene');
 
-// create() and beginTurn() both consume states[0]; the last state is the persistent fallback.
 function queueMatchStates(...states: GameState[]): void {
   const mocked = vi.mocked(getMatchState);
-  const [first, ...rest] = states;
-  if (!first) {
+  const [forCreateAndFirstTurn, ...rest] = states;
+  if (!forCreateAndFirstTurn) {
     throw new Error('queueMatchStates requires at least one state');
   }
-  mocked.mockResolvedValueOnce(first).mockResolvedValueOnce(first);
+  mocked.mockResolvedValueOnce(forCreateAndFirstTurn).mockResolvedValueOnce(forCreateAndFirstTurn);
   for (const state of rest) {
     mocked.mockResolvedValueOnce(state);
   }
-  mocked.mockResolvedValue(rest.length > 0 ? rest[rest.length - 1]! : first);
+  const persistentFallback = rest.at(-1) ?? forCreateAndFirstTurn;
+  mocked.mockResolvedValue(persistentFallback);
 }
 
 async function bootScene(overrides: Partial<MatchSceneData> = {}): Promise<MatchScene> {
@@ -147,7 +147,6 @@ async function submitViaUI(
   pointerDownOf(yesButtonContainer!)();
 }
 
-// vi.spyOn on the prototype avoids @typescript-eslint/unbound-method.
 let turnBannerPlay: MockInstance<TurnBanner['play']>;
 let suddenDeathCutscenePlay: MockInstance<SuddenDeathCutscene['play']>;
 let victoryCutscenePlay: MockInstance<VictoryCutscene['play']>;
