@@ -5,7 +5,7 @@ import move from '../../public/assets/sprites/buttons/Button-Move.json';
 import moveBW from '../../public/assets/sprites/buttons/Button-Move-BW.json';
 import bomb from '../../public/assets/sprites/buttons/Button-Bomb.json';
 import bombBW from '../../public/assets/sprites/buttons/Button-Bomb-BW.json';
-import { BUTTON_SPRITE_MANIFEST } from './spriteManifest';
+import { BUTTON_SPRITE_MANIFEST, UNIT_SPRITE_MANIFEST } from './spriteManifest';
 
 function geometry(atlas: typeof neutral) {
   return {
@@ -37,6 +37,19 @@ describe('grey button assets', () => {
       key,
       png: `buttons/${file}.png`,
       json: `buttons/${file}.json`,
+    });
+  });
+});
+
+describe('Cleric assets', () => {
+  it.each([
+    ['unit_cleric_blue', 'Cleric-Blue'],
+    ['unit_cleric_red', 'Cleric-Red'],
+  ])('loads %s from %s', (key, file) => {
+    expect(UNIT_SPRITE_MANIFEST).toContainEqual({
+      key,
+      png: `units/${file}.png`,
+      json: `units/${file}.json`,
     });
   });
 });

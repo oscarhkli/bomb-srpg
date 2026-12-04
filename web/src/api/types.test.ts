@@ -22,6 +22,7 @@ const takesNumber = (n: number) => n;
 function eventIDs(evt: GameEvent): number[] {
   switch (evt.type) {
     case 'unitMoved':
+    case 'unitPrayed':
     case 'unitDamaged':
     case 'unitDied':
       return [takesUnit(evt.unitId)];

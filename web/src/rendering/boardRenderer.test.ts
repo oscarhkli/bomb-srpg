@@ -200,6 +200,33 @@ describe('renderOccupants — units', () => {
     );
   });
 
+  it.each([
+    [1, 'unit_cleric_blue'],
+    [2, 'unit_cleric_red'],
+  ])('draws a team %i Cleric with %s', (team, key) => {
+    renderAll(ctx(), state([[plainTile()]], { units: [unit({ type: 'Cleric', team })] }));
+    expect(mockScene.add.sprite).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      key,
+      `${key}-frame`
+    );
+  });
+
+  it('draws an unknown archetype as a blue Fighter', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    renderAll(ctx(), state([[plainTile()]], { units: [unit({ type: 'Nobody', team: 2 })] }));
+
+    expect(mockScene.add.sprite).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      'unit_fighter_blue',
+      'unit_fighter_blue-frame'
+    );
+    warnSpy.mockRestore();
+  });
+
   it('does not render a dead unit (hp 0)', () => {
     renderAll(ctx(), state([[plainTile()]], { units: [unit({ hp: 0 })] }));
     expect(mockScene.add.sprite).not.toHaveBeenCalled();

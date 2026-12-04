@@ -37,6 +37,7 @@ const UNIT_TEXTURE_KEYS: Record<string, Record<number, string>> = {
   King: { 1: 'unit_king_blue', 2: 'unit_king_red' },
   Bandit: { 1: 'unit_bandit_blue', 2: 'unit_bandit_red' },
   Witch: { 1: 'unit_witch_blue', 2: 'unit_witch_red' },
+  Cleric: { 1: 'unit_cleric_blue', 2: 'unit_cleric_red' },
   Prologue: { 2: 'unit_prologue_red' },
 };
 

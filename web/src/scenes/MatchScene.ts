@@ -522,6 +522,7 @@ export default class MatchScene extends Phaser.Scene {
         return this.applyUnitMoved(event);
       case 'bombPlaced':
         return this.applyBombPlaced(event);
+      case 'unitPrayed':
       case 'unitDamaged':
       case 'unitDied':
       case 'bombCountdownUpdated':
@@ -598,6 +599,7 @@ export default class MatchScene extends Phaser.Scene {
         });
         break;
       }
+      case 'unitPrayed':
       case 'unitDamaged':
       case 'unitDied':
       case 'bombCountdownUpdated':

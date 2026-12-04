@@ -29,7 +29,7 @@ export async function startTwoPlayerMatch(
 
 export async function enterTwoPlayerMatch(
   page: Page,
-  options: { instantSuddenDeath?: boolean } = {}
+  options: { instantSuddenDeath?: boolean; archetype?: string } = {}
 ): Promise<void> {
   await openTitle(page);
   await clickText(page, 'Start Game');
@@ -37,7 +37,7 @@ export async function enterTwoPlayerMatch(
   await expect.poll(() => activeSceneKey(page)).toBe('MatchSettingsScene');
 
   for (let player = 1; player <= 2; player++) {
-    await clickText(page, 'Fighter');
+    await clickText(page, options.archetype ?? 'Fighter');
     await clickText(page, 'NEXT →');
   }
   if (options.instantSuddenDeath) {

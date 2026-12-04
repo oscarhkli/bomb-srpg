@@ -104,6 +104,7 @@ function validateEvent(event: GameEvent, snapshot: GameState): string | null {
       );
     case 'matchEnded':
     case 'unitMoved':
+    case 'unitPrayed':
     case 'bombPlaced':
       return null;
   }

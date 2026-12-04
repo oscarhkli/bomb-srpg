@@ -183,6 +183,14 @@ export async function clickText(page: Page, label: string): Promise<void> {
   await clickTarget(page, { kind: 'text', label }, `visible text "${label}" in the active scene`);
 }
 
+export async function unitTextureKey(page: Page, unitId: UnitID): Promise<string | undefined> {
+  return page.evaluate(id => {
+    const scene = window.__game?.scene.getScenes(true)[0] as unknown as
+      { unitSpritesById?: Map<number, { texture: { key: string } }> } | undefined;
+    return scene?.unitSpritesById?.get(id)?.texture.key;
+  }, unitId);
+}
+
 export async function clickUnit(page: Page, unitId: UnitID): Promise<void> {
   await clickTarget(page, { kind: 'unit', id: unitId }, `unit ${unitId} sprite`);
 }
