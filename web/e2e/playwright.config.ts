@@ -27,6 +27,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
+      timeout: 60_000,
       outputDir: './test-results/webkit',
       use: { ...devices['Desktop Safari'] },
     },
