@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   buttonLook,
+  buttonVisible,
   clickAllowedTile,
   clickAllowedTileNextTo,
   clickBombButton,
@@ -13,14 +14,16 @@ import {
   pixelScale,
   roomId,
   teamUnit,
+  textVisible,
   unitCenter,
   waitForInput,
   waitForText,
 } from './canvas';
-import { endTurn, startStoryMatch, startTwoPlayerMatch } from './flows';
+import { endTurn, enterTwoPlayerMatch, startStoryMatch, startTwoPlayerMatch } from './flows';
 import {
   BUTTON_LABEL_BOMB,
   BUTTON_LABEL_BOMB_BW,
+  BUTTON_LABEL_MOVE,
   BUTTON_LABEL_MOVE_BW,
   BUTTON_TEXTURE_NEUTRAL,
   BUTTON_TEXTURE_NEUTRAL_BW,
@@ -171,4 +174,46 @@ test("a hot-seat match ends without surrender when a King's bomb goes off", asyn
   expect(after.turn).toBe(5);
   expect(after.units.find(u => u.id === king.id)?.hp).toBe(0);
   expect(after.units.find(u => u.team === 2 && u.type === 'King')?.hp).toBeGreaterThan(0);
+});
+
+const CONFIG_URL = '**/api/match-rooms/*/match/config';
+
+async function waitForTurnBannerToLeave(page: Page): Promise<void> {
+  await waitForText(page, "Player 1's Turn");
+  await expect.poll(() => textVisible(page, "Player 1's Turn")).toBe(false);
+}
+
+test('a unit click is ignored until the match config arrives', async ({ page, request }) => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route(CONFIG_URL, async route => {
+    await held;
+    await route.continue();
+  });
+
+  await enterTwoPlayerMatch(page);
+  await waitForTurnBannerToLeave(page);
+  const unit = await teamUnit(request, await roomId(page), 1);
+
+  await clickUnit(page, unit.id);
+  expect(await buttonVisible(page, BUTTON_LABEL_MOVE)).toBe(false);
+
+  release();
+  await waitForInput(page);
+  await clickUnit(page, unit.id);
+  await expect.poll(() => buttonVisible(page, BUTTON_LABEL_MOVE)).toBe(true);
+});
+
+test('a failed match config request leaves unit clicks locked', async ({ page, request }) => {
+  await page.route(CONFIG_URL, route => route.fulfill({ status: 500 }));
+
+  await enterTwoPlayerMatch(page);
+  await waitForText(page, 'Failed to load match config');
+  await waitForTurnBannerToLeave(page);
+  const unit = await teamUnit(request, await roomId(page), 1);
+
+  await clickUnit(page, unit.id);
+  expect(await buttonVisible(page, BUTTON_LABEL_MOVE)).toBe(false);
 });

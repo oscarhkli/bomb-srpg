@@ -23,6 +23,14 @@ export async function startTwoPlayerMatch(
   page: Page,
   options: { instantSuddenDeath?: boolean } = {}
 ): Promise<void> {
+  await enterTwoPlayerMatch(page, options);
+  await waitForInput(page);
+}
+
+export async function enterTwoPlayerMatch(
+  page: Page,
+  options: { instantSuddenDeath?: boolean } = {}
+): Promise<void> {
   await openTitle(page);
   await clickText(page, 'Start Game');
   await clickText(page, 'Battle Mode');
@@ -37,7 +45,6 @@ export async function startTwoPlayerMatch(
   }
   await clickText(page, 'Start Match');
   await expect.poll(() => activeSceneKey(page)).toBe('MatchScene');
-  await waitForInput(page);
 }
 
 export async function startStoryMatch(page: Page): Promise<void> {
