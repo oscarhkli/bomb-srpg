@@ -683,6 +683,7 @@ func TestGameState_FindPrayTargets(t *testing.T) {
 			name:     "through a hard block, a soft block, a unit and a bomb",
 			maxRange: 8,
 			arrange: func(t *testing.T, m *Match) {
+				t.Helper()
 				m.WorkingState.Grid[2][3].Type = TerrainBlock
 				m.addBomb(1, own, Coordinate{3, 1}, 2, 5)
 				m.addSoftBlock(1, Coordinate{3, 4})

@@ -95,15 +95,13 @@ func (m *Match) addBomb(counter int, owner UnitID, pos Coordinate, blastRange, c
 	}
 }
 
-func (m *Match) addSoftBlock(id int, pos Coordinate) *SoftBlock {
-	sb := &SoftBlock{ID: id, Position: pos}
-	m.WorkingState.SoftBlocks[id] = sb
+func (m *Match) addSoftBlock(id int, pos Coordinate) {
+	m.WorkingState.SoftBlocks[id] = &SoftBlock{ID: id, Position: pos}
 	m.WorkingState.Grid[pos.Y][pos.X] = Tile{
 		Type:         TerrainPlain,
 		OccupantType: OccupantSoftBlock,
 		OccupantID:   int64(id),
 	}
-	return sb
 }
 
 // teamFormation describes one team's roster; a nil King selects a Boss-type team built from BossesAlive.
