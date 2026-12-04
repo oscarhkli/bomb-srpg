@@ -137,13 +137,8 @@ Refer to [Frontend README](frontend/README.md)
 
 ### TODO
 
-- [ ] Engine
-  - [ ] Skill Turn Command
-- [ ] Server
-  - [ ] Various HTTP APIs plumbing
 - [ ] Frontend
   - [ ] Sprites
-    - [ ] Cleric
     - [ ] New buttons
   - [ ] Visual effects of Pray
 - [ ] VS CPU

@@ -73,7 +73,7 @@ func (tr *turnResult) fold(sc scoreContext, evt engine.GameEvent) {
 				tr.suicides[evt.UnitID] = struct{}{}
 			}
 		}
-	case engine.UnitMoved, engine.UnitDamaged, engine.BombPlaced,
+	case engine.UnitMoved, engine.UnitPrayed, engine.UnitDamaged, engine.BombPlaced,
 		engine.BombCountdownUpdated, engine.MatchEnded:
 	}
 }

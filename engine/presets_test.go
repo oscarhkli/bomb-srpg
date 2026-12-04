@@ -38,6 +38,12 @@ func TestGetArchetype(t *testing.T) {
 			expectedName:   "Bandit",
 		},
 		{
+			name:           "Existing archetype Cleric",
+			inputName:      "Cleric",
+			expectedExists: true,
+			expectedName:   "Cleric",
+		},
+		{
 			name:           "Existing archetype Prologue",
 			inputName:      "Prologue",
 			expectedExists: true,
@@ -65,7 +71,7 @@ func TestGetArchetype(t *testing.T) {
 }
 
 func TestStatBoundaries(t *testing.T) {
-	archetypes := []string{"King", "Fighter", "Witch", "Bandit"}
+	archetypes := []string{"King", "Fighter", "Witch", "Bandit", "Cleric"}
 	for _, name := range archetypes {
 		t.Run(name, func(t *testing.T) {
 			archetype, exists := GetArchetype(name)
@@ -104,6 +110,7 @@ func TestGetAllArchetypes(t *testing.T) {
 		"Fighter": true,
 		"Witch":   true,
 		"Bandit":  true,
+		"Cleric":  true,
 	}
 
 	for _, archeTypes := range archeTypes {

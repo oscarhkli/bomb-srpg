@@ -165,6 +165,8 @@ func applyCandidate(gs *engine.GameState, c candidate) error {
 			_, err = gs.MoveUnit(cmd.UnitID, cmd.Target)
 		case engine.PlaceBombCommand:
 			_, err = gs.PlaceBomb(cmd.UnitID, cmd.Target)
+		case engine.PrayCommand:
+			_, err = gs.Pray(cmd.UnitID, cmd.Target)
 		default:
 			err = engine.ErrUnsupportedCommand
 		}

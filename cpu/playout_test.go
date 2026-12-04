@@ -16,6 +16,7 @@ func TestPlayout(t *testing.T) {
 	fighter := engine.TeamSlot{Archetype: "Fighter", Role: engine.RoleNormal}
 	witch := engine.TeamSlot{Archetype: "Witch", Role: engine.RoleNormal}
 	bandit := engine.TeamSlot{Archetype: "Bandit", Role: engine.RoleNormal}
+	cleric := engine.TeamSlot{Archetype: "Cleric", Role: engine.RoleNormal}
 	boss := engine.TeamSlot{Archetype: "Prologue", Role: engine.RoleBoss}
 
 	prologue := engine.GameCfg{
@@ -31,8 +32,8 @@ func TestPlayout(t *testing.T) {
 		{name: "prologue", cfg: prologue},
 		{name: "full5v5", cfg: engine.GameCfg{
 			StagePreset: "Standard",
-			P1Slots:     []engine.TeamSlot{king, fighter, witch, bandit, fighter},
-			P2Slots:     []engine.TeamSlot{king, witch, witch, bandit, bandit},
+			P1Slots:     []engine.TeamSlot{king, fighter, witch, bandit, cleric},
+			P2Slots:     []engine.TeamSlot{king, witch, cleric, bandit, bandit},
 			MaxTurns:    15,
 		}},
 		{name: "small3v2", cfg: engine.GameCfg{
@@ -116,6 +117,9 @@ func playTurn(t *testing.T, m *engine.Match, rng *rand.Rand) {
 		t.Fatalf("turn %d: Decide() changed the true state", turn)
 	}
 	for _, cmd := range cmds {
+		if _, ok := cmd.(engine.PrayCommand); ok {
+			t.Fatalf("turn %d: Decide() returned %+v, and the CPU never prays", turn, cmd)
+		}
 		if _, err := m.ApplyTurnCommand(cmd); err != nil {
 			t.Fatalf("turn %d: ApplyTurnCommand(%+v) error = %v", turn, cmd, err)
 		}

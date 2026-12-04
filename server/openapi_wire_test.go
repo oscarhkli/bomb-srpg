@@ -517,6 +517,22 @@ func (r *openAPIRig) lifecycle() {
 	r.state(room)
 }
 
+func (r *openAPIRig) pray() {
+	t := r.t
+	t.Helper()
+	room := r.newRoom()
+	cfg := validWireGameCfg()
+	cfg.P1Slots = append(cfg.P1Slots, api.TeamSlot{Archetype: "Cleric", Role: api.Normal})
+	tokens := r.startMatch(room, cfg)
+
+	r.submit(room, tokens[0], wirePlaceBombCmd(engine.NewUnitID(1, 0), 2, 8), http.StatusOK)
+	var cmd api.TurnCommand
+	if err := cmd.FromPrayCommand(api.PrayCommand{Type: api.PrayCommandTypePray, UnitID: int(engine.NewUnitID(1, 2)), Target: api.Coordinate{X: 2, Y: 8}}); err != nil {
+		t.Fatal(err)
+	}
+	r.submit(room, tokens[0], cmd, http.StatusOK)
+}
+
 func (r *openAPIRig) vsCPU() {
 	t := r.t
 	t.Helper()
@@ -646,7 +662,7 @@ func (r *openAPIRig) assertEnums() {
 		"CPUTurnPhase":     textEnumNames[room.CPUTurnPhase](),
 		"ActiveSkillName":  {string(engine.SkillPray)},
 		"PassiveSkillName": {string(engine.SkillJump), string(engine.SkillFly)},
-		"TurnCmdType":      {string(engine.TurnCmdMove), string(engine.TurnCmdPlaceBomb)},
+		"TurnCmdType":      {string(engine.TurnCmdMove), string(engine.TurnCmdPlaceBomb), string(engine.TurnCmdPray)},
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.doc.Components.Schemas)) {
 		if len(r.doc.Components.Schemas[name].Value.Enum) > 0 && want[name] == nil {
@@ -746,6 +762,7 @@ func TestOpenAPIWire(t *testing.T) {
 	rig.serve()
 	rig.staticCases()
 	rig.lifecycle()
+	rig.pray()
 	rig.vsCPU()
 	rig.assertComplete()
 }

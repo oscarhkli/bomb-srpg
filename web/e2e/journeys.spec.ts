@@ -16,6 +16,7 @@ import {
   teamUnit,
   textVisible,
   unitCenter,
+  unitTextureKey,
   waitForInput,
   waitForText,
 } from './canvas';
@@ -216,4 +217,46 @@ test('a failed match config request leaves unit clicks locked', async ({ page, r
 
   await clickUnit(page, unit.id);
   expect(await buttonVisible(page, BUTTON_LABEL_MOVE)).toBe(false);
+});
+
+test('both players can field a Cleric, which moves and places a bomb', async ({
+  page,
+  request,
+}) => {
+  await enterTwoPlayerMatch(page, { archetype: 'Cleric' });
+  await waitForInput(page);
+  const room = await roomId(page);
+  const clerics = (await matchState(request, room)).units.filter(u => u.type === 'Cleric');
+  const cleric = clerics.find(u => u.team === 1);
+  const opponent = clerics.find(u => u.team === 2);
+  if (!cleric || !opponent) {
+    throw new Error(`a team has no Cleric in room ${room}`);
+  }
+  const clericNow = async () =>
+    (await matchState(request, room)).units.find(u => u.id === cleric.id);
+
+  await expect.poll(() => unitTextureKey(page, cleric.id)).toBe('unit_cleric_blue');
+  await expect.poll(() => unitTextureKey(page, opponent.id)).toBe('unit_cleric_red');
+
+  await clickUnit(page, cleric.id);
+  await clickMoveButton(page);
+  const to = await clickAllowedTile(page, 0);
+  await clickConfirmYes(page);
+  await expect.poll(clericNow).toMatchObject({ hasMoved: true });
+
+  await waitForInput(page);
+  const tilePx = (await pixelScale(page)) * TILE_SIZE;
+  await expect
+    .poll(async () => {
+      const at = await unitCenter(page, cleric.id);
+      return Math.hypot(at.x - to.x, at.y - to.y);
+    })
+    .toBeLessThan(tilePx / 4);
+  await clickUnit(page, cleric.id);
+  await clickBombButton(page);
+  await clickAllowedTile(page, 0);
+  await clickConfirmYes(page);
+  await expect.poll(async () => (await matchState(request, room)).bombs).toHaveLength(1);
+  expect((await matchState(request, room)).bombs[0]?.ownerId).toBe(cleric.id);
+  expect((await clericNow())?.position).not.toEqual(cleric.position);
 });

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -666,6 +667,23 @@ func TestInitGame_AllGood(t *testing.T) {
 	}
 	if !reflect.DeepEqual(match.GameCfg, gameCfg) {
 		t.Errorf("Expected GameCfg to be preserved in Match, got %+v", match.GameCfg)
+	}
+}
+
+func TestInitGame_ClericCarriesPray(t *testing.T) {
+	m, err := InitGame(GameCfg{
+		StagePreset: "Plain",
+		P1Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Cleric", Role: RoleNormal}},
+		P2Slots:     []TeamSlot{{Archetype: "King", Role: RoleKing}, {Archetype: "Fighter", Role: RoleNormal}},
+	}, *rand.NewPCG(1, 1))
+	if err != nil {
+		t.Fatalf("InitGame() error = %v", err)
+	}
+
+	got := m.WorkingState.Units[NewUnitID(1, 1)].ActiveSkills
+
+	if want := []ActiveSkill{{Name: SkillPray, Range: 8}}; !slices.Equal(got, want) {
+		t.Errorf("Cleric ActiveSkills = %v, want %v", got, want)
 	}
 }
 

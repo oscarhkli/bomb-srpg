@@ -15,6 +15,8 @@ export const UNIT_SPRITE_MANIFEST: SpriteManifestEntry[] = [
   { key: 'unit_bandit_red', png: 'units/Bandit-Red.png', json: 'units/Bandit-Red.json' },
   { key: 'unit_witch_blue', png: 'units/Witch-Blue.png', json: 'units/Witch-Blue.json' },
   { key: 'unit_witch_red', png: 'units/Witch-Red.png', json: 'units/Witch-Red.json' },
+  { key: 'unit_cleric_blue', png: 'units/Cleric-Blue.png', json: 'units/Cleric-Blue.json' },
+  { key: 'unit_cleric_red', png: 'units/Cleric-Red.png', json: 'units/Cleric-Red.json' },
   { key: 'unit_prologue_red', png: 'units/Prologue-Red.png', json: 'units/Prologue-Red.json' },
 ];
 

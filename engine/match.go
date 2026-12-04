@@ -11,8 +11,8 @@ func (m *Match) ResetTurn() {
 	m.PlaybackLog = nil
 }
 
-func (m *Match) submitAction(evt GameEvent) {
-	m.PlaybackLog = append(m.PlaybackLog, cloneGameEvent(evt))
+func (m *Match) submitAction(events ...GameEvent) {
+	m.PlaybackLog = append(m.PlaybackLog, cloneGameEvents(events)...)
 
 	if !m.GameCfg.AllowResetTurn {
 		m.trueState = m.WorkingState.DeepCopy()
@@ -41,6 +41,8 @@ func (m *Match) ApplyTurnCommand(cmd TurnCommand) ([]GameEvent, error) {
 		return m.commandMoveUnit(cmd.UnitID, cmd.Target)
 	case PlaceBombCommand:
 		return m.CommandPlaceBomb(cmd.UnitID, cmd.Target)
+	case PrayCommand:
+		return m.commandPray(cmd.UnitID, cmd.Target)
 	default:
 		return nil, ErrUnsupportedCommand
 	}
@@ -156,6 +158,44 @@ func (gs *GameState) validateBombPlacement(unitID UnitID, target Coordinate) (*U
 	}
 
 	return unit, nil
+}
+
+func (m *Match) commandPray(unitID UnitID, target Coordinate) ([]GameEvent, error) {
+	gameEvents, err := m.WorkingState.Pray(unitID, target)
+	if err != nil {
+		return nil, err
+	}
+	m.submitAction(gameEvents...)
+	return gameEvents, nil
+}
+
+func (gs *GameState) Pray(unitID UnitID, target Coordinate) ([]GameEvent, error) {
+	unit, err := gs.validateActiveUnit(unitID)
+	if err != nil {
+		return nil, err
+	}
+
+	if unit.HasUsedSkill {
+		return nil, fmt.Errorf("%w: unit %#x already used skill this turn", ErrAlreadyUsedSkill, unitID)
+	}
+
+	maxRange, ok := unit.prayRange()
+	if !ok {
+		return nil, fmt.Errorf("%w: unit %#x cannot pray", errNoSkill, unitID)
+	}
+
+	if _, ok := gs.findPrayTargets(unit.Position, maxRange)[target]; !ok {
+		return nil, fmt.Errorf("%w: unit %#x at %v", errInvalidPrayTarget, unitID, target)
+	}
+
+	bomb := gs.Bombs[gs.Grid[target.Y][target.X].BombID()]
+	bomb.Countdown++
+	unit.HasUsedSkill = true
+
+	return []GameEvent{
+		UnitPrayed{UnitID: unitID, Target: target},
+		BombCountdownUpdated{BombID: bomb.ID, Position: bomb.Position, Countdown: bomb.Countdown},
+	}, nil
 }
 
 func (gs *GameState) dropBomb(ownerID UnitID, target Coordinate, power int) BombPlaced {

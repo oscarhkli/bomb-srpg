@@ -264,7 +264,7 @@ export interface components {
             name: components["schemas"]["PassiveSkillName"];
         };
         /** @enum {string} */
-        TurnCmdType: "move" | "placeBomb";
+        TurnCmdType: "move" | "placeBomb" | "pray";
         Tile: {
             type: components["schemas"]["TerrainType"];
             occupantType: components["schemas"]["OccupantType"];
@@ -306,7 +306,7 @@ export interface components {
             };
             position: components["schemas"]["Coordinate"];
         };
-        TurnCommand: components["schemas"]["MoveCommand"] | components["schemas"]["PlaceBombCommand"];
+        TurnCommand: components["schemas"]["MoveCommand"] | components["schemas"]["PlaceBombCommand"] | components["schemas"]["PrayCommand"];
         MoveCommand: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -329,7 +329,18 @@ export interface components {
             };
             target: components["schemas"]["Coordinate"];
         };
-        GameEvent: components["schemas"]["UnitMovedEvent"] | components["schemas"]["UnitDamagedEvent"] | components["schemas"]["UnitDiedEvent"] | components["schemas"]["BombPlacedEvent"] | components["schemas"]["BombCountdownUpdatedEvent"] | components["schemas"]["BombExplodedEvent"] | components["schemas"]["SoftBlockDestroyedEvent"] | components["schemas"]["MatchEndedEvent"];
+        PrayCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pray";
+            unitId: number & {
+                readonly __brand: "UnitID";
+            };
+            target: components["schemas"]["Coordinate"];
+        };
+        GameEvent: components["schemas"]["UnitMovedEvent"] | components["schemas"]["UnitPrayedEvent"] | components["schemas"]["UnitDamagedEvent"] | components["schemas"]["UnitDiedEvent"] | components["schemas"]["BombPlacedEvent"] | components["schemas"]["BombCountdownUpdatedEvent"] | components["schemas"]["BombExplodedEvent"] | components["schemas"]["SoftBlockDestroyedEvent"] | components["schemas"]["MatchEndedEvent"];
         UnitMovedEvent: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -341,6 +352,17 @@ export interface components {
             };
             from: components["schemas"]["Coordinate"];
             to: components["schemas"]["Coordinate"];
+        };
+        UnitPrayedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "unitPrayed";
+            unitId: number & {
+                readonly __brand: "UnitID";
+            };
+            target: components["schemas"]["Coordinate"];
         };
         UnitDamagedEvent: {
             /**

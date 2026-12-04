@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bomb-srpg/engine"
 	"maps"
 	"net/http"
 	"slices"
@@ -75,11 +76,19 @@ func TestTurnCommandKindsHaveRoundTrip(t *testing.T) {
 	doc := loadOpenAPISpec(t)
 	mapping := unionMapping(t, doc, "TurnCommand")
 	tests := map[string]struct {
+		opts      []Option
 		body      string
 		wantEvent string
 	}{
-		"move":      {`{"type":"move","unitId":16,"target":{"x":4,"y":7}}`, "unitMoved"},
-		"placeBomb": {`{"type":"placeBomb","unitId":16,"target":{"x":4,"y":6}}`, "bombPlaced"},
+		"move":      {nil, `{"type":"move","unitId":16,"target":{"x":4,"y":7}}`, "unitMoved"},
+		"placeBomb": {nil, `{"type":"placeBomb","unitId":16,"target":{"x":4,"y":6}}`, "bombPlaced"},
+		"pray": {
+			[]Option{arrangedMatch(
+				unitWithSkills(engine.NewUnitID(1, 0), []engine.ActiveSkill{{Name: engine.SkillPray, Range: 2}}, nil),
+				bombBesideSoftBlock(engine.Coordinate{X: 4, Y: 6}),
+			)},
+			`{"type":"pray","unitId":16,"target":{"x":4,"y":6}}`, "unitPrayed",
+		},
 	}
 
 	if got, want := slices.Sorted(maps.Keys(mapping)), slices.Sorted(maps.Keys(tests)); !slices.Equal(got, want) {
@@ -97,7 +106,7 @@ func TestTurnCommandKindsHaveRoundTrip(t *testing.T) {
 
 	for kind, tt := range tests {
 		t.Run(kind, func(t *testing.T) {
-			roomID, playerTokens, _, h := createTestRoomWithMatch(t)
+			roomID, playerTokens, _, h := createTestRoomWithMatch(t, tt.opts...)
 
 			rr := serveRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, tt.body, bearerHeader(playerTokens[0]))
 
@@ -121,13 +130,14 @@ func TestOpenAPITurnCommandsUnion(t *testing.T) {
 	const (
 		move      = `{"target":{"x":1,"y":2},"type":"move","unitId":17}`
 		placeBomb = `{"target":{"x":1,"y":3},"type":"placeBomb","unitId":17}`
+		pray      = `{"target":{"x":1,"y":4},"type":"pray","unitId":17}`
 	)
 	tests := []struct {
 		name     string
 		commands string
 		wantErr  bool
 	}{
-		{"a move and a placeBomb", move + "," + placeBomb, false},
+		{"a move, a placeBomb and a pray", move + "," + placeBomb + "," + pray, false},
 		{"an unknown type", `{"target":{"x":1,"y":2},"type":"fly","unitId":17}`, true},
 		{"an extra key", `{"target":{"x":1,"y":2},"type":"move","unitId":17,"extra":1}`, true},
 	}

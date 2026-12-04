@@ -1,6 +1,10 @@
 package engine
 
-import "fmt"
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
 
 func (gs *GameState) FindReachableTiles(start Coordinate, rule MovementRule) map[Coordinate]int {
 	return gs.findReachableTiles(start, rule, gs.Grid)
@@ -144,6 +148,34 @@ func (gs *GameState) findAllowedTiles(start Coordinate, rule MovementRule, occup
 	return allowed
 }
 
+func (gs *GameState) findReachableBombTiles(from Coordinate, rule MovementRule) map[Coordinate]int {
+	reachable := gs.FindReachableTiles(from, rule)
+	maps.DeleteFunc(reachable, func(pos Coordinate, _ int) bool {
+		return gs.Grid[pos.Y][pos.X].OccupantType != OccupantBomb
+	})
+	return reachable
+}
+
+func (gs *GameState) findPrayTargets(from Coordinate, maxRange int) map[Coordinate]int {
+	targets := gs.findReachableBombTiles(from, MovementRule{
+		MaxSteps:        maxRange,
+		Pattern:         patternCardinal,
+		PassPermissions: PassUnits | PassSoftBlocks | PassHardBlocks | PassItems | PassBombs,
+	})
+	maps.DeleteFunc(targets, func(pos Coordinate, _ int) bool {
+		return gs.Bombs[gs.Grid[pos.Y][pos.X].BombID()].Countdown < 0
+	})
+	return targets
+}
+
+func (u Unit) prayRange() (int, bool) {
+	i := slices.IndexFunc(u.ActiveSkills, func(s ActiveSkill) bool { return s.Name == SkillPray })
+	if i < 0 {
+		return 0, false
+	}
+	return u.ActiveSkills[i].Range, true
+}
+
 func (gs *GameState) FindAllowedTilesForCommand(unitID UnitID, turnCmdType TurnCmdType) (map[Coordinate]int, error) {
 	unit, err := gs.findUnit(unitID, true)
 	if err != nil {
@@ -155,6 +187,12 @@ func (gs *GameState) FindAllowedTilesForCommand(unitID UnitID, turnCmdType TurnC
 		return gs.findAllowedTiles(unit.Position, unit.NewMovementRule(), OccupantUnit), nil
 	case TurnCmdPlaceBomb:
 		return gs.findAllowedTiles(unit.Position, unit.newBombPlacementRule(), OccupantBomb), nil
+	case TurnCmdPray:
+		maxRange, ok := unit.prayRange()
+		if !ok {
+			return map[Coordinate]int{}, nil
+		}
+		return gs.findPrayTargets(unit.Position, maxRange), nil
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedCommand, turnCmdType)
 	}
