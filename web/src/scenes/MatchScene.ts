@@ -70,6 +70,9 @@ import type {
 type CpuPollResult =
   { ok: true; status: CpuTurnResponse } | { ok: false; reason: 'timeout' | 'idle' | 'error' };
 
+type TurnOwner =
+  { kind: 'human' } | { kind: 'cpu'; poll: Promise<CpuPollResult> } | { kind: 'locked' };
+
 export interface MatchSceneData {
   roomId: string;
   playerTokens: string[];
@@ -205,11 +208,8 @@ export default class MatchScene extends Phaser.Scene {
   private async beginTurn(): Promise<void> {
     const lifetime = this.lifetime;
     this.interactionsEnabled = false;
-    let isCpuTurn = false as boolean;
-    let resolveBannerDone: () => void = () => undefined;
-    const bannerDone = new Promise<void>(resolve => {
-      resolveBannerDone = resolve;
-    });
+    let turnOwner: Promise<TurnOwner> | undefined;
+    let animated = false;
     try {
       const state = await getMatchState();
       if (lifetime.aborted) {
@@ -227,19 +227,7 @@ export default class MatchScene extends Phaser.Scene {
         this.hazardsPlayedTurn = state.turn;
       }
 
-      void this.gameCfgPromise.then(cfg => {
-        if (lifetime.aborted || !(cfg.vsCpu && state.activeTeam === 2)) {
-          return;
-        }
-        isCpuTurn = true;
-        this.interactionsEnabled = false;
-        const pollPromise = this.pollCpuTurn(lifetime);
-        void bannerDone.then(() => {
-          if (!lifetime.aborted) {
-            void this.runCpuTurn(pollPromise, lifetime);
-          }
-        });
-      });
+      turnOwner = this.resolveTurnOwner(state.activeTeam, lifetime);
 
       if (hazardEvents) {
         await this.suddenDeathCutscene.play(hazardEvents, event => this.dropSuddenDeathBomb(event));
@@ -248,17 +236,40 @@ export default class MatchScene extends Phaser.Scene {
         }
       }
       await this.turnBanner.play(state.activeTeam);
-      resolveBannerDone();
+      animated = true;
     } catch (err) {
       if (lifetime.aborted) {
         return;
       }
       this.showError(err instanceof Error ? err.message : String(err));
-    } finally {
-      if (!lifetime.aborted && !isCpuTurn) {
-        this.interactionsEnabled = true;
-      }
     }
+
+    const owner = await (turnOwner ?? this.resolveTurnOwner(undefined, lifetime));
+    if (lifetime.aborted) {
+      return;
+    }
+    if (owner.kind === 'human') {
+      this.interactionsEnabled = true;
+    } else if (owner.kind === 'cpu' && animated) {
+      void this.runCpuTurn(owner.poll, lifetime);
+    }
+  }
+
+  private resolveTurnOwner(
+    activeTeam: number | undefined,
+    lifetime: AbortSignal
+  ): Promise<TurnOwner> {
+    return this.gameCfgPromise.then(
+      (cfg): TurnOwner => {
+        if (lifetime.aborted) {
+          return { kind: 'locked' };
+        }
+        return cfg.vsCpu && activeTeam === 2
+          ? { kind: 'cpu', poll: this.pollCpuTurn(lifetime) }
+          : { kind: 'human' };
+      },
+      (): TurnOwner => ({ kind: 'locked' })
+    );
   }
 
   private delayShutdownSafe(ms: number): Promise<void> {
@@ -626,7 +637,6 @@ export default class MatchScene extends Phaser.Scene {
 
   private openMatchSummaryPanel(): void {
     if (!this.gameCfg) {
-      this.showError('Match config is still loading, please try again shortly');
       return;
     }
     this.summaryPanelOpen = true;

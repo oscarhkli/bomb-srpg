@@ -1,5 +1,5 @@
 import { bombID, unitID } from '../test/ids';
-import { describe, it, expect, beforeEach, vi, type MockInstance } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { mockScene } from '../test/setup';
 import {
   stageBackgroundImage,
@@ -45,6 +45,7 @@ import TurnBanner from '../ui/TurnBanner';
 import TurnPanel from '../ui/TurnPanel';
 import SuddenDeathCutscene from '../ui/SuddenDeathCutscene';
 import VictoryCutscene from '../ui/VictoryCutscene';
+import ErrorPanel from '../ui/ErrorPanel';
 import MatchScene, { type MatchSceneData } from './MatchScene';
 import {
   SYSTEM_OWNER_ID,
@@ -792,20 +793,18 @@ describe('MatchScene', () => {
     expect(matchSummaryButtonGraphics().setScrollFactor).toHaveBeenCalledWith(0);
   });
 
-  it('shows an error instead of crashing when MatchSummaryButton is clicked before match config has loaded', async () => {
+  it('ignores a MatchSummaryButton click before match config has loaded', async () => {
     queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1 }));
     vi.mocked(getMatchConfig).mockReturnValue(new Promise<GameCfg>(() => undefined));
+    const showError = vi.spyOn(ErrorPanel.prototype, 'show');
 
     await bootScene();
+    const graphicsBefore = mockScene.add.graphics.mock.calls.length;
+    pointerDownOf(matchSummaryButtonGraphics())();
 
-    expect(() => pointerDownOf(matchSummaryButtonGraphics())()).not.toThrow();
-    expect(mockScene.add.text).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.any(Number),
-      expect.stringContaining('loading'),
-      expect.objectContaining({})
-    );
-    expect(resolveTurn).not.toHaveBeenCalled();
+    expect(mockScene.add.graphics.mock.calls.length).toBe(graphicsBefore);
+    expect(showError).not.toHaveBeenCalled();
+    showError.mockRestore();
   });
 
   it('clears the TurnCommandPanel action stack (treating it as nothing selected) when ResolveTurnButton opens the confirm dialog', async () => {
@@ -1443,6 +1442,7 @@ describe('MatchScene', () => {
       await bootScene();
       await flush();
 
+      expect(consumeCpuTurn).toHaveBeenCalled();
       expect(playResolveTurnEvents).not.toHaveBeenCalled();
 
       resolveCpuBanner();
@@ -1879,6 +1879,146 @@ describe('MatchScene', () => {
         expect(playResolveTurnEvents).not.toHaveBeenCalled();
       }
     );
+  });
+
+  describe('turn start before the match config arrives', () => {
+    let showError: MockInstance<ErrorPanel['show']>;
+
+    beforeEach(() => {
+      showError = vi.spyOn(ErrorPanel.prototype, 'show');
+      vi.mocked(consumeCpuTurn).mockResolvedValue({
+        turnPhase: 'TurnPhaseReady',
+        planGameEvents: [],
+        resolveTurnGameEvents: [{ type: 'matchEnded', winnerTeamId: 2 }],
+      });
+    });
+
+    afterEach(() => {
+      showError.mockRestore();
+    });
+
+    function turnState(team: number): GameState {
+      const unit = makeUnit({ id: unitID(7), team, position: { x: 0, y: 0 } });
+      return makeState({ grid: [[plainTile()]], activeTeam: team, units: [unit] });
+    }
+
+    function pendingConfig(): {
+      resolve: (cfg: GameCfg) => void;
+      reject: (err: Error) => void;
+    } {
+      const reply = {
+        resolve: (_cfg: GameCfg): void => undefined,
+        reject: (_err: Error): void => undefined,
+      };
+      vi.mocked(getMatchConfig).mockReturnValueOnce(
+        new Promise<GameCfg>((resolve, reject) => {
+          reply.resolve = resolve;
+          reply.reject = reject;
+        })
+      );
+      return reply;
+    }
+
+    function clickingUnitOpensPanel(): boolean {
+      const before = mockScene.add.container.mock.calls.length;
+      pointerDownOf(allSprites().at(-1)!)();
+      return mockScene.add.container.mock.calls.length > before;
+    }
+
+    function failBeginTurnStateFetch(): void {
+      vi.mocked(getMatchState)
+        .mockResolvedValueOnce(turnState(1))
+        .mockRejectedValueOnce(new Error('state failed'));
+    }
+
+    it('keeps the CPU turn locked until the reply, then runs it', async () => {
+      queueMatchStates(turnState(2));
+      const config = pendingConfig();
+      await bootScene();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+
+      config.resolve(makeCfg({ vsCpu: true }));
+      await flush();
+
+      expect(playResolveTurnEvents).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a player turn locked until the reply', async () => {
+      queueMatchStates(turnState(1));
+      const config = pendingConfig();
+      await bootScene();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+
+      config.resolve(makeCfg());
+      await flush();
+
+      expect(clickingUnitOpensPanel()).toBe(true);
+    });
+
+    it('stays locked with a single error when the config request fails', async () => {
+      queueMatchStates(turnState(1));
+      vi.mocked(getMatchConfig).mockRejectedValueOnce(new Error('config failed'));
+      await bootScene();
+
+      expect(showError.mock.calls).toEqual([['Failed to load match config']]);
+      expect(clickingUnitOpensPanel()).toBe(false);
+      expect(consumeCpuTurn).not.toHaveBeenCalled();
+    });
+
+    it('unlocks after the reply when the turn-start state fetch fails', async () => {
+      failBeginTurnStateFetch();
+      const config = pendingConfig();
+      await bootScene();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+
+      config.resolve(makeCfg());
+      await flush();
+
+      expect(clickingUnitOpensPanel()).toBe(true);
+    });
+
+    it('stays locked when both the state fetch and the config request fail', async () => {
+      failBeginTurnStateFetch();
+      const config = pendingConfig();
+      await bootScene();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+
+      config.reject(new Error('config failed'));
+      await flush();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+    });
+
+    it('ignores the config reply of an earlier visit', async () => {
+      queueMatchStates(turnState(2));
+      const oldConfig = pendingConfig();
+      const scene = await bootScene();
+
+      fireShutdown();
+      pendingConfig();
+      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      await flush();
+      oldConfig.resolve(makeCfg({ vsCpu: true }));
+      await flush();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+      expect(consumeCpuTurn).not.toHaveBeenCalled();
+      expect(showError).not.toHaveBeenCalled();
+    });
+
+    it('stays locked on a CPU turn whose banner fails', async () => {
+      queueMatchStates(turnState(2));
+      vi.mocked(getMatchConfig).mockResolvedValueOnce(makeCfg({ vsCpu: true }));
+      turnBannerPlay.mockRejectedValue(new Error('banner failed'));
+      await bootScene();
+
+      expect(clickingUnitOpensPanel()).toBe(false);
+      expect(playResolveTurnEvents).not.toHaveBeenCalled();
+    });
   });
 
   describe('victory cutscene and rematch', () => {
@@ -2427,14 +2567,13 @@ describe('MatchScene', () => {
       mockScene.add.graphics.mockClear();
       scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
       await flush();
+      const graphicsBefore = mockScene.add.graphics.mock.calls.length;
+      const showError = vi.spyOn(ErrorPanel.prototype, 'show');
       pointerDownOf(matchSummaryButtonGraphics())();
 
-      expect(mockScene.add.text).toHaveBeenCalledWith(
-        expect.any(Number),
-        expect.any(Number),
-        'Match config is still loading, please try again shortly',
-        expect.objectContaining({})
-      );
+      expect(mockScene.add.graphics.mock.calls.length).toBe(graphicsBefore);
+      expect(showError).not.toHaveBeenCalled();
+      showError.mockRestore();
     });
 
     it('updates the turn panel from the fresh state after a match-ending resolve', async () => {
