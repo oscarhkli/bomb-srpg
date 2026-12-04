@@ -6,6 +6,7 @@ import UnitPage from '../ui/matchSettings/UnitPage';
 import StagePage from '../ui/matchSettings/StagePage';
 import type { PageBounds, SettingsPage, SettingsPageNav } from '../ui/matchSettings/SettingsPage';
 import { startMatch } from './startMatch';
+import { sceneLifetime } from './sceneLifetime';
 import type { Catalog, GameCfg } from '../api/types';
 import { UNIT_SPRITE_MANIFEST, SPRITE_ASSET_BASE } from '../rendering/spriteManifest';
 import {
@@ -36,7 +37,7 @@ export default class MatchSettingsScene extends Phaser.Scene {
   private pages: SettingsPage[] = [];
   private currentPageIndex = 0;
   private errorPanel!: ErrorPanel;
-  private generation = 0;
+  private lifetime!: AbortSignal;
   private isTransitioning = false;
 
   constructor() {
@@ -53,23 +54,21 @@ export default class MatchSettingsScene extends Phaser.Scene {
   }
 
   create(data: MatchSettingsSceneData = {}): void {
-    const gen = this.generation;
     this.gameCfg = data.gameCfg ?? defaultGameCfg();
     this.pages = [];
     this.currentPageIndex = 0;
     this.isTransitioning = false;
     this.errorPanel = new ErrorPanel(this);
 
-    this.events.once('shutdown', () => {
-      this.generation++;
-    });
+    this.lifetime = sceneLifetime(this);
+    const lifetime = this.lifetime;
     this.cameras.main.fadeIn(FADE_MS);
 
     this.renderBackButton();
 
     getCatalog()
       .then(catalog => {
-        if (gen !== this.generation) {
+        if (lifetime.aborted) {
           return;
         }
         if (catalog.archetypes.length === 0 || catalog.stagePresets.length === 0) {
@@ -82,7 +81,7 @@ export default class MatchSettingsScene extends Phaser.Scene {
         this.showPage(0);
       })
       .catch((err: unknown) => {
-        if (gen !== this.generation) {
+        if (lifetime.aborted) {
           return;
         }
         console.error('Failed to load match catalog', err);
@@ -152,10 +151,10 @@ export default class MatchSettingsScene extends Phaser.Scene {
       return;
     }
     this.isTransitioning = true;
-    const gen = this.generation;
+    const lifetime = this.lifetime;
     this.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => {
-      if (gen !== this.generation) {
+      if (lifetime.aborted) {
         this.isTransitioning = false;
         return;
       }
@@ -190,7 +189,7 @@ export default class MatchSettingsScene extends Phaser.Scene {
       setTransitioning: value => {
         this.isTransitioning = value;
       },
-      generation: () => this.generation,
+      lifetime: this.lifetime,
       errorPanel: this.errorPanel,
     });
   }

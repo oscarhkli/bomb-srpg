@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import ErrorPanel from '../ui/ErrorPanel';
 import { startMatch } from './startMatch';
+import { sceneLifetime } from './sceneLifetime';
 import type { GameCfg } from '../api/types';
 import {
   FADE_MS,
@@ -34,7 +35,7 @@ function prologueGameCfg(): GameCfg {
 export default class TitleScene extends Phaser.Scene {
   private isTransitioning = false;
   private errorPanel!: ErrorPanel;
-  private generation = 0;
+  private lifetime!: AbortSignal;
   private rootOption!: Phaser.GameObjects.Text;
   private submenuOptions: Phaser.GameObjects.Text[] = [];
   private hoverBomb: Phaser.GameObjects.Text | undefined;
@@ -52,9 +53,7 @@ export default class TitleScene extends Phaser.Scene {
   create(): void {
     this.isTransitioning = false;
     this.errorPanel = new ErrorPanel(this);
-    this.events.once('shutdown', () => {
-      this.generation++;
-    });
+    this.lifetime = sceneLifetime(this);
     this.cameras.main.fadeIn(FADE_MS);
     this.renderTitle();
     this.renderGameModeSelectionPanel();
@@ -188,7 +187,7 @@ export default class TitleScene extends Phaser.Scene {
           this.submenuOptions.forEach(o => o.setInteractive({ useHandCursor: true }));
         }
       },
-      generation: () => this.generation,
+      lifetime: this.lifetime,
       errorPanel: this.errorPanel,
     });
   }

@@ -136,12 +136,6 @@ export function fireShutdown(): void {
   (call?.[1] as (() => void) | undefined)?.();
 }
 
-export function fireLastShutdownListener(): void {
-  const calls = mockScene.events.once.mock.calls.filter(c => c[0] === 'shutdown');
-  const call = calls[calls.length - 1];
-  (call?.[1] as (() => void) | undefined)?.();
-}
-
 export function fireCameraFadeOutComplete(): void {
   const calls = mockScene.cameras.main.once.mock.calls.filter(
     c => c[0] === 'camerafadeoutcomplete'

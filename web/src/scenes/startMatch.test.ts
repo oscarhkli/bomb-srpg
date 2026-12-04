@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-function callStartMatch(overrides: { isTransitioning?: boolean } = {}): {
+function callStartMatch(overrides: { isTransitioning?: boolean; lifetime?: AbortSignal } = {}): {
   errorPanel: ErrorPanel;
   setTransitioning: ReturnType<typeof vi.fn>;
 } {
@@ -23,7 +23,7 @@ function callStartMatch(overrides: { isTransitioning?: boolean } = {}): {
     gameCfg: makeCfg(),
     isTransitioning: () => overrides.isTransitioning ?? false,
     setTransitioning,
-    generation: () => 0,
+    lifetime: overrides.lifetime ?? new AbortController().signal,
     errorPanel,
   });
   return { errorPanel, setTransitioning };
@@ -71,4 +71,35 @@ describe('startMatch — failure path', () => {
     expect(mockScene.cameras.main.fadeIn).toHaveBeenCalledWith(200);
     expect(setTransitioning).toHaveBeenCalledWith(false);
   });
+});
+
+describe('startMatch — scene shutdown', () => {
+  it.each(['fade', 'reply'])(
+    'does not start MatchScene when aborted while the %s is pending',
+    async pending => {
+      vi.mocked(createMatchRoom).mockResolvedValue({ id: 'room-xyz' });
+      let reply: () => void = () => undefined;
+      vi.mocked(createMatch).mockReturnValue(
+        new Promise(resolve => {
+          reply = () => resolve({ success: true, playerTokens: ['t1', 't2'] });
+        })
+      );
+      const controller = new AbortController();
+
+      callStartMatch({ lifetime: controller.signal });
+      await flush();
+      if (pending === 'reply') {
+        fireCameraFadeOutComplete();
+      } else {
+        reply();
+      }
+      await flush();
+      controller.abort();
+      reply();
+      fireCameraFadeOutComplete();
+      await flush();
+
+      expect(mockScene.scene.start).not.toHaveBeenCalled();
+    }
+  );
 });

@@ -13,7 +13,6 @@ import {
   tweenConfigAt,
   fireShutdown,
   allSprites,
-  fireLastShutdownListener,
   fireCameraFadeOutComplete,
   delayedCallAt,
   drainDelayedCalls,
@@ -1789,30 +1788,6 @@ describe('MatchScene', () => {
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
 
-    it('resolves a backoff wait via its own shutdown listener, not just the scheduled timer', async () => {
-      queueMatchStates(
-        makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
-        makeState({ grid: [[plainTile()]], activeTeam: 1, turn: 2 })
-      );
-      vi.mocked(consumeCpuTurn)
-        .mockResolvedValueOnce({
-          turnPhase: 'TurnPhasePlanning',
-          planGameEvents: [],
-          resolveTurnGameEvents: [],
-        })
-        .mockResolvedValue(readyStatus());
-
-      await bootScene();
-      await flush();
-      expect(consumeCpuTurn).toHaveBeenCalledTimes(1);
-
-      fireLastShutdownListener();
-      await flush();
-
-      expect(consumeCpuTurn).toHaveBeenCalledTimes(2);
-      expect(turnBannerPlay).toHaveBeenCalledTimes(2);
-    });
-
     function queueCpuThenPlayer(units = [makeUnit({ id: unitID(0x21), team: 2 })]): void {
       queueMatchStates(
         makeState({ grid: [[plainTile(), plainTile()]], activeTeam: 2, turn: 1, units }),
@@ -1896,7 +1871,6 @@ describe('MatchScene', () => {
         await flush();
         expect(mockScene.time.delayedCall).toHaveBeenCalledWith(waitMs, expect.any(Function));
         fireShutdown();
-        fireLastShutdownListener();
         await flush();
 
         expect(
