@@ -4,28 +4,26 @@ import type ErrorPanel from '../ui/ErrorPanel';
 import type { GameCfg } from '../api/types';
 import type { MatchSceneData } from './MatchScene';
 import { FADE_MS } from '../constants';
+import { settledOrShutdown } from './sceneLifetime';
 
 export interface StartMatchOptions {
   scene: Phaser.Scene;
   gameCfg: GameCfg;
   isTransitioning: () => boolean;
   setTransitioning: (value: boolean) => void;
-  generation: () => number;
+  lifetime: AbortSignal;
   errorPanel: ErrorPanel;
 }
 
 export function startMatch(opts: StartMatchOptions): void {
-  const { scene, gameCfg, isTransitioning, setTransitioning, generation, errorPanel } = opts;
+  const { scene, gameCfg, isTransitioning, setTransitioning, lifetime, errorPanel } = opts;
   if (isTransitioning()) {
     return;
   }
   setTransitioning(true);
-  const gen = generation();
-  scene.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
-  const fadeDone = new Promise<void>(resolve => {
-    scene.cameras.main.once('camerafadeoutcomplete', () => resolve());
-    // Scene may be torn down before the fade event fires; resolve anyway so this promise can't hang.
-    scene.events.once('shutdown', () => resolve());
+  const fadeDone = settledOrShutdown(lifetime, done => {
+    scene.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
+    scene.cameras.main.once('camerafadeoutcomplete', done);
   });
   const matchResult = createMatchRoom()
     .then(({ id }) => {
@@ -42,7 +40,7 @@ export function startMatch(opts: StartMatchOptions): void {
     }));
 
   void Promise.all([fadeDone, matchResult]).then(([, result]) => {
-    if (gen !== generation()) {
+    if (lifetime.aborted) {
       return;
     }
     if (!result.ok) {

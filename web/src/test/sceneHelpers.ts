@@ -43,9 +43,8 @@ export function allTexts(): ReturnType<typeof mockScene.add.text>[] {
   return mockScene.add.text.mock.results.map(r => r.value as ReturnType<typeof mockScene.add.text>);
 }
 
-// Casts add.text's mock.calls, whose inferred call signature is empty.
-export function textCalls(): [number, number, string, ...unknown[]][] {
-  return mockScene.add.text.mock.calls as unknown as [number, number, string, ...unknown[]][];
+export function textCalls(): Parameters<typeof mockScene.add.text>[] {
+  return mockScene.add.text.mock.calls;
 }
 
 export function textByContent(content: string): ReturnType<typeof mockScene.add.text> {
@@ -133,12 +132,6 @@ export function drainDelayedCalls(): void {
 
 export function fireShutdown(): void {
   const call = mockScene.events.once.mock.calls.find(c => c[0] === 'shutdown');
-  (call?.[1] as (() => void) | undefined)?.();
-}
-
-export function fireLastShutdownListener(): void {
-  const calls = mockScene.events.once.mock.calls.filter(c => c[0] === 'shutdown');
-  const call = calls[calls.length - 1];
   (call?.[1] as (() => void) | undefined)?.();
 }
 

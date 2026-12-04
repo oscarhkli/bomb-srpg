@@ -125,7 +125,7 @@ const mockGameObjectFactory = {
   sprite: vi.fn((x?: number, y?: number) => createMockSprite(x, y)),
   image: vi.fn((x?: number, y?: number) => createMockImage(x, y)),
   graphics: vi.fn(() => createMockGraphics()),
-  text: vi.fn(() => createMockText()),
+  text: vi.fn((_x: number, _y: number, _content: string, _style?: object) => createMockText()),
   container: vi.fn((x?: number, y?: number) => createMockContainer(x, y)),
   renderTexture: vi.fn(),
   tileSprite: vi.fn(),

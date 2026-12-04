@@ -235,6 +235,10 @@ export async function textVisible(page: Page, label: string): Promise<boolean> {
   return (await targetCenter(page, { kind: 'text', label })) !== undefined;
 }
 
+export async function buttonVisible(page: Page, labelKey: string): Promise<boolean> {
+  return (await targetCenter(page, { kind: 'spriteButton', labelKey })) !== undefined;
+}
+
 export async function clickConfirmYes(page: Page): Promise<void> {
   await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_YES }, 'Yes button');
 }
