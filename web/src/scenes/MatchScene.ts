@@ -73,6 +73,10 @@ type CpuPollResult =
 type TurnOwner =
   { kind: 'human' } | { kind: 'cpu'; poll: Promise<CpuPollResult> } | { kind: 'locked' };
 
+function isShutDown(lifetime: AbortSignal): boolean {
+  return lifetime.aborted;
+}
+
 export interface MatchSceneData {
   roomId: string;
   playerTokens: string[];
@@ -162,7 +166,7 @@ export default class MatchScene extends Phaser.Scene {
     bootstrap
       .then(() => getMatchState())
       .then(state => {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         establishBoardLayout(state.grid);
@@ -173,7 +177,7 @@ export default class MatchScene extends Phaser.Scene {
         void this.beginTurn();
       })
       .catch(() => {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         this.showError('Failed to load match state');
@@ -182,7 +186,7 @@ export default class MatchScene extends Phaser.Scene {
     this.gameCfgPromise = getMatchConfig();
     this.gameCfgPromise
       .then(cfg => {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         this.gameCfg = cfg;
@@ -190,7 +194,7 @@ export default class MatchScene extends Phaser.Scene {
         this.refreshTurnPanelIfReady();
       })
       .catch(() => {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         this.showError('Failed to load match config');
@@ -212,40 +216,33 @@ export default class MatchScene extends Phaser.Scene {
     let animated = false;
     try {
       const state = await getMatchState();
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.gameState = state;
       initToken(this.playerTokens[state.activeTeam - 1]);
       this.refreshTurnPanelIfReady();
 
-      const hazardEvents =
-        state.inSuddenDeath && hazardsUnplayed(state.turn, this.hazardsPlayedTurn)
-          ? state.turnStartEvents.filter(event => event.type === 'bombPlaced')
-          : undefined;
-      if (hazardEvents) {
-        this.hazardsPlayedTurn = state.turn;
-      }
-
+      const hazardEvents = this.takeHazardEvents(state);
       turnOwner = this.resolveTurnOwner(state.activeTeam, lifetime);
 
       if (hazardEvents) {
         await this.suddenDeathCutscene.play(hazardEvents, event => this.dropSuddenDeathBomb(event));
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
       }
       await this.turnBanner.play(state.activeTeam);
       animated = true;
     } catch (err) {
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.showError(err instanceof Error ? err.message : String(err));
     }
 
     const owner = await (turnOwner ?? this.resolveTurnOwner(undefined, lifetime));
-    if (lifetime.aborted) {
+    if (isShutDown(lifetime)) {
       return;
     }
     if (owner.kind === 'human') {
@@ -255,13 +252,21 @@ export default class MatchScene extends Phaser.Scene {
     }
   }
 
+  private takeHazardEvents(state: GameState): BombPlacedEvent[] | undefined {
+    if (!state.inSuddenDeath || !hazardsUnplayed(state.turn, this.hazardsPlayedTurn)) {
+      return undefined;
+    }
+    this.hazardsPlayedTurn = state.turn;
+    return state.turnStartEvents.filter(event => event.type === 'bombPlaced');
+  }
+
   private resolveTurnOwner(
     activeTeam: number | undefined,
     lifetime: AbortSignal
   ): Promise<TurnOwner> {
     return this.gameCfgPromise.then(
       (cfg): TurnOwner => {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return { kind: 'locked' };
         }
         return cfg.vsCpu && activeTeam === 2
@@ -287,7 +292,7 @@ export default class MatchScene extends Phaser.Scene {
         console.error('consumeCpuTurn() failed during a CPU turn', err);
         return { ok: false, reason: 'error' };
       }
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return { ok: false, reason: 'timeout' };
       }
       if (resp.turnPhase === 'TurnPhaseReady') {
@@ -302,7 +307,7 @@ export default class MatchScene extends Phaser.Scene {
       }
       const delay = CPU_POLL_BACKOFF_MS[attempt] ?? CPU_POLL_BACKOFF_MS[3];
       await this.delayShutdownSafe(delay);
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return { ok: false, reason: 'timeout' };
       }
       attempt++;
@@ -314,7 +319,7 @@ export default class MatchScene extends Phaser.Scene {
     lifetime: AbortSignal
   ): Promise<void> {
     const result = await pollPromise;
-    if (lifetime.aborted) {
+    if (isShutDown(lifetime)) {
       return;
     }
     if (!result.ok) {
@@ -338,7 +343,7 @@ export default class MatchScene extends Phaser.Scene {
     });
     if (ok) {
       await done;
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
     }
@@ -350,7 +355,7 @@ export default class MatchScene extends Phaser.Scene {
     }
 
     await this.resyncFromServer(lifetime, true, () => this.refreshTurnPanelIfReady());
-    if (lifetime.aborted) {
+    if (isShutDown(lifetime)) {
       return;
     }
     await this.beginTurn();
@@ -372,14 +377,14 @@ export default class MatchScene extends Phaser.Scene {
       this.applyPlanEventToSnapshot(planSnapshot, event);
       if (i < events.length - 1) {
         await this.delayShutdownSafe(CPU_PLAN_EVENT_STEP_MS);
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return undefined;
         }
       }
     }
     if (events.length > 0) {
       await this.delayShutdownSafe(CPU_PLAN_RESOLVE_HOLD_MS);
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return undefined;
       }
     }
@@ -389,7 +394,7 @@ export default class MatchScene extends Phaser.Scene {
   private async recoverFromCpuPollFailure(lifetime: AbortSignal): Promise<void> {
     const turnBeforeCpu = this.gameState.turn;
     const freshState = await getMatchState();
-    if (lifetime.aborted) {
+    if (isShutDown(lifetime)) {
       return;
     }
     if (freshState.turn !== turnBeforeCpu && freshState.activeTeam === 1) {
@@ -397,7 +402,7 @@ export default class MatchScene extends Phaser.Scene {
         this.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
         this.cameras.main.once('camerafadeoutcomplete', done);
       });
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.renderBoard(freshState);
@@ -458,7 +463,7 @@ export default class MatchScene extends Phaser.Scene {
     }
     const lifetime = this.lifetime;
     const tiles = await getAllowedTiles({ unitId, turnCmdType });
-    if (lifetime.aborted) {
+    if (isShutDown(lifetime)) {
       return [];
     }
     this.allowedTilesCache.set(key, tiles);
@@ -476,7 +481,7 @@ export default class MatchScene extends Phaser.Scene {
       let succeeded = false;
       try {
         const gameEvents = await submitTurnCommand(cmd);
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         this.allowedTilesCache.clear();
@@ -489,7 +494,7 @@ export default class MatchScene extends Phaser.Scene {
           }
         }
       } catch (err) {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         this.showError(err instanceof Error ? err.message : String(err));
@@ -497,11 +502,11 @@ export default class MatchScene extends Phaser.Scene {
       }
 
       await this.resyncFromServer(lifetime, succeeded);
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
     } finally {
-      if (!lifetime.aborted) {
+      if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
       }
     }
@@ -610,7 +615,7 @@ export default class MatchScene extends Phaser.Scene {
   ): Promise<void> {
     try {
       const freshState = await getMatchState();
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       if (succeeded) {
@@ -620,7 +625,7 @@ export default class MatchScene extends Phaser.Scene {
       }
       afterAdopt?.();
     } catch {
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.showError('Failed to refresh match state');
@@ -700,21 +705,21 @@ export default class MatchScene extends Phaser.Scene {
     this.cameras.main.fadeOut(FADE_MS, 0, 0, 0);
     try {
       await resetTurn();
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       const freshState = await getMatchState();
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.renderBoard(freshState);
     } catch (err) {
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.showError(err instanceof Error ? err.message : String(err));
     } finally {
-      if (!lifetime.aborted) {
+      if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
       }
       this.cameras.main.fadeIn(FADE_MS);
@@ -730,7 +735,7 @@ export default class MatchScene extends Phaser.Scene {
     this.clearErrors();
     try {
       const events = await surrender({ teamId: this.gameState.activeTeam });
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       const matchEndedEvent = events.find(event => event.type === 'matchEnded');
@@ -740,12 +745,12 @@ export default class MatchScene extends Phaser.Scene {
         this.showError('Invalid response from surrender');
       }
     } catch (err) {
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       this.showError(err instanceof Error ? err.message : String(err));
     } finally {
-      if (!lifetime.aborted) {
+      if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
       }
     }
@@ -763,7 +768,7 @@ export default class MatchScene extends Phaser.Scene {
     try {
       try {
         ({ resolveTurnGameEvents } = await resolveTurn());
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         const { ok, done } = playResolveTurnEvents(resolveTurnGameEvents, {
@@ -776,19 +781,19 @@ export default class MatchScene extends Phaser.Scene {
         });
         if (ok) {
           await done;
-          if (lifetime.aborted) {
+          if (isShutDown(lifetime)) {
             return;
           }
           succeeded = true;
         }
       } catch (err) {
-        if (lifetime.aborted) {
+        if (isShutDown(lifetime)) {
           return;
         }
         this.showError(err instanceof Error ? err.message : String(err));
       }
       await this.resyncFromServer(lifetime, succeeded, () => this.refreshTurnPanelIfReady());
-      if (lifetime.aborted) {
+      if (isShutDown(lifetime)) {
         return;
       }
       const matchEndedEvent = resolveTurnGameEvents.find(event => event.type === 'matchEnded');
@@ -798,7 +803,7 @@ export default class MatchScene extends Phaser.Scene {
         await this.beginTurn();
       }
     } finally {
-      if (!lifetime.aborted) {
+      if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
       }
     }
