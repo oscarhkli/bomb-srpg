@@ -2092,7 +2092,7 @@ describe('MatchScene', () => {
 
       expect(shownTexts()).toContain('Invalid unitPrayed event received from server');
       expect(flashTweens()).toHaveLength(0);
-      expect(allSprites().length).toBeGreaterThan(1);
+      expect(allSprites()).toHaveLength(4);
     });
 
     it('reports an unknown bomb after the flash and unlocks input', async () => {
