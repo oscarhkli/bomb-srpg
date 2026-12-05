@@ -94,13 +94,12 @@ type SoftBlock struct {
 }
 
 type StagePreset struct {
-	Name        string
-	Description string
-	Width       int
-	Height      int
-	MaxTurns    int
-	// Visual layout matrix; each string is a row (Y), each char a column (X)
-	LayoutGrid          []string
+	Name                string
+	Description         string
+	Width               int
+	Height              int
+	MaxTurns            int
+	LayoutRows          []string
 	SoftBlocks          []Coordinate
 	P1StartingPositions [5]Coordinate
 	P2StartingPositions [5]Coordinate

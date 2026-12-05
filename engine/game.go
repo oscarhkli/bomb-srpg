@@ -109,17 +109,17 @@ func initGameState(gameCfg GameCfg) (*GameState, error) {
 }
 
 func compileGrid(preset StagePreset) ([][]Tile, error) {
-	if len(preset.LayoutGrid) != preset.Height {
-		return nil, fmt.Errorf("%w: stage preset layout grid row count %d does not match specified height %d", ErrInvalidStageLayout, len(preset.LayoutGrid), preset.Height)
+	if len(preset.LayoutRows) != preset.Height {
+		return nil, fmt.Errorf("%w: stage preset layout grid row count %d does not match specified height %d", ErrInvalidStageLayout, len(preset.LayoutRows), preset.Height)
 	}
-	for y, row := range preset.LayoutGrid {
+	for y, row := range preset.LayoutRows {
 		if len(row) != preset.Width {
 			return nil, fmt.Errorf("%w: stage preset layout grid row %d column count %d does not match specified width %d", ErrInvalidStageLayout, y, len(row), preset.Width)
 		}
 	}
 
 	grid := make([][]Tile, preset.Height)
-	for y, row := range preset.LayoutGrid {
+	for y, row := range preset.LayoutRows {
 		grid[y] = make([]Tile, preset.Width)
 		for x, char := range row {
 			terrain, exists := terrainToken()[char]
