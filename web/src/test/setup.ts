@@ -33,6 +33,7 @@ export function createMockGraphics() {
     off: vi.fn().mockReturnThis(),
     setDepth: vi.fn().mockReturnThis(),
     setScrollFactor: vi.fn().mockReturnThis(),
+    setAlpha: vi.fn().mockReturnThis(),
     destroy: vi.fn(),
   };
 }
