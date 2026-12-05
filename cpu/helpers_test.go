@@ -3,6 +3,7 @@ package cpu
 import (
 	"bomb-srpg/engine"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -52,6 +53,7 @@ func addUnit(gs *engine.GameState, id engine.UnitID, pos engine.Coordinate, arch
 		Team:         team,
 		HP:           archetype.BaseHP,
 		Role:         role,
+		ActiveSkills: slices.Clone(archetype.ActiveSkills),
 	}
 	gs.Units[id] = u
 	gs.Grid[pos.Y][pos.X] = engine.Tile{Type: engine.TerrainPlain, OccupantType: engine.OccupantUnit, OccupantID: int64(id)}

@@ -84,6 +84,10 @@ func evaluate(sc scoreContext, gs *engine.GameState, cmds []engine.TurnCommand) 
 		return candidate{}, err
 	}
 
+	for _, bomb := range scratch.Bombs {
+		bomb.Countdown = min(bomb.Countdown, maxForecastTurn)
+	}
+
 	factors := scoreFactorsRegistry()
 	profile := defaultWeightProfile()
 	total := 0

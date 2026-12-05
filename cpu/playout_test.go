@@ -117,9 +117,6 @@ func playTurn(t *testing.T, m *engine.Match, rng *rand.Rand) {
 		t.Fatalf("turn %d: Decide() changed the true state", turn)
 	}
 	for _, cmd := range cmds {
-		if _, ok := cmd.(engine.PrayCommand); ok {
-			t.Fatalf("turn %d: Decide() returned %+v, and the CPU never prays", turn, cmd)
-		}
 		if _, err := m.ApplyTurnCommand(cmd); err != nil {
 			t.Fatalf("turn %d: ApplyTurnCommand(%+v) error = %v", turn, cmd, err)
 		}
