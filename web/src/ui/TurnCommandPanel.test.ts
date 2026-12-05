@@ -21,6 +21,7 @@ import {
   ALLOWED_TILE_MOVE_COLOR,
   ALLOWED_TILE_MOVE_ALPHA,
   ALLOWED_TILE_BOMB_COLOR,
+  DEPTH_ALLOWED_TILE_OVERLAY,
 } from '../constants';
 import TurnCommandPanel from './TurnCommandPanel';
 import type { Coordinate, TurnCmdType, Unit } from '../api/types';
@@ -581,6 +582,71 @@ describe('TurnCommandPanel', () => {
       await settle();
 
       expect(onError).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Pray', () => {
+    const target: Coordinate = { x: 1, y: 0 };
+
+    async function openPrayTiles(tiles: Coordinate[] = [target]) {
+      const getAllowedTiles = vi.fn().mockResolvedValue(tiles);
+      const made = makePanel({ getAllowedTiles });
+      made.panel.openFor(makeUnit({ id: unitID(9), skills: CLERIC_SKILLS }));
+      clickPointerdown(lastContainers(4)[2]!);
+      clickPointerdown(lastContainers(2)[0]!);
+      await settle();
+      return { ...made, getAllowedTiles };
+    }
+
+    it('requests pray tiles and fills them with the pray style, with no border', async () => {
+      const { getAllowedTiles } = await openPrayTiles();
+
+      expect(getAllowedTiles).toHaveBeenCalledWith(9, 'pray');
+      const [tile] = allGraphics();
+      expect(tile!.fillStyle).toHaveBeenCalledWith(0x9fe3ff, 0.35);
+      expect(tile!.setDepth).toHaveBeenCalledWith(DEPTH_ALLOWED_TILE_OVERLAY);
+      expect(tile!.strokeRect).not.toHaveBeenCalled();
+    });
+
+    it('strokes a clicked tile in the selected colour, and submits pray on Yes', async () => {
+      const { showConfirm, onConfirmedSubmit } = await openPrayTiles();
+      const [tile] = allGraphics();
+
+      clickPointerdown(tile!);
+
+      expect(tile!.lineStyle).toHaveBeenCalledWith(1, 0xd9f1ff, 1);
+      expect(tile!.strokeRect).toHaveBeenCalled();
+      latestConfirmCallbacks(showConfirm).onYes();
+      expect(onConfirmedSubmit).toHaveBeenCalledWith({ type: 'pray', unitId: 9, target });
+    });
+
+    it('draws nothing for an empty reply', async () => {
+      await openPrayTiles([]);
+
+      expect(allGraphics()).toHaveLength(0);
+    });
+
+    it('steps out from No one level at a time, with no new request', async () => {
+      const { showConfirm, getAllowedTiles } = await openPrayTiles();
+      clickPointerdown(allGraphics()[0]!);
+
+      latestConfirmCallbacks(showConfirm).onNo();
+
+      expect(allGraphics()).toHaveLength(2);
+      expect(allGraphics()[1]!.fillStyle).toHaveBeenCalledWith(0x9fe3ff, 0.35);
+
+      clickPointerdown(lastContainers(2)[1]!);
+
+      expect(allGraphics()[1]!.destroy).toHaveBeenCalled();
+      expect(allGraphics()).toHaveLength(2);
+      expect(lastContainers(2)[0]!.destroy).not.toHaveBeenCalled();
+
+      clickPointerdown(lastContainers(2)[1]!);
+
+      expect(lastPanelTextures()[2]).toEqual(COLOUR_SKILL);
+      clickPointerdown(lastContainers(4)[3]!);
+      allContainers().forEach(c => expect(c.destroy).toHaveBeenCalled());
+      expect(getAllowedTiles).toHaveBeenCalledOnce();
     });
   });
 

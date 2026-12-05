@@ -66,6 +66,10 @@ export const ALLOWED_TILE_BOMB_COLOR = 0xe69138;
 export const ALLOWED_TILE_BOMB_ALPHA = 0.65;
 export const ALLOWED_TILE_BOMB_SELECTED_COLOR = 0xf7dec3;
 
+export const ALLOWED_TILE_PRAY_COLOR = 0x9fe3ff;
+export const ALLOWED_TILE_PRAY_ALPHA = 0.35;
+export const ALLOWED_TILE_PRAY_SELECTED_COLOR = 0xd9f1ff;
+
 export const CONFIRM_DIALOG_WIDTH = 240;
 export const CONFIRM_DIALOG_HEIGHT = 144;
 export const CONFIRM_DIALOG_DIM_COLOR = 0x1a1a1a;

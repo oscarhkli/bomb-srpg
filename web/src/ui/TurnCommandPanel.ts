@@ -6,6 +6,9 @@ import {
   ALLOWED_TILE_MOVE_ALPHA,
   ALLOWED_TILE_MOVE_COLOR,
   ALLOWED_TILE_MOVE_SELECTED_COLOR,
+  ALLOWED_TILE_PRAY_ALPHA,
+  ALLOWED_TILE_PRAY_COLOR,
+  ALLOWED_TILE_PRAY_SELECTED_COLOR,
   DEPTH_ALLOWED_TILE_OVERLAY,
   DEPTH_TURN_COMMAND_PANEL,
   BUTTON_LABEL_MOVE,
@@ -64,6 +67,25 @@ const ACTIVE_SKILL_BUTTONS: Record<
 > = {
   Pray: { labelKey: BUTTON_LABEL_PRAY, turnCmdType: 'pray' },
 };
+
+const ALLOWED_TILE_STYLES: Record<TurnCmdType, { fill: number; alpha: number; selected: number }> =
+  {
+    move: {
+      fill: ALLOWED_TILE_MOVE_COLOR,
+      alpha: ALLOWED_TILE_MOVE_ALPHA,
+      selected: ALLOWED_TILE_MOVE_SELECTED_COLOR,
+    },
+    placeBomb: {
+      fill: ALLOWED_TILE_BOMB_COLOR,
+      alpha: ALLOWED_TILE_BOMB_ALPHA,
+      selected: ALLOWED_TILE_BOMB_SELECTED_COLOR,
+    },
+    pray: {
+      fill: ALLOWED_TILE_PRAY_COLOR,
+      alpha: ALLOWED_TILE_PRAY_ALPHA,
+      selected: ALLOWED_TILE_PRAY_SELECTED_COLOR,
+    },
+  };
 
 const ROOT_BUTTON_COUNT = 4;
 
@@ -231,17 +253,14 @@ export default class TurnCommandPanel {
   }
 
   private renderAllowedTiles(tiles: Coordinate[], turnCmdType: TurnCmdType, unit: Unit): void {
-    const fillColor = turnCmdType === 'move' ? ALLOWED_TILE_MOVE_COLOR : ALLOWED_TILE_BOMB_COLOR;
-    const fillAlpha = turnCmdType === 'move' ? ALLOWED_TILE_MOVE_ALPHA : ALLOWED_TILE_BOMB_ALPHA;
-    const selectedColor =
-      turnCmdType === 'move' ? ALLOWED_TILE_MOVE_SELECTED_COLOR : ALLOWED_TILE_BOMB_SELECTED_COLOR;
+    const { fill, alpha, selected } = ALLOWED_TILE_STYLES[turnCmdType];
 
     tiles.forEach(position => {
       const g = this.scene.add.graphics();
       g.setDepth(DEPTH_ALLOWED_TILE_OVERLAY);
       const x = position.x * TILE_SIZE + boardOffset.x;
       const y = position.y * TILE_SIZE + boardOffset.y;
-      g.fillStyle(fillColor, fillAlpha);
+      g.fillStyle(fill, alpha);
       g.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
       const hitArea = new Phaser.Geom.Rectangle(x, y, TILE_SIZE, TILE_SIZE);
@@ -253,7 +272,7 @@ export default class TurnCommandPanel {
           return;
         }
         this.latestRequest++;
-        g.lineStyle(1, selectedColor, 1);
+        g.lineStyle(1, selected, 1);
         g.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
         this.actionStack.push({ kind: 'confirmPending', turnCmdType, target: position });
         this.callbacks.showConfirm(
