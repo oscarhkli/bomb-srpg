@@ -36,6 +36,7 @@ import {
   renderBombCountdownText,
   type BoardRenderContext,
 } from '../rendering/boardRenderer';
+import { playPrayFlash } from '../rendering/prayFlash';
 import {
   BOMB_SIZE,
   DEPTH_SUDDEN_DEATH_BOMB,
@@ -370,11 +371,12 @@ export default class MatchScene extends Phaser.Scene {
       bombs: [...this.gameState.bombs],
     };
     for (const [i, event] of events.entries()) {
-      if (!this.applyGameEvent(event)) {
+      const applied = await this.applyGameEvent(event);
+      if (isShutDown(lifetime) || !applied) {
         return undefined;
       }
       this.applyPlanEventToSnapshot(planSnapshot, event);
-      if (i < events.length - 1) {
+      if (event.type !== 'unitPrayed' && i < events.length - 1) {
         await this.delayShutdownSafe(CPU_PLAN_EVENT_STEP_MS);
         if (isShutDown(lifetime)) {
           return undefined;
@@ -477,7 +479,11 @@ export default class MatchScene extends Phaser.Scene {
         this.turnCommandPanel.closeImmediately();
         succeeded = true;
         for (const event of gameEvents) {
-          if (!this.applyGameEvent(event)) {
+          const applied = await this.applyGameEvent(event);
+          if (isShutDown(lifetime)) {
+            return;
+          }
+          if (!applied) {
             succeeded = false;
             break;
           }
@@ -505,7 +511,7 @@ export default class MatchScene extends Phaser.Scene {
     return this.gameState.grid[c.y]?.[c.x] !== undefined;
   }
 
-  private applyGameEvent(event: GameEvent): boolean {
+  private async applyGameEvent(event: GameEvent): Promise<boolean> {
     switch (event.type) {
       case 'unitMoved':
         return this.applyUnitMoved(event);
@@ -514,6 +520,7 @@ export default class MatchScene extends Phaser.Scene {
       case 'bombCountdownUpdated':
         return this.applyBombCountdownUpdated(event.bombId, event.countdown);
       case 'unitPrayed':
+        return this.applyUnitPrayed(event.target);
       case 'unitDamaged':
       case 'unitDied':
       case 'bombExploded':
@@ -545,6 +552,16 @@ export default class MatchScene extends Phaser.Scene {
       });
     }
 
+    return true;
+  }
+
+  private async applyUnitPrayed(target: Coordinate): Promise<boolean> {
+    if (!this.inBounds(target)) {
+      this.showError('Invalid unitPrayed event received from server');
+      return false;
+    }
+
+    await playPrayFlash(this, target, this.lifetime);
     return true;
   }
 

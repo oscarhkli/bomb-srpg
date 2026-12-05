@@ -131,6 +131,22 @@ describe('ConfirmDialog', () => {
     expect(dialog.isOpen).toBe(false);
   });
 
+  it('takes every tap on the camera while open, and stops on hide', () => {
+    const dialog = new ConfirmDialog(mockScene as never);
+
+    dialog.show(vi.fn(), vi.fn(), 'Confirm?');
+
+    const [bg] = allGraphics();
+    expect(bg!.setInteractive).toHaveBeenCalledWith(
+      expect.objectContaining({ x: 0, y: 0, width: 640, height: 360 }),
+      expect.any(Function)
+    );
+
+    dialog.hide();
+
+    expect(bg!.destroy).toHaveBeenCalled();
+  });
+
   it('hide() destroys all dialog objects', () => {
     const dialog = new ConfirmDialog(mockScene as never);
     dialog.show(vi.fn(), vi.fn(), 'Confirm?');

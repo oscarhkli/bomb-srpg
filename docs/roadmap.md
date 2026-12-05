@@ -135,11 +135,6 @@ Refer to [Frontend README](frontend/README.md)
 - **Scope:** Add Cleric and Pray (extending the bomb countdown).
 - **DoD:** A player can choose Cleric in Match and use the skill in-game.
 
-### TODO
-
-- [ ] Frontend
-  - [ ] Visual effects of Pray
-
 ## Phase 5a: Add Computer Player with AI in Battle Mode
 
 - **Goal:** Introduce a single-player mode against an automated opponent.
