@@ -68,6 +68,8 @@ export const ALLOWED_TILE_BOMB_SELECTED_COLOR = 0xf7dec3;
 
 export const ALLOWED_TILE_PRAY_COLOR = 0x9fe3ff;
 export const ALLOWED_TILE_PRAY_ALPHA = 0.35;
+export const PRAY_FLASH_MS = 2000;
+export const PRAY_FLASH_PEAK_ALPHA = 0.8;
 export const ALLOWED_TILE_PRAY_SELECTED_COLOR = 0xd9f1ff;
 
 export const CONFIRM_DIALOG_WIDTH = 240;

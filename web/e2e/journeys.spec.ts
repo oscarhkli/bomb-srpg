@@ -8,6 +8,7 @@ import {
   clickAllowedTileAt,
   clickAllowedTileNextTo,
   clickBombButton,
+  clickConfirmNo,
   clickConfirmYes,
   clickMoveButton,
   clickPrayButton,
@@ -35,6 +36,7 @@ import {
   BUTTON_TEXTURE_NEUTRAL,
   BUTTON_TEXTURE_NEUTRAL_BW,
   MATCH_SUMMARY_BUTTON_LABEL,
+  PRAY_FLASH_MS,
   TILE_SIZE,
 } from '../src/constants';
 
@@ -310,5 +312,25 @@ test("a Cleric prays and a bomb's countdown goes up", async ({ page, request }) 
   await expect
     .poll(async () => (await matchState(request, room)).bombs)
     .toMatchObject([{ countdown: 6 }]);
-  await expect.poll(() => bombCountdownLabel(page, bomb.id)).toBe('6');
+  await expect
+    .poll(() => bombCountdownLabel(page, bomb.id), { timeout: PRAY_FLASH_MS + 5_000 })
+    .toBe('6');
+  await waitForInput(page);
+});
+
+test('an open confirm dialog takes every tap until it is answered', async ({ page, request }) => {
+  await startTwoPlayerMatch(page);
+  const unit = await teamUnit(request, await roomId(page), 1);
+
+  await clickUnit(page, unit.id);
+  await clickMoveButton(page);
+  await clickAllowedTile(page, 0);
+  await waitForText(page, 'Confirm?');
+  await clickText(page, MATCH_SUMMARY_BUTTON_LABEL);
+  expect(await textVisible(page, 'Confirm?')).toBe(true);
+  expect(await textVisible(page, 'Surrender')).toBe(false);
+
+  await clickConfirmNo(page);
+  await clickText(page, MATCH_SUMMARY_BUTTON_LABEL);
+  await waitForText(page, 'Surrender');
 });

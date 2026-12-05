@@ -148,6 +148,20 @@ async function submitViaUI(
   pointerDownOf(yesButtonContainer!)();
 }
 
+interface FlashTween {
+  yoyo?: boolean;
+  onComplete: () => void;
+}
+
+function flashTweens(): FlashTween[] {
+  return mockScene.tweens.add.mock.calls.map(c => c[0] as FlashTween).filter(t => t.yoyo);
+}
+
+async function finishPrayFlash(): Promise<void> {
+  flashTweens().at(-1)!.onComplete();
+  await flush();
+}
+
 let turnBannerPlay: MockInstance<TurnBanner['play']>;
 let suddenDeathCutscenePlay: MockInstance<SuddenDeathCutscene['play']>;
 let victoryCutscenePlay: MockInstance<VictoryCutscene['play']>;
@@ -246,7 +260,7 @@ describe('MatchScene', () => {
     const playerState = makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] });
 
     async function openMoveThenBomb(): Promise<void> {
-      pointerDownOf(allSprites().at(-1)!)();
+      pointerDownOf(occupantSprite(0))();
       const buttons = lastContainers(4);
       pointerDownOf(buttons[MOVE_BUTTON]!)();
       await flush();
@@ -1913,18 +1927,36 @@ describe('MatchScene', () => {
       );
       await bootScene();
       await flush();
-      delayedCallAt(CPU_PLAN_EVENT_STEP_MS)();
-      await flush();
     }
 
-    it("redraws a bomb's countdown while replaying a CPU Pray", async () => {
+    it("redraws a bomb's countdown only after a CPU Pray's flash ends", async () => {
       await replayPrayedPlan(9);
+      expect(textByContent('7').setText).not.toHaveBeenCalledWith('8');
+
+      await finishPrayFlash();
 
       expect(textByContent('7').setText).toHaveBeenCalledWith('8');
+      expect(mockScene.time.delayedCall).not.toHaveBeenCalledWith(
+        CPU_PLAN_EVENT_STEP_MS,
+        expect.any(Function)
+      );
+    });
+
+    it('does not redraw or resolve when the scene shuts down during a CPU Pray flash', async () => {
+      await replayPrayedPlan(9);
+      expect(flashTweens()).toHaveLength(1);
+      const redraws = textByContent('7').setText.mock.calls.length;
+
+      fireShutdown();
+      await flush();
+
+      expect(textByContent('7').setText).toHaveBeenCalledTimes(redraws);
+      expect(playResolveTurnEvents).not.toHaveBeenCalled();
     });
 
     it('shows an error and stops for a countdown update of an unknown bomb', async () => {
       await replayPrayedPlan(5);
+      await finishPrayFlash();
 
       expect(textCalls().map(c => c[2])).toContain(
         'Invalid bombCountdownUpdated event received from server'
@@ -1969,6 +2001,120 @@ describe('MatchScene', () => {
     );
   });
 
+  describe('a resolve', () => {
+    it('adds no pray flash for a countdown tick', async () => {
+      const bombs = [makeBomb({ id: bombID(9), countdown: 7 })];
+      queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, bombs }));
+      vi.mocked(resolveTurn).mockResolvedValue({
+        planGameEvents: [],
+        resolveTurnGameEvents: [
+          {
+            type: 'bombCountdownUpdated',
+            bombId: bombID(9),
+            position: { x: 0, y: 0 },
+            countdown: 6,
+          },
+        ],
+      });
+      await bootScene();
+
+      clickSummaryPanelButton('resolve');
+      const [yesButtonContainer] = lastContainers(2);
+      pointerDownOf(yesButtonContainer!)();
+      await flush();
+
+      expect(playResolveTurnEvents).toHaveBeenCalled();
+      expect(flashTweens()).toHaveLength(0);
+    });
+  });
+
+  describe('a player Pray', () => {
+    const prayEvents = (target: Coordinate, prayedBombId = 9): GameEvent[] => [
+      { type: 'unitPrayed', unitId: unitID(7), target },
+      {
+        type: 'bombCountdownUpdated',
+        bombId: bombID(prayedBombId),
+        position: target,
+        countdown: 8,
+      },
+    ];
+
+    async function submitPray(events: GameEvent[]): Promise<void> {
+      const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
+      const bombs = [makeBomb({ id: bombID(9), countdown: 7, position: { x: 1, y: 0 } })];
+      queueMatchStates(
+        makeState({ grid: [[plainTile(), plainTile()]], activeTeam: 1, units: [unit], bombs })
+      );
+      vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 1, y: 0 }]);
+      vi.mocked(submitTurnCommand).mockResolvedValue(events);
+      await bootScene();
+      await submitViaUI(occupantSprite(0), MOVE_BUTTON);
+      await flush();
+    }
+
+    function unitClickOpensPanel(): boolean {
+      const before = mockScene.add.container.mock.calls.length;
+      pointerDownOf(occupantSprite(0))();
+      return mockScene.add.container.mock.calls.length > before;
+    }
+
+    const shownTexts = () => textCalls().map(c => c[2]);
+
+    it('takes no input and keeps the countdown until the flash ends', async () => {
+      await submitPray(prayEvents({ x: 1, y: 0 }));
+
+      expect(textByContent('7').setText).not.toHaveBeenCalledWith('8');
+      expect(unitClickOpensPanel()).toBe(false);
+      pointerDownOf(matchSummaryButtonGraphics())();
+      expect(shownTexts()).not.toContain('Surrender');
+
+      await finishPrayFlash();
+
+      expect(textByContent('7').setText).toHaveBeenCalledWith('8');
+      expect(unitClickOpensPanel()).toBe(true);
+    });
+
+    it('neither redraws nor refetches when the scene shuts down during the flash', async () => {
+      await submitPray(prayEvents({ x: 1, y: 0 }));
+      expect(flashTweens()).toHaveLength(1);
+      const redraws = textByContent('7').setText.mock.calls.length;
+      const fetches = vi.mocked(getMatchState).mock.calls.length;
+
+      fireShutdown();
+      await flush();
+
+      expect(textByContent('7').setText).toHaveBeenCalledTimes(redraws);
+      expect(getMatchState).toHaveBeenCalledTimes(fetches);
+    });
+
+    it('rejects a target off the board without a flash and redraws from the server', async () => {
+      await submitPray(prayEvents({ x: 5, y: 0 }));
+
+      expect(shownTexts()).toContain('Invalid unitPrayed event received from server');
+      expect(flashTweens()).toHaveLength(0);
+      expect(allSprites()).toHaveLength(4);
+    });
+
+    it('reports an unknown bomb after the flash and unlocks input', async () => {
+      await submitPray(prayEvents({ x: 1, y: 0 }, 5));
+
+      await finishPrayFlash();
+
+      expect(shownTexts()).toContain('Invalid bombCountdownUpdated event received from server');
+      expect(unitClickOpensPanel()).toBe(true);
+    });
+
+    it('reports a failed refresh after the flash and unlocks input', async () => {
+      await submitPray(prayEvents({ x: 1, y: 0 }));
+      vi.mocked(getMatchState).mockRejectedValue(new Error('network fail'));
+
+      await finishPrayFlash();
+
+      expect(shownTexts()).toContain('Failed to refresh match state');
+      expect(unitClickOpensPanel()).toBe(true);
+    });
+  });
+
   describe('turn start before the match config arrives', () => {
     let showError: MockInstance<ErrorPanel['show']>;
 
@@ -2009,7 +2155,7 @@ describe('MatchScene', () => {
 
     function clickingUnitOpensPanel(): boolean {
       const before = mockScene.add.container.mock.calls.length;
-      pointerDownOf(allSprites().at(-1)!)();
+      pointerDownOf(occupantSprite(0))();
       return mockScene.add.container.mock.calls.length > before;
     }
 
@@ -2709,7 +2855,7 @@ describe('MatchScene', () => {
     });
 
     function clickLastSpriteThenMove(): void {
-      pointerDownOf(allSprites().at(-1)!)();
+      pointerDownOf(occupantSprite(0))();
       pointerDownOf(lastContainers(4)[MOVE_BUTTON]!)();
     }
 
