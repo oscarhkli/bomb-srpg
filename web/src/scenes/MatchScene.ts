@@ -33,6 +33,7 @@ import {
   hazardsUnplayed,
   tileCenter,
   occupantDepth,
+  renderBombCountdownText,
   type BoardRenderContext,
 } from '../rendering/boardRenderer';
 import {
@@ -510,10 +511,11 @@ export default class MatchScene extends Phaser.Scene {
         return this.applyUnitMoved(event);
       case 'bombPlaced':
         return this.applyBombPlaced(event);
+      case 'bombCountdownUpdated':
+        return this.applyBombCountdownUpdated(event.bombId, event.countdown);
       case 'unitPrayed':
       case 'unitDamaged':
       case 'unitDied':
-      case 'bombCountdownUpdated':
       case 'bombExploded':
       case 'softBlockDestroyed':
       case 'matchEnded':
@@ -562,6 +564,17 @@ export default class MatchScene extends Phaser.Scene {
       countdown,
     });
 
+    return true;
+  }
+
+  private applyBombCountdownUpdated(bombId: BombID, countdown: number): boolean {
+    const bomb = this.bombGraphicsById.get(bombId);
+    if (!bomb) {
+      this.showError('Invalid bombCountdownUpdated event received from server');
+      return false;
+    }
+
+    renderBombCountdownText(bomb.countdownText, countdown);
     return true;
   }
 

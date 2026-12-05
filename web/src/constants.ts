@@ -47,6 +47,9 @@ export const BUTTON_LABEL_MOVE = 'button_label_move';
 export const BUTTON_LABEL_BOMB = 'button_label_bomb';
 export const BUTTON_LABEL_MOVE_BW = 'button_label_move_bw';
 export const BUTTON_LABEL_BOMB_BW = 'button_label_bomb_bw';
+export const BUTTON_LABEL_SKILL = 'button_label_skill';
+export const BUTTON_LABEL_SKILL_BW = 'button_label_skill_bw';
+export const BUTTON_LABEL_PRAY = 'button_label_pray';
 export const BUTTON_LABEL_BACK = 'button_label_back';
 export const BUTTON_LABEL_YES = 'button_label_yes';
 export const BUTTON_LABEL_NO = 'button_label_no';
@@ -62,6 +65,10 @@ export const ALLOWED_TILE_MOVE_SELECTED_COLOR = 0xdaedca;
 export const ALLOWED_TILE_BOMB_COLOR = 0xe69138;
 export const ALLOWED_TILE_BOMB_ALPHA = 0.65;
 export const ALLOWED_TILE_BOMB_SELECTED_COLOR = 0xf7dec3;
+
+export const ALLOWED_TILE_PRAY_COLOR = 0x9fe3ff;
+export const ALLOWED_TILE_PRAY_ALPHA = 0.35;
+export const ALLOWED_TILE_PRAY_SELECTED_COLOR = 0xd9f1ff;
 
 export const CONFIRM_DIALOG_WIDTH = 240;
 export const CONFIRM_DIALOG_HEIGHT = 144;

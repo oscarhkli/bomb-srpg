@@ -5,6 +5,8 @@ import move from '../../public/assets/sprites/buttons/Button-Move.json';
 import moveBW from '../../public/assets/sprites/buttons/Button-Move-BW.json';
 import bomb from '../../public/assets/sprites/buttons/Button-Bomb.json';
 import bombBW from '../../public/assets/sprites/buttons/Button-Bomb-BW.json';
+import skill from '../../public/assets/sprites/buttons/Button-Skill.json';
+import skillBW from '../../public/assets/sprites/buttons/Button-Skill-BW.json';
 import { BUTTON_SPRITE_MANIFEST, UNIT_SPRITE_MANIFEST } from './spriteManifest';
 
 function geometry(atlas: typeof neutral) {
@@ -24,6 +26,7 @@ describe('grey button assets', () => {
     ['Neutral', neutral, neutralBW],
     ['Move', move, moveBW],
     ['Bomb', bomb, bombBW],
+    ['Skill', skill, skillBW],
   ])('%s-BW has the same frame data as the colour export', (_name, colour, grey) => {
     expect(geometry(grey)).toEqual(geometry(colour));
   });
@@ -32,6 +35,9 @@ describe('grey button assets', () => {
     ['button_neutral_bw', 'Button-Neutral-BW'],
     ['button_label_move_bw', 'Button-Move-BW'],
     ['button_label_bomb_bw', 'Button-Bomb-BW'],
+    ['button_label_skill', 'Button-Skill'],
+    ['button_label_skill_bw', 'Button-Skill-BW'],
+    ['button_label_pray', 'Button-Pray'],
   ])('loads %s from %s', (key, file) => {
     expect(BUTTON_SPRITE_MANIFEST).toContainEqual({
       key,

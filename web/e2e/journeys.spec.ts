@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   buttonLook,
+  allowedTileCount,
+  bombCountdownLabel,
   buttonVisible,
   clickAllowedTile,
+  clickAllowedTileAt,
   clickAllowedTileNextTo,
   clickBombButton,
   clickConfirmYes,
   clickMoveButton,
+  clickPrayButton,
+  clickSkillButton,
   clickUnit,
   clickText,
   matchState,
@@ -26,6 +31,7 @@ import {
   BUTTON_LABEL_BOMB_BW,
   BUTTON_LABEL_MOVE,
   BUTTON_LABEL_MOVE_BW,
+  BUTTON_LABEL_PRAY,
   BUTTON_TEXTURE_NEUTRAL,
   BUTTON_TEXTURE_NEUTRAL_BW,
   MATCH_SUMMARY_BUTTON_LABEL,
@@ -259,4 +265,50 @@ test('both players can field a Cleric, which moves and places a bomb', async ({
   await expect.poll(async () => (await matchState(request, room)).bombs).toHaveLength(1);
   expect((await matchState(request, room)).bombs[0]?.ownerId).toBe(cleric.id);
   expect((await clericNow())?.position).not.toEqual(cleric.position);
+});
+
+test("a Cleric prays and a bomb's countdown goes up", async ({ page, request }) => {
+  await enterTwoPlayerMatch(page, { archetype: 'Cleric' });
+  await waitForInput(page);
+  const room = await roomId(page);
+  const { units } = await matchState(request, room);
+  const king = units.find(u => u.team === 1 && u.type === 'King');
+  const cleric = units.find(u => u.team === 1 && u.type === 'Cleric');
+  if (!king || !cleric) {
+    throw new Error(`team 1 has no King or no Cleric in room ${room}`);
+  }
+
+  await clickUnit(page, king.id);
+  await clickBombButton(page);
+  await clickAllowedTileAt(page, king.id, { dx: 1, dy: 0 });
+  await clickConfirmYes(page);
+  await expect
+    .poll(async () => (await matchState(request, room)).bombs)
+    .toMatchObject([{ countdown: 5 }]);
+  const [bomb] = (await matchState(request, room)).bombs;
+  if (!bomb) {
+    throw new Error('the King bomb was not placed');
+  }
+
+  await waitForInput(page);
+  const prayRequests: string[] = [];
+  page.on('request', sent => {
+    if (sent.url().includes('turnCmdType=pray')) {
+      prayRequests.push(sent.url());
+    }
+  });
+  await clickUnit(page, cleric.id);
+  await clickSkillButton(page);
+  await expect.poll(() => buttonVisible(page, BUTTON_LABEL_PRAY)).toBe(true);
+  expect(prayRequests).toEqual([]);
+
+  await clickPrayButton(page);
+  await expect.poll(() => allowedTileCount(page)).toBe(1);
+  await clickAllowedTile(page, 0);
+  await clickConfirmYes(page);
+
+  await expect
+    .poll(async () => (await matchState(request, room)).bombs)
+    .toMatchObject([{ countdown: 6 }]);
+  await expect.poll(() => bombCountdownLabel(page, bomb.id)).toBe('6');
 });

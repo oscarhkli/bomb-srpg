@@ -138,8 +138,6 @@ Refer to [Frontend README](frontend/README.md)
 ### TODO
 
 - [ ] Frontend
-  - [ ] Sprites
-    - [ ] New buttons
   - [ ] Visual effects of Pray
 - [ ] VS CPU
   - [ ] New decision making model for Skills

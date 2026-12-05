@@ -1,8 +1,10 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import type { GameState, Unit, UnitID } from '../src/api/types';
+import type { BombID, GameState, Unit, UnitID } from '../src/api/types';
 import {
   BUTTON_LABEL_BOMB,
   BUTTON_LABEL_MOVE,
+  BUTTON_LABEL_PRAY,
+  BUTTON_LABEL_SKILL,
   BUTTON_LABEL_YES,
   DEPTH_ALLOWED_TILE_OVERLAY,
   DEPTH_SUDDEN_DEATH_OVERLAY,
@@ -203,6 +205,37 @@ export async function clickBombButton(page: Page): Promise<void> {
   await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_BOMB }, 'Bomb button');
 }
 
+export async function clickSkillButton(page: Page): Promise<void> {
+  await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_SKILL }, 'Skill button');
+}
+
+export async function clickPrayButton(page: Page): Promise<void> {
+  await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_PRAY }, 'Pray button');
+}
+
+export function allowedTileCount(page: Page): Promise<number> {
+  return page.evaluate(overlayDepth => {
+    const scene = window.__game?.scene.getScenes(true)[0];
+    const objects = (scene?.children.list ?? []) as unknown as {
+      type: string;
+      depth: number;
+      visible: boolean;
+      input: { enabled: boolean } | null;
+    }[];
+    return objects.filter(
+      o => o.visible && o.type === 'Graphics' && o.depth === overlayDepth && o.input?.enabled
+    ).length;
+  }, DEPTH_ALLOWED_TILE_OVERLAY);
+}
+
+export function bombCountdownLabel(page: Page, bombId: BombID): Promise<string | undefined> {
+  return page.evaluate(id => {
+    const scene = window.__game?.scene.getScenes(true)[0] as unknown as
+      { bombGraphicsById?: Map<number, { countdownText: { text: string } }> } | undefined;
+    return scene?.bombGraphicsById?.get(id)?.countdownText.text;
+  }, bombId);
+}
+
 interface ButtonLook {
   textures: string[];
   inputEnabled: boolean;
@@ -278,6 +311,27 @@ export async function clickAllowedTileNextTo(page: Page, unitId: UnitID): Promis
     if (sideways || vertical) {
       await click(page, tile);
       return tile;
+    }
+  }
+}
+
+export async function clickAllowedTileAt(
+  page: Page,
+  unitId: UnitID,
+  { dx, dy }: { dx: number; dy: number }
+): Promise<void> {
+  const from = await unitCenter(page, unitId);
+  const tilePx = (await pixelScale(page)) * TILE_SIZE;
+  await waitForTarget(page, { kind: 'allowedTile', index: 0 }, 'allowed tile 0');
+  for (let index = 0; ; index++) {
+    const tile = await targetCenter(page, { kind: 'allowedTile', index });
+    if (!tile) {
+      throw new Error(`no allowed tile at (${dx}, ${dy}) from unit ${unitId}`);
+    }
+    const offBy = Math.hypot(tile.x - from.x - dx * tilePx, tile.y - from.y - dy * tilePx);
+    if (offBy < tilePx / 4) {
+      await click(page, tile);
+      return;
     }
   }
 }
