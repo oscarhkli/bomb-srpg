@@ -113,7 +113,7 @@ func (mr MovementRule) checkPassability(tile Tile) tileAccess {
 		return accessThrough
 	}
 
-	if mr.StopOnNonUnitOccupant {
+	if mr.StopOnObstacle {
 		return accessStop
 	}
 

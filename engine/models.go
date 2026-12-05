@@ -278,6 +278,5 @@ type MovementRule struct {
 	Pattern         stepPattern
 	CanTurn         bool
 	PassPermissions PassFlag
-	// True = stop on first non-unit (bomb, block, item); False = stop before it
-	StopOnNonUnitOccupant bool
+	StopOnObstacle  bool
 }

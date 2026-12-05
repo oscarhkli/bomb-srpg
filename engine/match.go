@@ -372,10 +372,10 @@ func (gs *GameState) processChainDetonations(
 		}
 
 		affectedTiles := gs.findReachableTilesOnSnapshot(currBomb.Position, frozenGrid, MovementRule{
-			MaxSteps:              currBomb.Range,
-			Pattern:               patternCardinal,
-			PassPermissions:       PassUnits,
-			StopOnNonUnitOccupant: true,
+			MaxSteps:        currBomb.Range,
+			Pattern:         patternCardinal,
+			PassPermissions: PassUnits,
+			StopOnObstacle:  true,
 		})
 
 		var affectedPos []Coordinate
