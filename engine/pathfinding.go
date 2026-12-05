@@ -203,7 +203,7 @@ func (gs *GameState) findUnit(unitID UnitID, isAlive bool) (*Unit, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: unit %#x", ErrUnitNotFound, unitID)
 	}
-	if isAlive && unit.HP <= 0 {
+	if isAlive && !unit.IsAlive() {
 		return nil, fmt.Errorf("%w: unit %#x", ErrUnitDead, unitID)
 	}
 	return unit, nil

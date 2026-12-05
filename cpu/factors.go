@@ -91,11 +91,11 @@ func advanceOpponentKingReachability(gs *engine.GameState, sc scoreContext, tr t
 		return 0
 	}
 	actor := gs.Units[sc.actorID]
-	if actor.HP <= 0 {
+	if !actor.IsAlive() {
 		return 0
 	}
 	king := gs.Units[sc.opponentKingID]
-	if king.HP <= 0 {
+	if !king.IsAlive() {
 		return 0
 	}
 
@@ -107,11 +107,11 @@ func advanceOpponentKingDistance(gs *engine.GameState, sc scoreContext, tr turnR
 		return 0
 	}
 	actor := gs.Units[sc.actorID]
-	if actor.HP <= 0 || actor.Position == sc.actorOrigin {
+	if !actor.IsAlive() || actor.Position == sc.actorOrigin {
 		return 0
 	}
 	king := gs.Units[sc.opponentKingID]
-	if king.HP <= 0 {
+	if !king.IsAlive() {
 		return 0
 	}
 

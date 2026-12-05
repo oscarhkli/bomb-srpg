@@ -176,23 +176,26 @@ type UnitID uint8
 type BombID uint32
 
 type Unit struct {
-	ID           UnitID
-	Type         Archetype
-	Position     Coordinate
-	Speed        int
-	BombMaxRange int
-	BombMinRange int
-	BombPower    int
-	MaxBombCount int
-	BombUsed     int
-	Team         Team
-	// alive while above 0
+	ID            UnitID
+	Type          Archetype
+	Position      Coordinate
+	Speed         int
+	BombMaxRange  int
+	BombMinRange  int
+	BombPower     int
+	MaxBombCount  int
+	BombUsed      int
+	Team          Team
 	HP            int
 	ActiveSkills  []ActiveSkill
 	PassiveSkills []PassiveSkill
 	Role          UnitRole
 	HasMoved      bool
 	HasUsedSkill  bool
+}
+
+func (u Unit) IsAlive() bool {
+	return u.HP > 0
 }
 
 type Bomb struct {

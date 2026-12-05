@@ -44,7 +44,7 @@ func aliveCount(gs *engine.GameState, ids []engine.UnitID, kingID engine.UnitID)
 		if id == kingID {
 			continue
 		}
-		if u, ok := gs.Units[id]; ok && u.HP > 0 {
+		if u, ok := gs.Units[id]; ok && u.IsAlive() {
 			count++
 		}
 	}

@@ -91,7 +91,7 @@ func (gs *GameState) validateActiveUnit(unitID UnitID) (*Unit, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: unit %#x does not exist", ErrUnitNotFound, unitID)
 	}
-	if unit.HP <= 0 {
+	if !unit.IsAlive() {
 		return nil, fmt.Errorf("%w: unit %#x is dead", ErrUnitDead, unitID)
 	}
 	if unit.Team != gs.ActiveTeam {
@@ -440,7 +440,7 @@ func (gs *GameState) handleDelayedBatchDamage(
 		unit.HP -= 1
 		gameEvents = append(gameEvents, UnitDamaged{UnitID: unitID, Position: unit.Position, NewHP: unit.HP})
 
-		if unit.HP <= 0 {
+		if !unit.IsAlive() {
 			gs.clearStageTile(unit.Position)
 			gameEvents = append(gameEvents, UnitDied{UnitID: unitID, Position: unit.Position})
 		}
@@ -465,7 +465,7 @@ type teamStatus struct {
 }
 
 func (t *teamStatus) countLiving(unit *Unit) {
-	if unit.HP <= 0 {
+	if !unit.IsAlive() {
 		return
 	}
 	t.kingAlive = t.kingAlive || unit.Role == RoleKing

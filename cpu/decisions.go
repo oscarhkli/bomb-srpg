@@ -69,7 +69,7 @@ func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext
 	var allyKing, opponentKing *engine.Unit
 	for _, id := range slices.Sorted(maps.Keys(gs.Units)) {
 		u := gs.Units[id]
-		if u.HP <= 0 {
+		if !u.IsAlive() {
 			continue
 		}
 		if u.Team == gs.ActiveTeam {
