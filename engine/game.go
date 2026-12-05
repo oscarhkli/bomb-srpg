@@ -94,8 +94,8 @@ func initGameState(gameCfg GameCfg) (*GameState, error) {
 			Position: pos,
 		}
 
-		grid[pos.Y][pos.X].OccupantType = OccupantSoftBlock
-		grid[pos.Y][pos.X].OccupantID = int64(i)
+		grid.At(pos).OccupantType = OccupantSoftBlock
+		grid.At(pos).OccupantID = int64(i)
 	}
 
 	return &GameState{
@@ -108,7 +108,7 @@ func initGameState(gameCfg GameCfg) (*GameState, error) {
 	}, nil
 }
 
-func compileGrid(preset StagePreset) ([][]Tile, error) {
+func compileGrid(preset StagePreset) (Grid, error) {
 	if len(preset.LayoutRows) != preset.Height {
 		return nil, fmt.Errorf("%w: stage preset layout grid row count %d does not match specified height %d", ErrInvalidStageLayout, len(preset.LayoutRows), preset.Height)
 	}
@@ -118,7 +118,7 @@ func compileGrid(preset StagePreset) ([][]Tile, error) {
 		}
 	}
 
-	grid := make([][]Tile, preset.Height)
+	grid := make(Grid, preset.Height)
 	for y, row := range preset.LayoutRows {
 		grid[y] = make([]Tile, preset.Width)
 		for x, char := range row {
@@ -177,7 +177,7 @@ func hasExactlyOneAndFirstIsKing(team []TeamSlot) bool {
 
 func createUnits(
 	units map[UnitID]*Unit,
-	grid [][]Tile,
+	grid Grid,
 	teams []TeamSlot,
 	startingPositions [5]Coordinate,
 	teamID Team,
@@ -209,8 +209,8 @@ func createUnits(
 			Role:          ts.Role,
 		}
 
-		grid[startingPositions[i].Y][startingPositions[i].X].OccupantType = OccupantUnit
-		grid[startingPositions[i].Y][startingPositions[i].X].OccupantID = int64(id)
+		grid.At(startingPositions[i]).OccupantType = OccupantUnit
+		grid.At(startingPositions[i]).OccupantID = int64(id)
 	}
 	return nil
 }

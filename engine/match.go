@@ -100,7 +100,7 @@ func (gs *GameState) validateActiveUnit(unitID UnitID) (*Unit, error) {
 	if !gs.isWithinBounds(unit.Position) {
 		return nil, fmt.Errorf("%w: unit %#x out of bounds", ErrOutOfBounds, unitID)
 	}
-	cell := gs.Grid[unit.Position.Y][unit.Position.X]
+	cell := *gs.Grid.At(unit.Position)
 	if cell.OccupantType != OccupantUnit || cell.OccupantID != int64(unitID) {
 		return nil, fmt.Errorf("%w: unit %#x desynced at %v", ErrDesynced, unitID, unit.Position)
 	}
@@ -188,7 +188,7 @@ func (gs *GameState) Pray(unitID UnitID, target Coordinate) ([]GameEvent, error)
 		return nil, fmt.Errorf("%w: unit %#x at %v", errInvalidPrayTarget, unitID, target)
 	}
 
-	bomb := gs.Bombs[gs.Grid[target.Y][target.X].BombID()]
+	bomb := gs.Bombs[gs.Grid.At(target).BombID()]
 	bomb.Countdown++
 	unit.HasUsedSkill = true
 
@@ -218,7 +218,7 @@ func (gs *GameState) IsLandingLegal(target Coordinate, _ OccupantType) error {
 		return fmt.Errorf("%w: coordinate %v out of bounds", ErrOutOfBounds, target)
 	}
 
-	tile := gs.Grid[target.Y][target.X]
+	tile := *gs.Grid.At(target)
 
 	if tile.Type != TerrainPlain {
 		return fmt.Errorf("%w: can only place on plain terrain, got %v", ErrInvalidLanding, tile.Type)
@@ -353,7 +353,7 @@ func (gs *GameState) tickCountdownsAndQueueFuses() ([]BombID, map[BombID]bool, [
 func (gs *GameState) processChainDetonations(
 	explosionQueue []BombID,
 	ignitedBombs map[BombID]bool,
-	frozenGrid [][]Tile,
+	frozenGrid Grid,
 	damagedUnits map[UnitID]bool,
 	destroyedSoftBlocks map[int]bool,
 	destroyedItems map[int]bool,
@@ -383,7 +383,7 @@ func (gs *GameState) processChainDetonations(
 		for pos := range affectedTiles {
 			affectedPos = append(affectedPos, pos)
 
-			tile := &gs.Grid[pos.Y][pos.X]
+			tile := gs.Grid.At(pos)
 			switch tile.OccupantType {
 			case OccupantBomb:
 				nextBombID := tile.BombID()
@@ -417,8 +417,8 @@ func (gs *GameState) igniteBomb(id BombID, ignitedBombs map[BombID]bool) bool {
 	return true
 }
 
-func (gs *GameState) cloneGridSnapshot() [][]Tile {
-	frozenGrid := make([][]Tile, len(gs.Grid))
+func (gs *GameState) cloneGridSnapshot() Grid {
+	frozenGrid := make(Grid, len(gs.Grid))
 	for y := range gs.Grid {
 		frozenGrid[y] = make([]Tile, len(gs.Grid[y]))
 		copy(frozenGrid[y], gs.Grid[y])

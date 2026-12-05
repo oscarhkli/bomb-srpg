@@ -13,7 +13,7 @@
 ## 2. Spatial Mapping & State Model Definitions
 
 - **Stage Dimensions**: Dynamic N x M grid layout (supporting ranges from 7x7 up to a maximum bound of 16x16).
-- **Storage Type**: Rows are allocated via dynamic Go slices (`[][]Tile`) to support custom asymmetrical maps without recompiling code.
+- **Storage Type**: The board is a `Grid`, whose rows are dynamic Go slices of `Tile`, to support custom asymmetrical maps without recompiling code.
 - **Coordinate Mapping**: Layout is indexed as `Grid[Y][X]`. The top-left corner of the map is designated as `(0,0)`.
 - **Dynamic Boundary Rule**: Every check evaluates dynamically against active bounds: `0 <= X < len(grid[0])` and `0 <= Y < len(grid)`.
 - **Memory Normalization**: The Board Matrix tracks tile references via minimal structural fields (`OccupantType`, `OccupantID`). The GameState Engine maintains the master map directory of active entities. Moving an object updates only the cell metadata, leaving base entity metrics untouched.

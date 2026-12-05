@@ -139,3 +139,20 @@ func TestTile_BombID(t *testing.T) {
 		})
 	}
 }
+
+func TestGrid_At(t *testing.T) {
+	grid := Grid{
+		{{Type: TerrainPlain}, {Type: TerrainBlock}, {Type: TerrainTower}},
+		{{Type: TerrainWater}, {Type: TerrainLava}, {Type: TerrainPlain}},
+	}
+
+	tile := grid.At(Coordinate{X: 2, Y: 0})
+	if tile.Type != TerrainTower {
+		t.Errorf("At(2, 0).Type = %v, want %v", tile.Type, TerrainTower)
+	}
+
+	tile.OccupantType = OccupantBomb
+	if got := grid[0][2].OccupantType; got != OccupantBomb {
+		t.Errorf("grid[0][2].OccupantType = %v after write through At, want %v", got, OccupantBomb)
+	}
+}

@@ -92,6 +92,12 @@ func (t Tile) BombID() BombID {
 	return BombID(t.OccupantID & int64(math.MaxUint32))
 }
 
+type Grid [][]Tile
+
+func (g Grid) At(c Coordinate) *Tile {
+	return &g[c.Y][c.X]
+}
+
 type SoftBlock struct {
 	ID       int
 	Position Coordinate
@@ -232,8 +238,7 @@ type GameState struct {
 	InSuddenDeath   bool
 	ActiveTeam      Team
 	TurnBombCounter int
-	// Board matrix [Y][X]
-	Grid            [][]Tile
+	Grid            Grid
 	Units           map[UnitID]*Unit
 	Bombs           map[BombID]*Bomb
 	SoftBlocks      map[int]*SoftBlock
