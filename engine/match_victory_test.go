@@ -5,7 +5,7 @@ import (
 )
 
 func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
-	addRoleUnit := func(m *Match, team, idx int, role UnitRole, hp int) {
+	addRoleUnit := func(m *Match, team Team, idx int, role UnitRole, hp int) {
 		id := NewUnitID(team, idx)
 		m.WorkingState.Units[id] = &Unit{ID: id, Team: team, Role: role, HP: hp}
 	}
@@ -15,13 +15,13 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 		p1                  teamFormation
 		p2                  teamFormation
 		setup               func(m *Match)
-		expectedWinningTeam int
+		expectedWinningTeam Team
 	}{
 		{
 			name:                "Standard gameplay state",
 			p1:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{true, true, false, true}},
 			p2:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{true, true, false, false}},
-			expectedWinningTeam: matchInProgress,
+			expectedWinningTeam: NoWinner,
 		},
 		{
 			name:                "P1 Wins: P2 misses non-king",
@@ -75,37 +75,37 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 			name:                "Draw: Both Kings dead",
 			p1:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, true, false, false}},
 			p2:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, false, true, false}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Draw: Both Kings dead, P2 wiped out",
 			p1:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, true, false, false}},
 			p2:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, false, false, false}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Draw: Both Kings dead, P1 wiped out",
 			p1:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, false, false, false}},
 			p2:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, false, true, false}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Draw: Everyone dead",
 			p1:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, false, false, false}},
 			p2:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{false, false, false, false}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Draw: Both Lone Kings dead",
 			p1:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{false, false, false, false}},
 			p2:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{false, false, false, false}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Standard: Both Boss teams alive",
 			p1:                  teamFormation{BossesAlive: []bool{true}},
 			p2:                  teamFormation{BossesAlive: []bool{true}},
-			expectedWinningTeam: matchInProgress,
+			expectedWinningTeam: NoWinner,
 		},
 		{
 			name:                "P2 Wins: P1 Boss dead",
@@ -123,13 +123,13 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 			name:                "Draw: Both Bosses dead, regardless of ordinary units alive",
 			p1:                  teamFormation{BossesAlive: []bool{false}, OrdinaryUnitsAlive: []bool{true}},
 			p2:                  teamFormation{BossesAlive: []bool{false}, OrdinaryUnitsAlive: []bool{true, true}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Standard: P1 Boss alive vs P2 full team",
 			p1:                  teamFormation{BossesAlive: []bool{true}},
 			p2:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{true}},
-			expectedWinningTeam: matchInProgress,
+			expectedWinningTeam: NoWinner,
 		},
 		{
 			name:                "P1 Wins: P1 Boss alive vs P2 lone king",
@@ -159,13 +159,13 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 			name:                "Draw: P1 Boss dead vs P2 King dead",
 			p1:                  teamFormation{BossesAlive: []bool{false}},
 			p2:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{true}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Standard: P2 Boss alive vs P1 full team",
 			p1:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{true}},
 			p2:                  teamFormation{BossesAlive: []bool{true}},
-			expectedWinningTeam: matchInProgress,
+			expectedWinningTeam: NoWinner,
 		},
 		{
 			name:                "P2 Wins: P2 Boss alive vs P1 lone king",
@@ -195,13 +195,13 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 			name:                "Draw: P2 Boss dead vs P1 King dead",
 			p1:                  teamFormation{King: new(false), OrdinaryUnitsAlive: []bool{true}},
 			p2:                  teamFormation{BossesAlive: []bool{false}},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name:                "Standard: P1 multi-Boss, one alive keeps team going",
 			p1:                  teamFormation{BossesAlive: []bool{false, true}},
 			p2:                  teamFormation{King: new(true), OrdinaryUnitsAlive: []bool{true}},
-			expectedWinningTeam: matchInProgress,
+			expectedWinningTeam: NoWinner,
 		},
 		{
 			name: "King and Boss on one team, Boss alive",
@@ -248,7 +248,7 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 			setup: func(m *Match) {
 				addRoleUnit(m, 1, 5, RoleBoss, 0)
 			},
-			expectedWinningTeam: matchDrawn,
+			expectedWinningTeam: Draw,
 		},
 		{
 			name: "Unknown role counts as an ordinary unit",
@@ -293,7 +293,7 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 				}
 			}
 
-			if tt.expectedWinningTeam == matchInProgress {
+			if tt.expectedWinningTeam == NoWinner {
 				if foundEndedEvent {
 					t.Errorf("MatchEndedEvent should not be captured, but got one")
 				}

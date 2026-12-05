@@ -678,7 +678,7 @@ func TestRiskAllyKing(t *testing.T) {
 	}
 }
 
-func twoUnitsAveraged(gs *engine.GameState, teamID int) (unitIDs []engine.UnitID, kingID engine.UnitID, affectedTiles map[engine.Coordinate]struct{}) {
+func twoUnitsAveraged(gs *engine.GameState, teamID engine.Team) (unitIDs []engine.UnitID, kingID engine.UnitID, affectedTiles map[engine.Coordinate]struct{}) {
 	unitA := addFighter(gs, engine.NewUnitID(teamID, 1), engine.Coordinate{X: 0, Y: 0})
 	unitB := addFighter(gs, engine.NewUnitID(teamID, 2), engine.Coordinate{X: 0, Y: riskFreeDist})
 	king := addFighter(gs, engine.NewUnitID(teamID, 3), engine.Coordinate{X: 1, Y: 0})

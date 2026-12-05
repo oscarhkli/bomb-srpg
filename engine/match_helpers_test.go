@@ -53,7 +53,7 @@ func mustArchetype(t *testing.T, name string) Archetype {
 	return archetype
 }
 
-func (m *Match) addUnit(team, idx int, archetype Archetype, role UnitRole, pos Coordinate, hp int) {
+func (m *Match) addUnit(team Team, idx int, archetype Archetype, role UnitRole, pos Coordinate, hp int) {
 	id := NewUnitID(team, idx)
 	u := &Unit{
 		ID:            id,
@@ -129,7 +129,7 @@ func newTestMatchWithTeams(t *testing.T, p1, p2 teamFormation) *Match {
 		return 0
 	}
 
-	buildTeam := func(team, row int, tf teamFormation) {
+	buildTeam := func(team Team, row int, tf teamFormation) {
 		x := 0
 		if tf.King != nil {
 			m.addUnit(team, x, king, RoleKing, Coordinate{x, row}, hpOf(*tf.King))

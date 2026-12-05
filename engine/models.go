@@ -67,9 +67,13 @@ func (o OccupantType) String() string {
 	}
 }
 
+type Team int
+
 const (
-	Team1 = 1
-	Team2 = 2
+	Team1    Team = 1
+	Team2    Team = 2
+	NoWinner Team = 0
+	Draw     Team = -1
 )
 
 type Tile struct {
@@ -181,8 +185,7 @@ type Unit struct {
 	BombPower    int
 	MaxBombCount int
 	BombUsed     int
-	// 1 = P1, 2 = P2 / COM
-	Team int
+	Team         Team
 	// alive while above 0
 	HP            int
 	ActiveSkills  []ActiveSkill
@@ -222,7 +225,7 @@ type GameCfg struct {
 type GameState struct {
 	Turn            int
 	InSuddenDeath   bool
-	ActiveTeam      int
+	ActiveTeam      Team
 	TurnBombCounter int
 	// Board matrix [Y][X]
 	Grid            [][]Tile
@@ -238,16 +241,10 @@ type Match struct {
 	trueState    *GameState
 	WorkingState *GameState
 	// events since the last ResolveTurn
-	PlaybackLog []GameEvent
-	// 0 = in progress, 1/2 = winner, -1 = draw
-	WinnerTeamID int
+	PlaybackLog  []GameEvent
+	WinnerTeamID Team
 	hazards      rand.PCG
 }
-
-const (
-	matchInProgress = 0
-	matchDrawn      = -1
-)
 
 type stepPattern int
 

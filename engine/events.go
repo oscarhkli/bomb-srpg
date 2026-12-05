@@ -53,7 +53,7 @@ type SoftBlockDestroyed struct {
 }
 
 type MatchEnded struct {
-	WinnerTeamID int
+	WinnerTeamID Team
 }
 
 func (UnitMoved) isGameEvent()            {}

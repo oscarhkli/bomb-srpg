@@ -499,7 +499,7 @@ func TestInitGameState_Suite(t *testing.T) {
 
 				var expectedPosition Coordinate
 				_, index := id.Decode()
-				switch unit.Team {
+				switch int(unit.Team) {
 				case 1:
 					expectedPosition = preset.P1StartingPositions[index]
 				case 2:

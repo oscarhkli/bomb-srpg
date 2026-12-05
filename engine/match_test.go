@@ -97,8 +97,8 @@ func TestMatch_SubmitAction_DisallowResetTurn(t *testing.T) {
 func TestMatch_Surrender(t *testing.T) {
 	tests := []struct {
 		name         string
-		teamID       int
-		winnerTeamID int
+		teamID       Team
+		winnerTeamID Team
 	}{
 		{"Team 1 surrender", 1, 2},
 		{"Team 2 surrender", 2, 1},
@@ -865,8 +865,8 @@ func TestMatch_BeginTurn(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			m := tt.build(t)
 			if !tt.wantEnded {
-				if got := m.evaluateVictoryConditions(); got != matchInProgress {
-					t.Fatalf("evaluateVictoryConditions() = %d, want MatchInProgress", got)
+				if got := m.evaluateVictoryConditions(); got != NoWinner {
+					t.Fatalf("evaluateVictoryConditions() = %d, want NoWinner", got)
 				}
 			}
 			if tt.act != nil {

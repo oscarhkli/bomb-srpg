@@ -100,7 +100,7 @@ func initGameState(gameCfg GameCfg) (*GameState, error) {
 
 	return &GameState{
 		Turn:       1,
-		ActiveTeam: 1,
+		ActiveTeam: Team1,
 		Grid:       grid,
 		Units:      units,
 		Bombs:      make(map[BombID]*Bomb),
@@ -180,7 +180,7 @@ func createUnits(
 	grid [][]Tile,
 	teams []TeamSlot,
 	startingPositions [5]Coordinate,
-	teamID int,
+	teamID Team,
 	gameCfg GameCfg,
 ) error {
 	for i, ts := range teams {

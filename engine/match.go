@@ -19,11 +19,11 @@ func (m *Match) submitAction(events ...GameEvent) {
 	}
 }
 
-func (m *Match) Surrender(teamID int) []GameEvent {
-	if teamID == 1 {
-		m.WinnerTeamID = 2
+func (m *Match) Surrender(teamID Team) []GameEvent {
+	if teamID == Team1 {
+		m.WinnerTeamID = Team2
 	} else {
-		m.WinnerTeamID = 1
+		m.WinnerTeamID = Team1
 	}
 
 	m.PlaybackLog = nil
@@ -235,7 +235,7 @@ func (gs *GameState) IsLandingLegal(target Coordinate, _ OccupantType) error {
 func (m *Match) beginTurn() {
 	m.WorkingState.TurnStartEvents = nil
 
-	if m.WinnerTeamID == 0 && m.evaluateVictoryConditions() == matchInProgress {
+	if m.WinnerTeamID == NoWinner && m.evaluateVictoryConditions() == NoWinner {
 		if m.trueState.Turn <= m.GameCfg.MaxTurns {
 			m.WorkingState.InSuddenDeath = false
 		} else {
@@ -283,12 +283,12 @@ func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent
 	}
 	m.WorkingState.TurnBombCounter = 0
 
-	if m.WinnerTeamID == 0 {
+	if m.WinnerTeamID == NoWinner {
 		winner := m.evaluateVictoryConditions()
 
-		if winner == 0 {
+		if winner == NoWinner {
 			m.WorkingState.Turn++
-			m.WorkingState.ActiveTeam = ((m.WorkingState.Turn - 1) & 1) + 1
+			m.WorkingState.ActiveTeam = Team(((m.WorkingState.Turn - 1) & 1) + 1)
 		} else {
 			m.WinnerTeamID = winner
 			m.PlaybackLog = append(m.PlaybackLog, MatchEnded{WinnerTeamID: winner})
@@ -481,8 +481,8 @@ func (t *teamStatus) wiped() bool {
 	return (t.hasBoss && !t.bossAlive) || (!t.hasBoss && !t.kingAlive && !t.ordinaryAlive)
 }
 
-// evaluateVictoryConditions returns matchInProgress, 1, 2, or matchDrawn; any team other than Team1 counts as Team2.
-func (m *Match) evaluateVictoryConditions() int {
+// evaluateVictoryConditions counts any team other than Team1 as Team2.
+func (m *Match) evaluateVictoryConditions() Team {
 	var p1, p2 teamStatus
 
 	for _, unit := range m.WorkingState.Units {
@@ -498,7 +498,7 @@ func (m *Match) evaluateVictoryConditions() int {
 	}
 
 	if p1.goal() && p2.goal() {
-		return matchInProgress
+		return NoWinner
 	}
 
 	p1Wins := p1.goal() || (p1.kingAlive && p2.wiped())
@@ -506,13 +506,13 @@ func (m *Match) evaluateVictoryConditions() int {
 
 	switch {
 	case p1Wins && p2Wins:
-		return matchDrawn
+		return Draw
 	case p1Wins:
 		return Team1
 	case p2Wins:
 		return Team2
 	default:
-		return matchDrawn
+		return Draw
 	}
 }
 
