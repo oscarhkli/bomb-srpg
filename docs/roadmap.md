@@ -133,6 +133,7 @@ Refer to [Frontend README](frontend/README.md)
 
 - **Goal:** Introduce a new Archetype with active skill.
 - **Scope:** Add Cleric and Pray (extending the bomb countdown).
+- **DoD:** A player can choose Cleric in Match and use the skill in-game.
 
 ### TODO
 
