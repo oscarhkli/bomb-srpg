@@ -160,7 +160,7 @@ func suicideAllyKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 	if tr.turn <= 1 {
 		return 0
 	}
-	if _, ok := tr.suicides[sc.allyKingID]; ok {
+	if _, ok := tr.alliesKilledByAllyBomb[sc.allyKingID]; ok {
 		return killKingScore
 	}
 	return 0
@@ -176,7 +176,7 @@ func suicideAllies(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 		if id == sc.allyKingID {
 			continue
 		}
-		if _, ok := tr.suicides[id]; ok {
+		if _, ok := tr.alliesKilledByAllyBomb[id]; ok {
 			killed++
 		}
 	}
