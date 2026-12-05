@@ -3,7 +3,7 @@ Turn-based Strategy Game
 
 ## Current Status
 
-Phase 4 (Pixel Art, Add Cleric and Pray) — In progress. See [docs/roadmap.md](/docs/roadmap.md) for the full phase breakdown.
+Phase 4 (Pixel Art) — In progress. See [docs/roadmap.md](/docs/roadmap.md) for the full phase breakdown.
 
 ## Prerequisites
 
