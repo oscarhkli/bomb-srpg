@@ -138,8 +138,6 @@ Refer to [Frontend README](frontend/README.md)
 ### TODO
 
 - [ ] Frontend
-  - [ ] Sprites
-    - [ ] New buttons
   - [ ] Visual effects of Pray
 
 ## Phase 5a: Add Computer Player with AI in Battle Mode

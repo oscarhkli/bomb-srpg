@@ -48,6 +48,13 @@ export const BUTTON_SPRITE_MANIFEST: SpriteManifestEntry[] = [
     png: 'buttons/Button-Bomb-BW.png',
     json: 'buttons/Button-Bomb-BW.json',
   },
+  { key: 'button_label_skill', png: 'buttons/Button-Skill.png', json: 'buttons/Button-Skill.json' },
+  {
+    key: 'button_label_skill_bw',
+    png: 'buttons/Button-Skill-BW.png',
+    json: 'buttons/Button-Skill-BW.json',
+  },
+  { key: 'button_label_pray', png: 'buttons/Button-Pray.png', json: 'buttons/Button-Pray.json' },
 ];
 
 export const SPRITE_MANIFEST: SpriteManifestEntry[] = [

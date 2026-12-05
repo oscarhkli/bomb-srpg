@@ -16,6 +16,7 @@ import {
   fireCameraFadeOutComplete,
   delayedCallAt,
   drainDelayedCalls,
+  textCalls,
 } from '../test/sceneHelpers';
 import {
   makeCfg,
@@ -114,7 +115,7 @@ async function expectActionStackClearedBy(
   await bootScene();
 
   pointerDownOf(occupantSprite(0))();
-  const [moveButtonContainer] = lastContainers(3);
+  const [moveButtonContainer] = lastContainers(4);
 
   clickSummaryPanelButton(button);
 
@@ -138,7 +139,7 @@ async function submitViaUI(
   buttonIndex: typeof MOVE_BUTTON | typeof BOMB_BUTTON
 ): Promise<void> {
   pointerDownOf(unitGraphics)();
-  const actionButtonContainer = lastContainers(3)[buttonIndex];
+  const actionButtonContainer = lastContainers(4)[buttonIndex];
   pointerDownOf(actionButtonContainer!)();
   await flush();
   const [overlayTileGraphics] = lastGraphics(1);
@@ -219,7 +220,7 @@ describe('MatchScene', () => {
     const containersBefore = mockScene.add.container.mock.calls.length;
     pointerDownOf(occupantSprite(0))();
 
-    expect(mockScene.add.container.mock.calls.length).toBe(containersBefore + 3);
+    expect(mockScene.add.container.mock.calls.length).toBe(containersBefore + 4);
     expect(initToken).toHaveBeenCalledOnce();
   });
 
@@ -246,7 +247,7 @@ describe('MatchScene', () => {
 
     async function openMoveThenBomb(): Promise<void> {
       pointerDownOf(allSprites().at(-1)!)();
-      const buttons = lastContainers(3);
+      const buttons = lastContainers(4);
       pointerDownOf(buttons[MOVE_BUTTON]!)();
       await flush();
       pointerDownOf(buttons[BOMB_BUTTON]!)();
@@ -323,7 +324,7 @@ describe('MatchScene', () => {
     const onUnitPointerDown = pointerDownOf(occupantSprite(0));
     onUnitPointerDown();
 
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
 
@@ -487,7 +488,7 @@ describe('MatchScene', () => {
     await flush();
 
     pointerDownOf(unitGraphics)();
-    const [, placeBombButtonContainer] = lastContainers(3);
+    const [, placeBombButtonContainer] = lastContainers(4);
 
     expect(placeBombButtonContainer!.setInteractive).not.toHaveBeenCalled();
   });
@@ -657,7 +658,7 @@ describe('MatchScene', () => {
 
     const unitGraphics = occupantSprite(0);
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTileGraphics] = lastGraphics(1);
@@ -687,7 +688,7 @@ describe('MatchScene', () => {
 
     const unitGraphics = occupantSprite(0);
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTileGraphics] = lastGraphics(1);
@@ -761,7 +762,7 @@ describe('MatchScene', () => {
     finishMockMoveTween(unitGraphics, 48, 48);
 
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTileGraphics] = lastGraphics(1);
@@ -870,7 +871,7 @@ describe('MatchScene', () => {
     await bootScene();
 
     pointerDownOf(occupantSprite(0))();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTile] = lastGraphics(1);
@@ -997,7 +998,7 @@ describe('MatchScene', () => {
 
     const unitGraphics = occupantSprite(0);
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
 
@@ -1892,6 +1893,45 @@ describe('MatchScene', () => {
       ]);
     });
 
+    function prayedPlan(prayedBombId: number): GameEvent[] {
+      return [
+        { type: 'unitPrayed', unitId: unitID(0x21), target: { x: 0, y: 0 } },
+        {
+          type: 'bombCountdownUpdated',
+          bombId: bombID(prayedBombId),
+          position: { x: 0, y: 0 },
+          countdown: 8,
+        },
+      ];
+    }
+
+    async function replayPrayedPlan(prayedBombId: number): Promise<void> {
+      const bombs = [makeBomb({ id: bombID(9), countdown: 7 })];
+      queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 2, bombs }));
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
+        readyStatus({ planGameEvents: prayedPlan(prayedBombId) })
+      );
+      await bootScene();
+      await flush();
+      delayedCallAt(CPU_PLAN_EVENT_STEP_MS)();
+      await flush();
+    }
+
+    it("redraws a bomb's countdown while replaying a CPU Pray", async () => {
+      await replayPrayedPlan(9);
+
+      expect(textByContent('7').setText).toHaveBeenCalledWith('8');
+    });
+
+    it('shows an error and stops for a countdown update of an unknown bomb', async () => {
+      await replayPrayedPlan(5);
+
+      expect(textCalls().map(c => c[2])).toContain(
+        'Invalid bombCountdownUpdated event received from server'
+      );
+      expect(playResolveTurnEvents).not.toHaveBeenCalled();
+    });
+
     it('stops before resolving when a planned event is out of bounds', async () => {
       queueCpuTurn();
       vi.mocked(consumeCpuTurn).mockResolvedValue(
@@ -2611,7 +2651,7 @@ describe('MatchScene', () => {
       await bootScene();
 
       pointerDownOf(occupantSprite(0))();
-      const [moveButtonContainer] = lastContainers(3);
+      const [moveButtonContainer] = lastContainers(4);
       pointerDownOf(moveButtonContainer!)();
       await flush();
       const [overlayTile] = lastGraphics(1);
@@ -2670,7 +2710,7 @@ describe('MatchScene', () => {
 
     function clickLastSpriteThenMove(): void {
       pointerDownOf(allSprites().at(-1)!)();
-      pointerDownOf(lastContainers(3)[MOVE_BUTTON]!)();
+      pointerDownOf(lastContainers(4)[MOVE_BUTTON]!)();
     }
 
     async function startNewMatchWithTileReplyPending(): Promise<(tiles: Coordinate[]) => void> {

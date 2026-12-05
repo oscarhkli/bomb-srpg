@@ -1,15 +1,9 @@
 import type Phaser from 'phaser';
 import type { BombID, Coordinate, GameEvent, GameState, SoftBlockID, UnitID } from '../api/types';
-import {
-  BOMB_COUNTDOWN_ZERO_COLOR,
-  BOMB_COUNTDOWN_TEXT_COLOR,
-  BLAST_SPEED_MS_PER_TILE,
-  BLAST_DURATION_MS,
-  FIRE_DURATION_MS,
-} from './constants';
+import { BLAST_SPEED_MS_PER_TILE, BLAST_DURATION_MS, FIRE_DURATION_MS } from './constants';
 import { cardinalDistance, reachTimeMs } from './reachTime';
 import { drawGrowingBeam, drawFireShape, type CardinalDirection } from './blastEffects';
-import { colorToCss } from '../ui/gameObjectUtils';
+import { renderBombCountdownText } from './boardRenderer';
 
 export interface BombGraphics {
   container: Phaser.GameObjects.Container;
@@ -28,16 +22,6 @@ export interface ResolveTurnPlayerOptions {
 export interface PlayResult {
   ok: boolean;
   done: Promise<void>;
-}
-
-function renderBombCountdownText(text: Phaser.GameObjects.Text, countdown: number): void {
-  if (countdown === 0) {
-    text.setText('!');
-    text.setColor(colorToCss(BOMB_COUNTDOWN_ZERO_COLOR));
-  } else {
-    text.setText(String(countdown));
-    text.setColor(colorToCss(BOMB_COUNTDOWN_TEXT_COLOR));
-  }
 }
 
 function inBounds(snapshot: GameState, p: Coordinate): boolean {
