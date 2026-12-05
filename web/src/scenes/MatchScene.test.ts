@@ -2001,6 +2001,32 @@ describe('MatchScene', () => {
     );
   });
 
+  describe('a resolve', () => {
+    it('adds no pray flash for a countdown tick', async () => {
+      const bombs = [makeBomb({ id: bombID(9), countdown: 7 })];
+      queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, bombs }));
+      vi.mocked(resolveTurn).mockResolvedValue({
+        resolveTurnGameEvents: [
+          {
+            type: 'bombCountdownUpdated',
+            bombId: bombID(9),
+            position: { x: 0, y: 0 },
+            countdown: 6,
+          },
+        ],
+      });
+      await bootScene();
+
+      clickSummaryPanelButton('resolve');
+      const [yesButtonContainer] = lastContainers(2);
+      pointerDownOf(yesButtonContainer!)();
+      await flush();
+
+      expect(playResolveTurnEvents).toHaveBeenCalled();
+      expect(flashTweens()).toHaveLength(0);
+    });
+  });
+
   describe('a player Pray', () => {
     const prayEvents = (target: Coordinate, prayedBombId = 9): GameEvent[] => [
       { type: 'unitPrayed', unitId: unitID(7), target },

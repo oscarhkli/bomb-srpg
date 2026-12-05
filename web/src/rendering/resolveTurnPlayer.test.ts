@@ -60,6 +60,7 @@ describe('playResolveTurnEvents — bombCountdownUpdated', () => {
     expect(result.ok).toBe(true);
     delayedCallAt(0)();
     expect(countdownText.setText).toHaveBeenCalledWith('3');
+    expect(mockScene.tweens.add).not.toHaveBeenCalled();
   });
 
   it('renders a red "!" when countdown reaches 0', () => {
