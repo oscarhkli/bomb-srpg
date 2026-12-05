@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { destroyAll, colorToCss } from '../ui/gameObjectUtils';
-import { BOMB_COUNTDOWN_TEXT_COLOR } from './constants';
+import { BOMB_COUNTDOWN_TEXT_COLOR, BOMB_COUNTDOWN_ZERO_COLOR } from './constants';
 import { firstNonBaseFrame } from './spriteFrames';
 import { boardOffset, setBoardOffset } from './boardOffset';
 import type { BombGraphics } from './resolveTurnPlayer';
@@ -179,6 +179,16 @@ export function renderBomb(ctx: BoardRenderContext, bomb: Bomb): void {
 
   attachContainerClickLogger(container, `Bomb ${bomb.id}`, bomb);
   ctx.bombGraphicsById.set(bomb.id, { container, countdownText: text });
+}
+
+export function renderBombCountdownText(text: Phaser.GameObjects.Text, countdown: number): void {
+  if (countdown === 0) {
+    text.setText('!');
+    text.setColor(colorToCss(BOMB_COUNTDOWN_ZERO_COLOR));
+  } else {
+    text.setText(String(countdown));
+    text.setColor(colorToCss(BOMB_COUNTDOWN_TEXT_COLOR));
+  }
 }
 
 function attachContainerClickLogger(

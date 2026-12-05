@@ -16,6 +16,7 @@ import {
   fireCameraFadeOutComplete,
   delayedCallAt,
   drainDelayedCalls,
+  textCalls,
 } from '../test/sceneHelpers';
 import {
   makeCfg,
@@ -1890,6 +1891,45 @@ describe('MatchScene', () => {
       expect(mockScene.time.delayedCall.mock.calls.map(c => c[0] as number)).toEqual([
         250, 500, 1000, 2000, 2000,
       ]);
+    });
+
+    function prayedPlan(prayedBombId: number): GameEvent[] {
+      return [
+        { type: 'unitPrayed', unitId: unitID(0x21), target: { x: 0, y: 0 } },
+        {
+          type: 'bombCountdownUpdated',
+          bombId: bombID(prayedBombId),
+          position: { x: 0, y: 0 },
+          countdown: 8,
+        },
+      ];
+    }
+
+    async function replayPrayedPlan(prayedBombId: number): Promise<void> {
+      const bombs = [makeBomb({ id: bombID(9), countdown: 7 })];
+      queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 2, bombs }));
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
+        readyStatus({ planGameEvents: prayedPlan(prayedBombId) })
+      );
+      await bootScene();
+      await flush();
+      delayedCallAt(CPU_PLAN_EVENT_STEP_MS)();
+      await flush();
+    }
+
+    it("redraws a bomb's countdown while replaying a CPU Pray", async () => {
+      await replayPrayedPlan(9);
+
+      expect(textByContent('7').setText).toHaveBeenCalledWith('8');
+    });
+
+    it('shows an error and stops for a countdown update of an unknown bomb', async () => {
+      await replayPrayedPlan(5);
+
+      expect(textCalls().map(c => c[2])).toContain(
+        'Invalid bombCountdownUpdated event received from server'
+      );
+      expect(playResolveTurnEvents).not.toHaveBeenCalled();
     });
 
     it('stops before resolving when a planned event is out of bounds', async () => {
