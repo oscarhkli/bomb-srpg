@@ -115,7 +115,7 @@ async function expectActionStackClearedBy(
   await bootScene();
 
   pointerDownOf(occupantSprite(0))();
-  const [moveButtonContainer] = lastContainers(3);
+  const [moveButtonContainer] = lastContainers(4);
 
   clickSummaryPanelButton(button);
 
@@ -139,7 +139,7 @@ async function submitViaUI(
   buttonIndex: typeof MOVE_BUTTON | typeof BOMB_BUTTON
 ): Promise<void> {
   pointerDownOf(unitGraphics)();
-  const actionButtonContainer = lastContainers(3)[buttonIndex];
+  const actionButtonContainer = lastContainers(4)[buttonIndex];
   pointerDownOf(actionButtonContainer!)();
   await flush();
   const [overlayTileGraphics] = lastGraphics(1);
@@ -220,7 +220,7 @@ describe('MatchScene', () => {
     const containersBefore = mockScene.add.container.mock.calls.length;
     pointerDownOf(occupantSprite(0))();
 
-    expect(mockScene.add.container.mock.calls.length).toBe(containersBefore + 3);
+    expect(mockScene.add.container.mock.calls.length).toBe(containersBefore + 4);
     expect(initToken).toHaveBeenCalledOnce();
   });
 
@@ -247,7 +247,7 @@ describe('MatchScene', () => {
 
     async function openMoveThenBomb(): Promise<void> {
       pointerDownOf(allSprites().at(-1)!)();
-      const buttons = lastContainers(3);
+      const buttons = lastContainers(4);
       pointerDownOf(buttons[MOVE_BUTTON]!)();
       await flush();
       pointerDownOf(buttons[BOMB_BUTTON]!)();
@@ -324,7 +324,7 @@ describe('MatchScene', () => {
     const onUnitPointerDown = pointerDownOf(occupantSprite(0));
     onUnitPointerDown();
 
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
 
@@ -488,7 +488,7 @@ describe('MatchScene', () => {
     await flush();
 
     pointerDownOf(unitGraphics)();
-    const [, placeBombButtonContainer] = lastContainers(3);
+    const [, placeBombButtonContainer] = lastContainers(4);
 
     expect(placeBombButtonContainer!.setInteractive).not.toHaveBeenCalled();
   });
@@ -658,7 +658,7 @@ describe('MatchScene', () => {
 
     const unitGraphics = occupantSprite(0);
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTileGraphics] = lastGraphics(1);
@@ -688,7 +688,7 @@ describe('MatchScene', () => {
 
     const unitGraphics = occupantSprite(0);
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTileGraphics] = lastGraphics(1);
@@ -762,7 +762,7 @@ describe('MatchScene', () => {
     finishMockMoveTween(unitGraphics, 48, 48);
 
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTileGraphics] = lastGraphics(1);
@@ -871,7 +871,7 @@ describe('MatchScene', () => {
     await bootScene();
 
     pointerDownOf(occupantSprite(0))();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
     const [overlayTile] = lastGraphics(1);
@@ -998,7 +998,7 @@ describe('MatchScene', () => {
 
     const unitGraphics = occupantSprite(0);
     pointerDownOf(unitGraphics)();
-    const [moveButtonContainer] = lastContainers(3);
+    const [moveButtonContainer] = lastContainers(4);
     pointerDownOf(moveButtonContainer!)();
     await flush();
 
@@ -2651,7 +2651,7 @@ describe('MatchScene', () => {
       await bootScene();
 
       pointerDownOf(occupantSprite(0))();
-      const [moveButtonContainer] = lastContainers(3);
+      const [moveButtonContainer] = lastContainers(4);
       pointerDownOf(moveButtonContainer!)();
       await flush();
       const [overlayTile] = lastGraphics(1);
@@ -2710,7 +2710,7 @@ describe('MatchScene', () => {
 
     function clickLastSpriteThenMove(): void {
       pointerDownOf(allSprites().at(-1)!)();
-      pointerDownOf(lastContainers(3)[MOVE_BUTTON]!)();
+      pointerDownOf(lastContainers(4)[MOVE_BUTTON]!)();
     }
 
     async function startNewMatchWithTileReplyPending(): Promise<(tiles: Coordinate[]) => void> {

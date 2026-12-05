@@ -71,7 +71,7 @@ describe('MatchSummaryPanel button', () => {
     const button = firstGraphics();
     expect(button.fillRoundedRect).toHaveBeenCalledWith(
       536,
-      97,
+      75,
       MATCH_SUMMARY_BUTTON_SIZE,
       MATCH_SUMMARY_BUTTON_SIZE,
       expect.any(Number)

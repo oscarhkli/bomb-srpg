@@ -11,6 +11,8 @@ import {
   BUTTON_LABEL_MOVE,
   BUTTON_LABEL_BOMB,
   BUTTON_LABEL_BACK,
+  BUTTON_LABEL_SKILL,
+  BUTTON_LABEL_SKILL_BW,
   BUTTON_LABEL_MOVE_BW,
   BUTTON_LABEL_BOMB_BW,
   SPRITE_BUTTON_ROW_SPACING,
@@ -41,7 +43,7 @@ type ActionStackEntry =
   | { kind: 'allowedTilesShown'; turnCmdType: TurnCmdType; tiles: Coordinate[] }
   | { kind: 'confirmPending'; turnCmdType: TurnCmdType; target: Coordinate };
 
-const BUTTON_COUNT = 3;
+const BUTTON_COUNT = 4;
 
 export function turnCommandPanelHeight(scene: Phaser.Scene): number {
   const { height } = buttonFrameSize(scene);
@@ -105,7 +107,17 @@ export default class TurnCommandPanel {
         void this.onActionButtonClick('placeBomb');
       }
     );
-    this.drawButton(centerX, firstCenterY, BUTTON_LABEL_BACK, undefined, buttonHeight, 2, () =>
+    const hasActiveSkill = unit.skills.some(skill => skill.kind === 'active');
+    this.drawButton(
+      centerX,
+      firstCenterY,
+      BUTTON_LABEL_SKILL,
+      unit.hasUsedSkill || !hasActiveSkill ? BUTTON_LABEL_SKILL_BW : undefined,
+      buttonHeight,
+      2,
+      () => undefined
+    );
+    this.drawButton(centerX, firstCenterY, BUTTON_LABEL_BACK, undefined, buttonHeight, 3, () =>
       this.onBackButtonClick()
     );
   }

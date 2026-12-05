@@ -13,6 +13,8 @@ import {
   BUTTON_LABEL_BACK,
   BUTTON_LABEL_MOVE_BW,
   BUTTON_LABEL_BOMB_BW,
+  BUTTON_LABEL_SKILL,
+  BUTTON_LABEL_SKILL_BW,
   BUTTON_TEXTURE_NEUTRAL,
   BUTTON_TEXTURE_NEUTRAL_BW,
   ALLOWED_TILE_MOVE_COLOR,
@@ -20,7 +22,7 @@ import {
   ALLOWED_TILE_BOMB_COLOR,
 } from '../constants';
 import TurnCommandPanel from './TurnCommandPanel';
-import type { Coordinate, TurnCmdType } from '../api/types';
+import type { Coordinate, TurnCmdType, Unit } from '../api/types';
 import { makeUnit } from '../test/fixtures';
 
 function makePanel(overrides: Partial<Record<string, unknown>> = {}) {
@@ -68,33 +70,38 @@ function lastPanelTextures(): string[][] {
   const keys = (mockScene.add.image.mock.calls as unknown as [number, number, string][]).map(
     c => c[2]
   );
-  const [moveBg, move, bombBg, bomb, backBg, back] = keys.slice(-6);
+  const [moveBg, move, bombBg, bomb, skillBg, skill, backBg, back] = keys.slice(-8);
   return [
     [moveBg!, move!],
     [bombBg!, bomb!],
+    [skillBg!, skill!],
     [backBg!, back!],
   ];
 }
+
+const CLERIC_SKILLS: Unit['skills'] = [{ kind: 'active', name: 'Pray', range: 8 }];
 
 const COLOUR_MOVE = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_MOVE];
 const COLOUR_BOMB = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_BOMB];
 const COLOUR_BACK = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_BACK];
 const GREY_MOVE = [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_MOVE_BW];
 const GREY_BOMB = [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_BOMB_BW];
+const COLOUR_SKILL = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_SKILL];
+const GREY_SKILL = [BUTTON_TEXTURE_NEUTRAL_BW, BUTTON_LABEL_SKILL_BW];
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe('TurnCommandPanel', () => {
-  it('stacks Move/Bomb/Back centered in GameControlRegion, bottom-anchored with a 40px margin', () => {
+  it('stacks Move/Bomb/Skill/Back centered in GameControlRegion, bottom-anchored with a 40px margin', () => {
     const { panel } = makePanel();
 
     panel.openFor(makeUnit());
 
     const centerX = GAME_CONTROL_REGION_X + GAME_CONTROL_REGION_WIDTH / 2;
     const buttonHeight = 100;
-    const stackHeight = 3 * buttonHeight + 2 * SPRITE_BUTTON_ROW_SPACING;
+    const stackHeight = 4 * buttonHeight + 3 * SPRITE_BUTTON_ROW_SPACING;
     const panelBottomY = GAME_CONTROL_REGION_HEIGHT - TURN_COMMAND_PANEL_BOTTOM_MARGIN;
     const firstCenterY = panelBottomY - stackHeight + buttonHeight / 2;
 
@@ -109,14 +116,19 @@ describe('TurnCommandPanel', () => {
       centerX,
       firstCenterY + 2 * (buttonHeight + SPRITE_BUTTON_ROW_SPACING)
     );
+    expect(mockScene.add.container).toHaveBeenNthCalledWith(
+      4,
+      centerX,
+      firstCenterY + 3 * (buttonHeight + SPRITE_BUTTON_ROW_SPACING)
+    );
   });
 
-  it('draws three SpriteButtons with the Move/Bomb/Back labels when opened for a fresh unit', () => {
+  it('draws four SpriteButtons with the Move/Bomb/Skill/Back labels when opened for a fresh unit', () => {
     const { panel } = makePanel();
 
     panel.openFor(makeUnit());
 
-    expect(allContainers()).toHaveLength(3);
+    expect(allContainers()).toHaveLength(4);
     expect(mockScene.add.image).toHaveBeenCalledWith(
       0,
       0,
@@ -142,8 +154,8 @@ describe('TurnCommandPanel', () => {
 
     panel.openFor(makeUnit({ hasMoved: true }));
 
-    expect(lastPanelTextures()).toEqual([GREY_MOVE, COLOUR_BOMB, COLOUR_BACK]);
-    const [move, bomb, back] = allContainers();
+    expect(lastPanelTextures()).toEqual([GREY_MOVE, COLOUR_BOMB, GREY_SKILL, COLOUR_BACK]);
+    const [move, bomb, , back] = allContainers();
     expect(move!.setInteractive).not.toHaveBeenCalled();
     expect(bomb!.setInteractive).toHaveBeenCalled();
     expect(back!.setInteractive).toHaveBeenCalled();
@@ -157,7 +169,7 @@ describe('TurnCommandPanel', () => {
 
     panel.openFor(makeUnit(unit));
 
-    expect(lastPanelTextures()).toEqual([COLOUR_MOVE, GREY_BOMB, COLOUR_BACK]);
+    expect(lastPanelTextures()).toEqual([COLOUR_MOVE, GREY_BOMB, GREY_SKILL, COLOUR_BACK]);
     const [move, bomb] = allContainers();
     expect(move!.setInteractive).toHaveBeenCalled();
     expect(bomb!.setInteractive).not.toHaveBeenCalled();
@@ -171,7 +183,7 @@ describe('TurnCommandPanel', () => {
 
     panel.openFor(makeUnit({ hasUsedSkill: false, maxBombCount: 1, bombUsed: 0 }));
     expect(lastPanelTextures()[1]).toEqual(COLOUR_BOMB);
-    expect(lastContainers(3)[1]!.setInteractive).toHaveBeenCalled();
+    expect(lastContainers(4)[1]!.setInteractive).toHaveBeenCalled();
   });
 
   it('gives Move its colour back when reopened with hasMoved false', () => {
@@ -181,7 +193,7 @@ describe('TurnCommandPanel', () => {
     panel.openFor(makeUnit({ hasMoved: false }));
 
     expect(lastPanelTextures()[0]).toEqual(COLOUR_MOVE);
-    expect(lastContainers(3)[0]!.setInteractive).toHaveBeenCalled();
+    expect(lastContainers(4)[0]!.setInteractive).toHaveBeenCalled();
   });
 
   it('renders placeBombButton enabled when unit has an unused action and a bomb charge left', () => {
@@ -193,11 +205,41 @@ describe('TurnCommandPanel', () => {
     expect(allContainers()[1]!.setInteractive).toHaveBeenCalled();
   });
 
+  it.each<[string, Partial<Unit>]>([
+    ['has no skills', { skills: [] }],
+    [
+      'has passive skills only',
+      {
+        skills: [
+          { kind: 'passive', name: 'Jump' },
+          { kind: 'passive', name: 'Fly' },
+        ],
+      },
+    ],
+    ['has used a skill or a bomb', { skills: CLERIC_SKILLS, hasUsedSkill: true }],
+  ])('greys Skill, and makes it unclickable, when the unit %s', (_reason, unit) => {
+    const { panel } = makePanel();
+
+    panel.openFor(makeUnit(unit));
+
+    expect(lastPanelTextures()[2]).toEqual(GREY_SKILL);
+    expect(allContainers()[2]!.setInteractive).not.toHaveBeenCalled();
+  });
+
+  it('colours Skill for an unused active skill', () => {
+    const { panel } = makePanel();
+
+    panel.openFor(makeUnit({ skills: CLERIC_SKILLS }));
+
+    expect(lastPanelTextures()[2]).toEqual(COLOUR_SKILL);
+    expect(allContainers()[2]!.setInteractive).toHaveBeenCalled();
+  });
+
   it('hides the panel when backButton is clicked with nothing to roll back', () => {
     const { panel } = makePanel();
     panel.openFor(makeUnit());
 
-    const [, , backButtonContainer] = allContainers();
+    const [, , , backButtonContainer] = allContainers();
     clickPointerdown(backButtonContainer!);
 
     allContainers().forEach(c => expect(c.destroy).toHaveBeenCalled());
@@ -207,7 +249,7 @@ describe('TurnCommandPanel', () => {
     const { panel } = makePanel({ isConfirmOpen: vi.fn(() => true) });
     panel.openFor(makeUnit());
 
-    const [, , backButtonContainer] = allContainers();
+    const [, , , backButtonContainer] = allContainers();
     clickPointerdown(backButtonContainer!);
 
     allContainers().forEach(c => expect(c.destroy).not.toHaveBeenCalled());
@@ -261,7 +303,7 @@ describe('TurnCommandPanel', () => {
     const { panel } = makePanel({ getAllowedTiles: vi.fn().mockResolvedValue(tiles) });
     panel.openFor(makeUnit());
 
-    const [moveButtonContainer, , backButtonContainer] = allContainers();
+    const [moveButtonContainer, , , backButtonContainer] = allContainers();
     clickPointerdown(moveButtonContainer!);
     await Promise.resolve();
     await Promise.resolve();
@@ -394,7 +436,7 @@ describe('TurnCommandPanel', () => {
     const getAllowedTiles = vi.fn().mockResolvedValue([{ x: 1, y: 0 }]);
     const { panel } = makePanel({ getAllowedTiles });
     panel.openFor(makeUnit());
-    const [move, bomb, back] = allContainers();
+    const [move, bomb, , back] = allContainers();
 
     clickPointerdown(move!);
     await settle();
@@ -465,7 +507,7 @@ describe('TurnCommandPanel', () => {
       const { replies, getAllowedTiles } = holdReplies(2);
       const { panel } = makePanel({ getAllowedTiles });
       panel.openFor(makeUnit());
-      const [move, bomb, back] = allContainers();
+      const [move, bomb, , back] = allContainers();
       clickPointerdown(move!);
       replies[0]!.resolve(TILES);
       await settle();
@@ -486,7 +528,7 @@ describe('TurnCommandPanel', () => {
       const isLocked = vi.fn(() => false);
       const { panel } = makePanel({ getAllowedTiles, isLocked });
       panel.openFor(makeUnit());
-      const [move, bomb, back] = allContainers();
+      const [move, bomb, , back] = allContainers();
       clickPointerdown(move!);
 
       isLocked.mockReturnValue(true);
@@ -502,7 +544,7 @@ describe('TurnCommandPanel', () => {
       const { replies, getAllowedTiles } = holdReplies(2);
       const { panel } = makePanel({ getAllowedTiles });
       panel.openFor(makeUnit());
-      const [move, bomb, back] = allContainers();
+      const [move, bomb, , back] = allContainers();
       clickPointerdown(move!);
       clickPointerdown(bomb!);
 
@@ -557,7 +599,7 @@ describe('TurnCommandPanel', () => {
       const isLocked = vi.fn(() => false);
       const { panel } = makePanel({ isLocked, getAllowedTiles: vi.fn().mockResolvedValue(tiles) });
       panel.openFor(makeUnit());
-      const [, , backButtonContainer] = allContainers();
+      const [, , , backButtonContainer] = allContainers();
 
       isLocked.mockReturnValue(true);
       clickPointerdown(backButtonContainer!);
