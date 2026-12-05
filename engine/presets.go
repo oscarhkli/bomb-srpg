@@ -40,16 +40,6 @@ func archetypesRegistry() []Archetype {
 			Selectable:   true,
 		},
 		{
-			Name:         "Bandit",
-			BaseSpeed:    3,
-			BombMaxRange: 1,
-			BombMinRange: 1,
-			BombPower:    2,
-			MaxBombCount: 1,
-			BaseHP:       1,
-			Selectable:   true,
-		},
-		{
 			Name:         "Cleric",
 			BaseSpeed:    1,
 			BombMaxRange: 1,
@@ -58,6 +48,16 @@ func archetypesRegistry() []Archetype {
 			MaxBombCount: 1,
 			BaseHP:       1,
 			ActiveSkills: []ActiveSkill{{Name: SkillPray, Range: 8}},
+			Selectable:   true,
+		},
+		{
+			Name:         "Bandit",
+			BaseSpeed:    3,
+			BombMaxRange: 1,
+			BombMinRange: 1,
+			BombPower:    2,
+			MaxBombCount: 1,
+			BaseHP:       1,
 			Selectable:   true,
 		},
 		{
