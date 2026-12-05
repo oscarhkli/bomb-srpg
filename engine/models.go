@@ -216,11 +216,10 @@ type TeamSlot struct {
 }
 
 type GameCfg struct {
-	VsCPU       bool
-	StagePreset string
-	P1Slots     []TeamSlot
-	P2Slots     []TeamSlot
-	// Turn limit; 0 = instant sudden death
+	VsCPU                       bool
+	StagePreset                 string
+	P1Slots                     []TeamSlot
+	P2Slots                     []TeamSlot
 	MaxTurns                    int
 	AllowResetTurn              bool
 	GlobalSpeedOverride         int
