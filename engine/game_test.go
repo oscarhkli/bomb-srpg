@@ -497,14 +497,11 @@ func TestInitGameState_Suite(t *testing.T) {
 					}
 				})
 
-				var expectedPosition Coordinate
 				_, index := id.Decode()
-				switch int(unit.Team) {
-				case 1:
-					expectedPosition = preset.P1StartingPositions[index]
-				case 2:
+				expectedPosition := preset.P1StartingPositions[index]
+				if unit.Team == Team2 {
 					expectedPosition = preset.P2StartingPositions[index]
-				default:
+				} else if unit.Team != Team1 {
 					t.Errorf("Unit ID %d has invalid team %d", id, unit.Team)
 				}
 				if unit.Position != expectedPosition {
