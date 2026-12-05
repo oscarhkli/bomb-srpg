@@ -271,8 +271,9 @@ const (
 	PassBombs
 )
 
+const UnlimitedSteps = -1
+
 type MovementRule struct {
-	// Max steps; -1 = unlimited
 	MaxSteps        int
 	Pattern         stepPattern
 	CanTurn         bool

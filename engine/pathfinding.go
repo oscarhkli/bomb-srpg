@@ -41,7 +41,7 @@ func (gs *GameState) findReachableTiles(startPos Coordinate, rule MovementRule, 
 		current := queue[0]
 		queue = queue[1:]
 
-		if rule.MaxSteps != -1 && current.Step >= rule.MaxSteps {
+		if rule.MaxSteps != UnlimitedSteps && current.Step >= rule.MaxSteps {
 			continue
 		}
 		queue = gs.expandNode(queue, current, rule, grid, steps)
