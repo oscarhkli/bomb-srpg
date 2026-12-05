@@ -11,7 +11,7 @@ import {
   SPRITE_BUTTON_ROW_SPACING,
 } from '../constants';
 import SpriteButton, { buttonFrameSize } from './spriteButton';
-import { verticalButtonY } from './pillButton';
+import { attachRectClickHandler, verticalButtonY } from './pillButton';
 
 const DIALOG_MARGIN = 12;
 
@@ -36,6 +36,7 @@ export default class ConfirmDialog {
     bg.setScrollFactor(0);
     bg.fillStyle(CONFIRM_DIALOG_DIM_COLOR, CONFIRM_DIALOG_DIM_ALPHA);
     bg.fillRect(x, y, CONFIRM_DIALOG_WIDTH, CONFIRM_DIALOG_HEIGHT);
+    attachRectClickHandler(bg, 0, 0, width, height, () => undefined);
     this.objects.push(bg);
 
     const promptText = this.scene.add.text(width / 2, y + DIALOG_MARGIN, text, {
