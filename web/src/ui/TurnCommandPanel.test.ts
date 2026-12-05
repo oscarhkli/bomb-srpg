@@ -81,6 +81,14 @@ function lastPanelTextures(): string[][] {
   ];
 }
 
+function lastListLabels(): string[] {
+  const keys = (mockScene.add.image.mock.calls as unknown as [number, number, string][]).map(
+    c => c[2]
+  );
+  const [, first, , second] = keys.slice(-4);
+  return [first!, second!];
+}
+
 const CLERIC_SKILLS: Unit['skills'] = [{ kind: 'active', name: 'Pray', range: 8 }];
 
 const COLOUR_MOVE = [BUTTON_TEXTURE_NEUTRAL, BUTTON_LABEL_MOVE];
@@ -471,14 +479,6 @@ describe('TurnCommandPanel', () => {
     const PRAY_ROW = 0;
     const LIST_BACK_ROW = 1;
 
-    function lastListLabels(): string[] {
-      const keys = (mockScene.add.image.mock.calls as unknown as [number, number, string][]).map(
-        c => c[2]
-      );
-      const [, first, , second] = keys.slice(-4);
-      return [first!, second!];
-    }
-
     it('shows Pray and Back, with Back where it was', () => {
       openCleric();
       const rootBackAt = mockScene.add.container.mock.calls[ROOT_BACK_ROW];
@@ -560,9 +560,12 @@ describe('TurnCommandPanel', () => {
 
     it('draws no late Pray tiles after Back', async () => {
       const reply = Promise.withResolvers<Coordinate[]>();
-      const { onError } = openCleric({ getAllowedTiles: vi.fn(() => reply.promise) });
+      const { getAllowedTiles, onError } = openCleric({
+        getAllowedTiles: vi.fn(() => reply.promise),
+      });
       clickRootRow(SKILL_ROW);
       clickListRow(PRAY_ROW);
+      expect(getAllowedTiles).toHaveBeenCalledWith(expect.anything(), 'pray');
 
       clickListRow(LIST_BACK_ROW);
       reply.resolve(TILES);
@@ -621,8 +624,10 @@ describe('TurnCommandPanel', () => {
     });
 
     it('draws nothing for an empty reply', async () => {
-      await openPrayTiles([]);
+      const { getAllowedTiles, onError } = await openPrayTiles([]);
 
+      expect(getAllowedTiles).toHaveBeenCalledWith(9, 'pray');
+      expect(onError).not.toHaveBeenCalled();
       expect(allGraphics()).toHaveLength(0);
     });
 
@@ -634,12 +639,14 @@ describe('TurnCommandPanel', () => {
 
       expect(allGraphics()).toHaveLength(2);
       expect(allGraphics()[1]!.fillStyle).toHaveBeenCalledWith(0x9fe3ff, 0.35);
+      expect(lastListLabels()).toEqual([BUTTON_LABEL_PRAY, BUTTON_LABEL_BACK]);
 
       clickPointerdown(lastContainers(2)[1]!);
 
       expect(allGraphics()[1]!.destroy).toHaveBeenCalled();
       expect(allGraphics()).toHaveLength(2);
       expect(lastContainers(2)[0]!.destroy).not.toHaveBeenCalled();
+      expect(lastListLabels()).toEqual([BUTTON_LABEL_PRAY, BUTTON_LABEL_BACK]);
 
       clickPointerdown(lastContainers(2)[1]!);
 
