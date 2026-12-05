@@ -15,8 +15,8 @@ func TestPlayout(t *testing.T) {
 	king := engine.TeamSlot{Archetype: "King", Role: engine.RoleKing}
 	fighter := engine.TeamSlot{Archetype: "Fighter", Role: engine.RoleNormal}
 	witch := engine.TeamSlot{Archetype: "Witch", Role: engine.RoleNormal}
-	bandit := engine.TeamSlot{Archetype: "Bandit", Role: engine.RoleNormal}
 	cleric := engine.TeamSlot{Archetype: "Cleric", Role: engine.RoleNormal}
+	bandit := engine.TeamSlot{Archetype: "Bandit", Role: engine.RoleNormal}
 	boss := engine.TeamSlot{Archetype: "Prologue", Role: engine.RoleBoss}
 
 	prologue := engine.GameCfg{
@@ -32,7 +32,7 @@ func TestPlayout(t *testing.T) {
 		{name: "prologue", cfg: prologue},
 		{name: "full5v5", cfg: engine.GameCfg{
 			StagePreset: "Standard",
-			P1Slots:     []engine.TeamSlot{king, fighter, witch, bandit, cleric},
+			P1Slots:     []engine.TeamSlot{king, fighter, witch, cleric, bandit},
 			P2Slots:     []engine.TeamSlot{king, witch, cleric, bandit, bandit},
 			MaxTurns:    15,
 		}},
