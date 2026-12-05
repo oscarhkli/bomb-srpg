@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   buttonLook,
+  allowedTileCount,
   bombCountdownLabel,
   buttonVisible,
   clickAllowedTile,
@@ -302,6 +303,7 @@ test("a Cleric prays and a bomb's countdown goes up", async ({ page, request }) 
   expect(prayRequests).toEqual([]);
 
   await clickPrayButton(page);
+  await expect.poll(() => allowedTileCount(page)).toBe(1);
   await clickAllowedTile(page, 0);
   await clickConfirmYes(page);
 
