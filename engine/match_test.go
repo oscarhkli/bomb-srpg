@@ -16,7 +16,7 @@ func TestMatch_ResetTurn(t *testing.T) {
 				unitID: {HP: 5},
 			},
 		},
-		PlaybackLog: []GameEvent{UnitMoved{UnitID: 16, From: Coordinate{X: 1, Y: 2}, To: Coordinate{X: 1, Y: 3}}},
+		PendingEvents: []GameEvent{UnitMoved{UnitID: 16, From: Coordinate{X: 1, Y: 2}, To: Coordinate{X: 1, Y: 3}}},
 	}
 	m.WorkingState = m.trueState.DeepCopy()
 
@@ -31,8 +31,8 @@ func TestMatch_ResetTurn(t *testing.T) {
 	if m.trueState.Units[unitID].HP != 5 || m.WorkingState.Units[unitID].HasMoved {
 		t.Errorf("CRITICAL POINTER LEAK: Sandbox action permanently corrupted your master trueState checkpoint!")
 	}
-	if len(m.PlaybackLog) > 0 {
-		t.Errorf("Rollback invariant broken: playbackLog still exists after reset!")
+	if len(m.PendingEvents) > 0 {
+		t.Errorf("Rollback invariant broken: PendingEvents still exists after reset!")
 	}
 }
 
@@ -56,8 +56,8 @@ func TestMatch_SubmitAction_AllowResetTurn(t *testing.T) {
 
 	m.submitAction(event)
 
-	if len(m.PlaybackLog) == 0 {
-		t.Errorf("Expected PlaybackLog to capture and retain the submitted event payload successfully")
+	if len(m.PendingEvents) == 0 {
+		t.Errorf("Expected PendingEvents to capture and retain the submitted event payload successfully")
 	}
 
 	if reflect.DeepEqual(m.trueState, m.WorkingState) {
@@ -85,8 +85,8 @@ func TestMatch_SubmitAction_DisallowResetTurn(t *testing.T) {
 
 	m.submitAction(event)
 
-	if len(m.PlaybackLog) == 0 {
-		t.Errorf("Expected PlaybackLog to capture and retain the submitted event payload successfully")
+	if len(m.PendingEvents) == 0 {
+		t.Errorf("Expected PendingEvents to capture and retain the submitted event payload successfully")
 	}
 
 	if !reflect.DeepEqual(m.trueState, m.WorkingState) {
@@ -107,7 +107,7 @@ func TestMatch_Surrender(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := newTestMatch(1, 2)
-			m.PlaybackLog = append(m.PlaybackLog, UnitDied{UnitID: 16, Position: Coordinate{X: 0, Y: 0}})
+			m.PendingEvents = append(m.PendingEvents, UnitDied{UnitID: 16, Position: Coordinate{X: 0, Y: 0}})
 
 			gameEvents := m.Surrender(tt.teamID)
 
@@ -128,8 +128,8 @@ func TestMatch_Surrender(t *testing.T) {
 				t.Error("Missing critical MatchEndedEvent token inside returned telemetry array stream")
 			}
 
-			if len(m.PlaybackLog) != 0 {
-				t.Errorf("Expectd clean slice array from PlaybackLog, got %d items", len(m.PlaybackLog))
+			if len(m.PendingEvents) != 0 {
+				t.Errorf("Expectd clean slice array from PendingEvents, got %d items", len(m.PendingEvents))
 			}
 		})
 	}
@@ -158,8 +158,8 @@ func TestMatch_CommandMoveUnit(t *testing.T) {
 		if len(gameEvents) != 1 || !eventIs[UnitMoved](gameEvents[0]) {
 			t.Fatalf("expected 1 UnitMoved GameEvent returned, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) != 1 || !eventIs[UnitMoved](m.PlaybackLog[0]) {
-			t.Fatalf("expected event submitted to PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) != 1 || !eventIs[UnitMoved](m.PendingEvents[0]) {
+			t.Fatalf("expected event submitted to PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 
@@ -173,8 +173,8 @@ func TestMatch_CommandMoveUnit(t *testing.T) {
 		if len(gameEvents) != 0 {
 			t.Errorf("expected no GameEvents on error, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) != 0 {
-			t.Errorf("expected nothing submitted on error, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) != 0 {
+			t.Errorf("expected nothing submitted on error, got %#v", m.PendingEvents)
 		}
 	})
 }
@@ -478,8 +478,8 @@ func TestMatch_BeginTurn_NotTriggeringSuddenDeath(t *testing.T) {
 		if len(gameEvents) > 0 {
 			t.Errorf("expected empty gameEvents return, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) > 0 {
-			t.Errorf("expected empty PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) > 0 {
+			t.Errorf("expected empty PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 
@@ -505,8 +505,8 @@ func TestMatch_BeginTurn_NotTriggeringSuddenDeath(t *testing.T) {
 		if len(gameEvents) > 0 {
 			t.Errorf("expected empty gameEvents return, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) > 0 {
-			t.Errorf("expected empty PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) > 0 {
+			t.Errorf("expected empty PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 }
@@ -550,8 +550,8 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 		if len(gameEvents) != 2 {
 			t.Errorf("expected 2 gameEvents return, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) > 0 {
-			t.Errorf("expected empty PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) > 0 {
+			t.Errorf("expected empty PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 
@@ -590,8 +590,8 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 		if len(gameEvents) != 1 {
 			t.Errorf("expected 1 gameEvents return, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) > 0 {
-			t.Errorf("expected empty PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) > 0 {
+			t.Errorf("expected empty PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 
@@ -624,8 +624,8 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 		if len(gameEvents) > 0 {
 			t.Errorf("expected empty gameEvents return, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) > 0 {
-			t.Errorf("expected empty PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) > 0 {
+			t.Errorf("expected empty PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 }
@@ -671,8 +671,8 @@ func TestMatch_ResolveTurn_SplitsPlanningFromResolution(t *testing.T) {
 		t.Error("Expected the detonation to produce resolveTurnGameEvents, got none")
 	}
 
-	if got := len(m.PlaybackLog); got != 0 {
-		t.Errorf("Expected PlaybackLog flushed, got %d entries", got)
+	if got := len(m.PendingEvents); got != 0 {
+		t.Errorf("Expected PendingEvents flushed, got %d entries", got)
 	}
 }
 
@@ -710,8 +710,8 @@ func TestMatch_ResolveTurn_TimelineSystemTransitions(t *testing.T) {
 			}
 		}
 
-		if len(m.PlaybackLog) != 0 {
-			t.Errorf("Expectd clean slice array from PlaybackLog, got %d items", len(m.PlaybackLog))
+		if len(m.PendingEvents) != 0 {
+			t.Errorf("Expectd clean slice array from PendingEvents, got %d items", len(m.PendingEvents))
 		}
 	})
 
@@ -885,8 +885,8 @@ func TestMatch_BeginTurn(t *testing.T) {
 					t.Errorf("InSuddenDeath = %v, want %v", got, tt.wantSuddenDth)
 				}
 			}
-			if len(m.PlaybackLog) != 0 {
-				t.Errorf("PlaybackLog = %#v, want empty", m.PlaybackLog)
+			if len(m.PendingEvents) != 0 {
+				t.Errorf("PendingEvents = %#v, want empty", m.PendingEvents)
 			}
 
 			checkState(t, "WorkingState", m.WorkingState, tt.wantBombs)
@@ -919,7 +919,7 @@ func scribbleAffected(evt GameEvent) {
 func scribbleMatch(m *Match) {
 	m.WinnerTeamID = 1
 	m.GameCfg.P1Slots[0].Archetype = "scribbled"
-	scribbleAffected(m.PlaybackLog[0])
+	scribbleAffected(m.PendingEvents[0])
 	for _, gs := range []*GameState{m.trueState, m.WorkingState} {
 		gs.Turn += 100
 		gs.Grid[0][0].OccupantID += 77
@@ -961,7 +961,7 @@ func TestMatch_Clone_SharesNoMemory(t *testing.T) {
 	})
 	t.Run("nil and empty slices stay as they are", func(t *testing.T) {
 		m := newCloneFixture(t)
-		m.PlaybackLog = []GameEvent{}
+		m.PendingEvents = []GameEvent{}
 		m.trueState.TurnCommands = nil
 		m.trueState.TurnStartEvents = []GameEvent{}
 		m.WorkingState.TurnCommands = []TurnCommand{}

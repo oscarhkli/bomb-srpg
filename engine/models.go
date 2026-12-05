@@ -247,13 +247,12 @@ type GameState struct {
 }
 
 type Match struct {
-	GameCfg      GameCfg
-	trueState    *GameState
-	WorkingState *GameState
-	// events since the last ResolveTurn
-	PlaybackLog  []GameEvent
-	WinnerTeamID Team
-	hazards      rand.PCG
+	GameCfg       GameCfg
+	trueState     *GameState
+	WorkingState  *GameState
+	PendingEvents []GameEvent
+	WinnerTeamID  Team
+	hazards       rand.PCG
 }
 
 type stepPattern int

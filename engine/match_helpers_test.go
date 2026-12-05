@@ -30,7 +30,7 @@ func newTestMatch(width, height int) *Match {
 			Bombs:           make(map[BombID]*Bomb),
 			SoftBlocks:      make(map[int]*SoftBlock),
 		},
-		PlaybackLog: []GameEvent{},
+		PendingEvents: []GameEvent{},
 	}
 	m.trueState = m.WorkingState.DeepCopy()
 
@@ -165,7 +165,7 @@ func newCloneFixture(t *testing.T) *Match {
 	if err != nil {
 		t.Fatalf("InitGame() error = %v", err)
 	}
-	m.PlaybackLog = []GameEvent{BombExploded{BombID: 1, Position: Coordinate{X: 1, Y: 2}, AffectedPositions: []Coordinate{{X: 7, Y: 7}}}}
+	m.PendingEvents = []GameEvent{BombExploded{BombID: 1, Position: Coordinate{X: 1, Y: 2}, AffectedPositions: []Coordinate{{X: 7, Y: 7}}}}
 	for _, gs := range []*GameState{m.trueState, m.WorkingState} {
 		gs.Bombs[900] = &Bomb{ID: 900, OwnerID: 1, Position: Coordinate{X: 3, Y: 3}, Range: 2, Countdown: 1}
 		gs.SoftBlocks[900] = &SoftBlock{ID: 900, Position: Coordinate{X: 4, Y: 4}}

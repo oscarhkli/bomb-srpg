@@ -8,11 +8,11 @@ import (
 
 func (m *Match) ResetTurn() {
 	m.WorkingState = m.trueState.DeepCopy()
-	m.PlaybackLog = nil
+	m.PendingEvents = nil
 }
 
 func (m *Match) submitAction(events ...GameEvent) {
-	m.PlaybackLog = append(m.PlaybackLog, cloneGameEvents(events)...)
+	m.PendingEvents = append(m.PendingEvents, cloneGameEvents(events)...)
 
 	if !m.GameCfg.AllowResetTurn {
 		m.trueState = m.WorkingState.DeepCopy()
@@ -26,7 +26,7 @@ func (m *Match) Surrender(teamID Team) []GameEvent {
 		m.WinnerTeamID = Team1
 	}
 
-	m.PlaybackLog = nil
+	m.PendingEvents = nil
 	m.WorkingState.TurnStartEvents = nil
 	m.trueState.TurnStartEvents = nil
 
@@ -231,7 +231,7 @@ func (gs *GameState) IsLandingLegal(target Coordinate, _ OccupantType) error {
 	return nil
 }
 
-// beginTurn runs once per turn, with PlaybackLog empty.
+// beginTurn runs once per turn, with PendingEvents empty.
 func (m *Match) beginTurn() {
 	m.WorkingState.TurnStartEvents = nil
 
@@ -241,8 +241,8 @@ func (m *Match) beginTurn() {
 		} else {
 			m.WorkingState.InSuddenDeath = true
 			m.injectSuddenDeathHazards()
-			m.WorkingState.TurnStartEvents = cloneGameEvents(m.PlaybackLog)
-			m.PlaybackLog = nil
+			m.WorkingState.TurnStartEvents = cloneGameEvents(m.PendingEvents)
+			m.PendingEvents = nil
 		}
 	}
 
@@ -271,9 +271,9 @@ func (m *Match) injectSuddenDeathHazards() {
 }
 
 func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent) {
-	planGameEvents = make([]GameEvent, len(m.PlaybackLog))
-	copy(planGameEvents, m.PlaybackLog)
-	m.PlaybackLog = nil
+	planGameEvents = make([]GameEvent, len(m.PendingEvents))
+	copy(planGameEvents, m.PendingEvents)
+	m.PendingEvents = nil
 
 	m.resolveBombExplosionAndDamage()
 
@@ -291,15 +291,15 @@ func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent
 			m.WorkingState.ActiveTeam = Team(((m.WorkingState.Turn - 1) & 1) + 1)
 		} else {
 			m.WinnerTeamID = winner
-			m.PlaybackLog = append(m.PlaybackLog, MatchEnded{WinnerTeamID: winner})
+			m.PendingEvents = append(m.PendingEvents, MatchEnded{WinnerTeamID: winner})
 		}
 	}
 
 	m.trueState = m.WorkingState.DeepCopy()
 
-	resolveTurnGameEvents = make([]GameEvent, len(m.PlaybackLog))
-	copy(resolveTurnGameEvents, m.PlaybackLog)
-	m.PlaybackLog = nil
+	resolveTurnGameEvents = make([]GameEvent, len(m.PendingEvents))
+	copy(resolveTurnGameEvents, m.PendingEvents)
+	m.PendingEvents = nil
 
 	m.beginTurn()
 
@@ -307,7 +307,7 @@ func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent
 }
 
 func (m *Match) resolveBombExplosionAndDamage() {
-	m.PlaybackLog = append(m.PlaybackLog, m.WorkingState.ResolveBombExplosionAndDamage()...)
+	m.PendingEvents = append(m.PendingEvents, m.WorkingState.ResolveBombExplosionAndDamage()...)
 }
 
 func (gs *GameState) ResolveBombExplosionAndDamage() []GameEvent {
@@ -525,6 +525,6 @@ func (m *Match) Clone() *Match {
 	clone.GameCfg.P2Slots = slices.Clone(m.GameCfg.P2Slots)
 	clone.trueState = m.trueState.DeepCopy()
 	clone.WorkingState = m.WorkingState.DeepCopy()
-	clone.PlaybackLog = cloneGameEvents(m.PlaybackLog)
+	clone.PendingEvents = cloneGameEvents(m.PendingEvents)
 	return &clone
 }

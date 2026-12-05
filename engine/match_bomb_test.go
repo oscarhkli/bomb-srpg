@@ -33,8 +33,8 @@ func TestMatch_CommandPlaceBomb(t *testing.T) {
 		if len(gameEvents) != 1 || !eventIs[BombPlaced](gameEvents[0]) {
 			t.Fatalf("expected 1 BombPlaced GameEvent returned, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) != 1 || !eventIs[BombPlaced](m.PlaybackLog[0]) {
-			t.Fatalf("expected event submitted to PlaybackLog, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) != 1 || !eventIs[BombPlaced](m.PendingEvents[0]) {
+			t.Fatalf("expected event submitted to PendingEvents, got %#v", m.PendingEvents)
 		}
 	})
 
@@ -48,8 +48,8 @@ func TestMatch_CommandPlaceBomb(t *testing.T) {
 		if len(gameEvents) != 0 {
 			t.Errorf("expected no GameEvents on error, got %#v", gameEvents)
 		}
-		if len(m.PlaybackLog) != 0 {
-			t.Errorf("expected nothing submitted on error, got %#v", m.PlaybackLog)
+		if len(m.PendingEvents) != 0 {
+			t.Errorf("expected nothing submitted on error, got %#v", m.PendingEvents)
 		}
 	})
 }
@@ -447,8 +447,8 @@ func TestMatch_ResolveTurn_ExplosionAndBlast(t *testing.T) {
 		if m.WorkingState.Grid[15][15].OccupantType != OccupantBomb {
 			t.Errorf("Grid corruption: Ticking bomb cleared prematurely from cell footprint")
 		}
-		if len(m.PlaybackLog) != 0 {
-			t.Errorf("Expectd clean slice array from PlaybackLog, got %d items", len(m.PlaybackLog))
+		if len(m.PendingEvents) != 0 {
+			t.Errorf("Expectd clean slice array from PendingEvents, got %d items", len(m.PendingEvents))
 		}
 	})
 
@@ -540,8 +540,8 @@ func TestMatch_ResolveTurn_ExplosionAndBlast(t *testing.T) {
 		if m.WorkingState.Grid[3][0].OccupantType != OccupantNone {
 			t.Errorf("Grid Clearance Bug: Destroyed softBlock positions %#v failed to revert to OccupantNone, got %v", Coordinate{0, 3}, m.WorkingState.Grid[3][0].OccupantType)
 		}
-		if len(m.PlaybackLog) != 0 {
-			t.Errorf("Expectd clean slice array from PlaybackLog, got %d items", len(m.PlaybackLog))
+		if len(m.PendingEvents) != 0 {
+			t.Errorf("Expectd clean slice array from PendingEvents, got %d items", len(m.PendingEvents))
 		}
 	})
 }

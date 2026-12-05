@@ -102,12 +102,12 @@ func TestRoom_NoAlias(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Submit() error = %v", err)
 		}
-		want := cloneEvents(f.r.match.PlaybackLog)
+		want := cloneEvents(f.r.match.PendingEvents)
 
 		scribbleEvents(t, gameEvents)
 
-		if !reflect.DeepEqual(f.r.match.PlaybackLog, want) {
-			t.Errorf("playback log changed after the caller wrote to the returned events: got %+v, want %+v", f.r.match.PlaybackLog, want)
+		if !reflect.DeepEqual(f.r.match.PendingEvents, want) {
+			t.Errorf("pending events changed after the caller wrote to the returned events: got %+v, want %+v", f.r.match.PendingEvents, want)
 		}
 	})
 
