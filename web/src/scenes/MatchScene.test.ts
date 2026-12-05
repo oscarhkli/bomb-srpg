@@ -1929,19 +1929,17 @@ describe('MatchScene', () => {
       await flush();
     }
 
-    async function finishFlashAndStepWait(): Promise<void> {
-      await finishPrayFlash();
-      delayedCallAt(CPU_PLAN_EVENT_STEP_MS)();
-      await flush();
-    }
-
     it("redraws a bomb's countdown only after a CPU Pray's flash ends", async () => {
       await replayPrayedPlan(9);
       expect(textByContent('7').setText).not.toHaveBeenCalledWith('8');
 
-      await finishFlashAndStepWait();
+      await finishPrayFlash();
 
       expect(textByContent('7').setText).toHaveBeenCalledWith('8');
+      expect(mockScene.time.delayedCall).not.toHaveBeenCalledWith(
+        CPU_PLAN_EVENT_STEP_MS,
+        expect.any(Function)
+      );
     });
 
     it('does not redraw or resolve when the scene shuts down during a CPU Pray flash', async () => {
@@ -1958,7 +1956,7 @@ describe('MatchScene', () => {
 
     it('shows an error and stops for a countdown update of an unknown bomb', async () => {
       await replayPrayedPlan(5);
-      await finishFlashAndStepWait();
+      await finishPrayFlash();
 
       expect(textCalls().map(c => c[2])).toContain(
         'Invalid bombCountdownUpdated event received from server'

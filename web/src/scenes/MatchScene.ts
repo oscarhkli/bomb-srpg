@@ -376,7 +376,7 @@ export default class MatchScene extends Phaser.Scene {
         return undefined;
       }
       this.applyPlanEventToSnapshot(planSnapshot, event);
-      if (i < events.length - 1) {
+      if (event.type !== 'unitPrayed' && i < events.length - 1) {
         await this.delayShutdownSafe(CPU_PLAN_EVENT_STEP_MS);
         if (isShutDown(lifetime)) {
           return undefined;
