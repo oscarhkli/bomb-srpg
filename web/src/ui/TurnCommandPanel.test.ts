@@ -15,6 +15,7 @@ import {
   BUTTON_LABEL_BOMB_BW,
   BUTTON_LABEL_SKILL,
   BUTTON_LABEL_SKILL_BW,
+  BUTTON_LABEL_PRAY,
   BUTTON_TEXTURE_NEUTRAL,
   BUTTON_TEXTURE_NEUTRAL_BW,
   ALLOWED_TILE_MOVE_COLOR,
@@ -314,9 +315,7 @@ describe('TurnCommandPanel', () => {
     clickPointerdown(backButtonContainer!);
 
     overlayGraphics.forEach(g => expect(g.destroy).toHaveBeenCalled());
-    [moveButtonContainer, backButtonContainer].forEach(c =>
-      expect(c!.destroy).not.toHaveBeenCalled()
-    );
+    lastContainers(4).forEach(c => expect(c.destroy).not.toHaveBeenCalled());
   });
 
   it('fetches and renders allowedTiles with placeBomb styling when placeBombButton is clicked', async () => {
@@ -455,6 +454,136 @@ describe('TurnCommandPanel', () => {
     expect(redrawn.destroy).not.toHaveBeenCalled();
   });
 
+  describe('skill list', () => {
+    const TILES: Coordinate[] = [{ x: 1, y: 0 }];
+
+    function openCleric(overrides: Partial<Record<string, unknown>> = {}) {
+      const made = makePanel(overrides);
+      made.panel.openFor(makeUnit({ skills: CLERIC_SKILLS }));
+      return made;
+    }
+
+    const clickRootRow = (row: number) => clickPointerdown(lastContainers(4)[row]!);
+    const clickListRow = (row: number) => clickPointerdown(lastContainers(2)[row]!);
+    const SKILL_ROW = 2;
+    const ROOT_BACK_ROW = 3;
+    const PRAY_ROW = 0;
+    const LIST_BACK_ROW = 1;
+
+    function lastListLabels(): string[] {
+      const keys = (mockScene.add.image.mock.calls as unknown as [number, number, string][]).map(
+        c => c[2]
+      );
+      const [, first, , second] = keys.slice(-4);
+      return [first!, second!];
+    }
+
+    it('shows Pray and Back, with Back where it was', () => {
+      openCleric();
+      const rootBackAt = mockScene.add.container.mock.calls[ROOT_BACK_ROW];
+      const skillAt = mockScene.add.container.mock.calls[SKILL_ROW];
+      const rootButtons = allContainers();
+
+      clickRootRow(SKILL_ROW);
+
+      rootButtons.forEach(c => expect(c.destroy).toHaveBeenCalled());
+      expect(allContainers()).toHaveLength(6);
+      expect(lastListLabels()).toEqual([BUTTON_LABEL_PRAY, BUTTON_LABEL_BACK]);
+      expect(mockScene.add.container.mock.calls.slice(-2)).toEqual([skillAt, rootBackAt]);
+    });
+
+    it('returns to the root rows on Back, and closes on a second Back', () => {
+      openCleric();
+      clickRootRow(SKILL_ROW);
+
+      clickListRow(LIST_BACK_ROW);
+
+      expect(allContainers()).toHaveLength(10);
+      expect(lastPanelTextures()[2]).toEqual(COLOUR_SKILL);
+      const root = lastContainers(4);
+      root.forEach(c => expect(c.destroy).not.toHaveBeenCalled());
+
+      clickPointerdown(root[ROOT_BACK_ROW]!);
+
+      allContainers().forEach(c => expect(c.destroy).toHaveBeenCalled());
+      expect(allContainers()).toHaveLength(10);
+    });
+
+    it('hides Move tiles on Skill, and redraws them on Back with no request', async () => {
+      const getAllowedTiles = vi.fn().mockResolvedValue(TILES);
+      openCleric({ getAllowedTiles });
+      clickRootRow(0);
+      await settle();
+
+      clickRootRow(SKILL_ROW);
+
+      expect(allGraphics()[0]!.destroy).toHaveBeenCalled();
+      expect(allGraphics()).toHaveLength(1);
+
+      clickListRow(LIST_BACK_ROW);
+
+      expect(allGraphics()).toHaveLength(2);
+      expect(allGraphics()[1]!.fillStyle).toHaveBeenCalledWith(
+        ALLOWED_TILE_MOVE_COLOR,
+        ALLOWED_TILE_MOVE_ALPHA
+      );
+      expect(getAllowedTiles).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['locked', 'isLocked'],
+      ['a confirm is open', 'isConfirmOpen'],
+    ])('ignores Skill while %s', (_reason, guard) => {
+      openCleric({ [guard]: vi.fn(() => true) });
+
+      clickRootRow(SKILL_ROW);
+
+      expect(allContainers()).toHaveLength(4);
+    });
+
+    it.each([
+      ['Move', 0],
+      ['Bomb', 1],
+    ])('draws no late %s tiles, and shows no error, after Skill', async (_name, row) => {
+      const reply = Promise.withResolvers<Coordinate[]>();
+      const { onError } = openCleric({ getAllowedTiles: vi.fn(() => reply.promise) });
+      clickRootRow(row);
+
+      clickRootRow(SKILL_ROW);
+      reply.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(0);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('draws no late Pray tiles after Back', async () => {
+      const reply = Promise.withResolvers<Coordinate[]>();
+      const { onError } = openCleric({ getAllowedTiles: vi.fn(() => reply.promise) });
+      clickRootRow(SKILL_ROW);
+      clickListRow(PRAY_ROW);
+
+      clickListRow(LIST_BACK_ROW);
+      reply.resolve(TILES);
+      await settle();
+
+      expect(allGraphics()).toHaveLength(0);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('shows no error when a held reply rejects after Skill', async () => {
+      const reply = Promise.withResolvers<Coordinate[]>();
+      const { onError } = openCleric({ getAllowedTiles: vi.fn(() => reply.promise) });
+      clickRootRow(0);
+
+      clickRootRow(SKILL_ROW);
+      reply.reject(new Error('network down'));
+      await settle();
+
+      expect(onError).not.toHaveBeenCalled();
+    });
+  });
+
   describe('late allowed-tiles replies', () => {
     const TILES: Coordinate[] = [{ x: 1, y: 0 }];
 
@@ -518,9 +647,10 @@ describe('TurnCommandPanel', () => {
       await settle();
 
       expect(allGraphics()).toHaveLength(1);
-      expect(back!.destroy).not.toHaveBeenCalled();
-      clickPointerdown(back!);
-      expect(back!.destroy).toHaveBeenCalled();
+      const backAgain = lastContainers(4)[3]!;
+      expect(backAgain.destroy).not.toHaveBeenCalled();
+      clickPointerdown(backAgain);
+      expect(backAgain.destroy).toHaveBeenCalled();
     });
 
     it('still draws the pending tiles after clicks ignored by a guard', async () => {
@@ -562,7 +692,7 @@ describe('TurnCommandPanel', () => {
 
       expect(bombTile!.destroy).toHaveBeenCalled();
       expect(allGraphics()).toHaveLength(1);
-      expect(back!.destroy).not.toHaveBeenCalled();
+      expect(lastContainers(4)[3]!.destroy).not.toHaveBeenCalled();
     });
 
     it('does not call onError for a superseded request that rejects', async () => {
