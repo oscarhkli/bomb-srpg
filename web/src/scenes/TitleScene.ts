@@ -23,7 +23,7 @@ function prologueGameCfg(): GameCfg {
       { archetype: 'King', role: 'King' },
       { archetype: 'Fighter', role: 'Normal' },
       { archetype: 'Witch', role: 'Normal' },
-      { archetype: 'Fighter', role: 'Normal' },
+      { archetype: 'Cleric', role: 'Normal' },
       { archetype: 'Bandit', role: 'Normal' },
     ],
     p2Slots: [{ archetype: 'Prologue', role: 'Boss' }],

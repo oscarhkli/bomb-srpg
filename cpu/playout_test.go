@@ -21,7 +21,7 @@ func TestPlayout(t *testing.T) {
 
 	prologue := engine.GameCfg{
 		StagePreset: "Plain",
-		P1Slots:     []engine.TeamSlot{king, fighter, witch, fighter, bandit},
+		P1Slots:     []engine.TeamSlot{king, fighter, witch, cleric, bandit},
 		P2Slots:     []engine.TeamSlot{boss},
 		MaxTurns:    30,
 	}

@@ -139,6 +139,7 @@ describe('TitleScene — Story Mode (AC 3, 4)', () => {
     expect(initRoom).toHaveBeenCalledWith('room-xyz');
     const cfg = vi.mocked(createMatch).mock.calls[0]![0].gameCfg;
     expect(cfg.vsCpu).toBe(true);
+    expect(cfg.p1Slots[3]).toEqual({ archetype: 'Cleric', role: 'Normal' });
     expect(cfg.p2Slots).toEqual([{ archetype: 'Prologue', role: 'Boss' }]);
     expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', {
       roomId: 'room-xyz',
