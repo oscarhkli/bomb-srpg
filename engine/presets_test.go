@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"maps"
 	"slices"
 	"testing"
 )
@@ -32,16 +31,16 @@ func TestGetArchetype(t *testing.T) {
 			expectedName:   "Witch",
 		},
 		{
-			name:           "Existing archetype Bandit",
-			inputName:      "Bandit",
-			expectedExists: true,
-			expectedName:   "Bandit",
-		},
-		{
 			name:           "Existing archetype Cleric",
 			inputName:      "Cleric",
 			expectedExists: true,
 			expectedName:   "Cleric",
+		},
+		{
+			name:           "Existing archetype Bandit",
+			inputName:      "Bandit",
+			expectedExists: true,
+			expectedName:   "Bandit",
 		},
 		{
 			name:           "Existing archetype Prologue",
@@ -71,7 +70,7 @@ func TestGetArchetype(t *testing.T) {
 }
 
 func TestStatBoundaries(t *testing.T) {
-	archetypes := []string{"King", "Fighter", "Witch", "Bandit", "Cleric"}
+	archetypes := []string{"King", "Fighter", "Witch", "Cleric", "Bandit"}
 	for _, name := range archetypes {
 		t.Run(name, func(t *testing.T) {
 			archetype, exists := GetArchetype(name)
@@ -104,23 +103,14 @@ func TestStatBoundaries(t *testing.T) {
 }
 
 func TestGetAllArchetypes(t *testing.T) {
-	archeTypes := GetAllArchetypes()
-
-	missing := map[string]bool{
-		"Fighter": true,
-		"Witch":   true,
-		"Bandit":  true,
-		"Cleric":  true,
+	var got []string
+	for _, a := range GetAllArchetypes() {
+		got = append(got, a.Name)
 	}
 
-	for _, archeTypes := range archeTypes {
-		if missing[archeTypes.Name] {
-			delete(missing, archeTypes.Name)
-		}
-	}
-
-	if len(missing) > 0 {
-		t.Errorf("GetAllArchetypes misses Archetype %v", slices.Collect(maps.Keys(missing)))
+	want := []string{"Fighter", "Witch", "Cleric", "Bandit"}
+	if !slices.Equal(got, want) {
+		t.Errorf("GetAllArchetypes names = %v, want %v", got, want)
 	}
 }
 
