@@ -67,9 +67,13 @@ func (o OccupantType) String() string {
 	}
 }
 
+type Team int
+
 const (
-	Team1 = 1
-	Team2 = 2
+	Team1    Team = 1
+	Team2    Team = 2
+	NoWinner Team = 0
+	Draw     Team = -1
 )
 
 type Tile struct {
@@ -88,19 +92,24 @@ func (t Tile) BombID() BombID {
 	return BombID(t.OccupantID & int64(math.MaxUint32))
 }
 
+type Grid [][]Tile
+
+func (g Grid) At(c Coordinate) *Tile {
+	return &g[c.Y][c.X]
+}
+
 type SoftBlock struct {
 	ID       int
 	Position Coordinate
 }
 
 type StagePreset struct {
-	Name        string
-	Description string
-	Width       int
-	Height      int
-	MaxTurns    int
-	// Visual layout matrix; each string is a row (Y), each char a column (X)
-	LayoutGrid          []string
+	Name                string
+	Description         string
+	Width               int
+	Height              int
+	MaxTurns            int
+	LayoutRows          []string
 	SoftBlocks          []Coordinate
 	P1StartingPositions [5]Coordinate
 	P2StartingPositions [5]Coordinate
@@ -173,18 +182,16 @@ type UnitID uint8
 type BombID uint32
 
 type Unit struct {
-	ID           UnitID
-	Type         Archetype
-	Position     Coordinate
-	Speed        int
-	BombMaxRange int
-	BombMinRange int
-	BombPower    int
-	MaxBombCount int
-	BombUsed     int
-	// 1 = P1, 2 = P2 / COM
-	Team int
-	// alive while above 0
+	ID            UnitID
+	Type          Archetype
+	Position      Coordinate
+	Speed         int
+	BombMaxRange  int
+	BombMinRange  int
+	BombPower     int
+	MaxBombCount  int
+	BombUsed      int
+	Team          Team
 	HP            int
 	ActiveSkills  []ActiveSkill
 	PassiveSkills []PassiveSkill
@@ -193,13 +200,20 @@ type Unit struct {
 	HasUsedSkill  bool
 }
 
+func (u Unit) IsAlive() bool {
+	return u.HP > 0
+}
+
 type Bomb struct {
-	ID       BombID
-	OwnerID  UnitID
-	Position Coordinate
-	Range    int
-	// Turns remaining until detonation; <0 for non-countdown bombs
+	ID        BombID
+	OwnerID   UnitID
+	Position  Coordinate
+	Range     int
 	Countdown int
+}
+
+func (b Bomb) HasCountdown() bool {
+	return b.Countdown >= 0
 }
 
 type TeamSlot struct {
@@ -208,11 +222,10 @@ type TeamSlot struct {
 }
 
 type GameCfg struct {
-	VsCPU       bool
-	StagePreset string
-	P1Slots     []TeamSlot
-	P2Slots     []TeamSlot
-	// Turn limit; 0 = instant sudden death
+	VsCPU                       bool
+	StagePreset                 string
+	P1Slots                     []TeamSlot
+	P2Slots                     []TeamSlot
 	MaxTurns                    int
 	AllowResetTurn              bool
 	GlobalSpeedOverride         int
@@ -223,10 +236,9 @@ type GameCfg struct {
 type GameState struct {
 	Turn            int
 	InSuddenDeath   bool
-	ActiveTeam      int
+	ActiveTeam      Team
 	TurnBombCounter int
-	// Board matrix [Y][X]
-	Grid            [][]Tile
+	Grid            Grid
 	Units           map[UnitID]*Unit
 	Bombs           map[BombID]*Bomb
 	SoftBlocks      map[int]*SoftBlock
@@ -235,20 +247,13 @@ type GameState struct {
 }
 
 type Match struct {
-	GameCfg      GameCfg
-	trueState    *GameState
-	WorkingState *GameState
-	// events since the last ResolveTurn
-	PlaybackLog []GameEvent
-	// 0 = in progress, 1/2 = winner, -1 = draw
-	WinnerTeamID int
-	hazards      rand.PCG
+	GameCfg       GameCfg
+	trueState     *GameState
+	WorkingState  *GameState
+	PendingEvents []GameEvent
+	WinnerTeamID  Team
+	hazards       rand.PCG
 }
-
-const (
-	matchInProgress = 0
-	matchDrawn      = -1
-)
 
 type stepPattern int
 
@@ -266,12 +271,12 @@ const (
 	PassBombs
 )
 
+const UnlimitedSteps = -1
+
 type MovementRule struct {
-	// Max steps; -1 = unlimited
 	MaxSteps        int
 	Pattern         stepPattern
 	CanTurn         bool
 	PassPermissions PassFlag
-	// True = stop on first non-unit (bomb, block, item); False = stop before it
-	StopOnNonUnitOccupant bool
+	StopOnObstacle  bool
 }

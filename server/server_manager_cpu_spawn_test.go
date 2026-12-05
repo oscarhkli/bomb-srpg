@@ -26,7 +26,7 @@ func TestServerStateManager_ConsumeCPUTurn_DefaultSpawn(t *testing.T) {
 		t.Fatal("Timed out waiting for the CPU goroutine to invoke decide")
 	}
 
-	if got, want := mustMatchState(t, s, roomID).ActiveTeam, 1; got != want {
+	if got, want := mustMatchState(t, s, roomID).ActiveTeam, engine.Team1; got != want {
 		t.Errorf("active team after the turn = %d, want %d", got, want)
 	}
 

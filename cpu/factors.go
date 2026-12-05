@@ -91,11 +91,11 @@ func advanceOpponentKingReachability(gs *engine.GameState, sc scoreContext, tr t
 		return 0
 	}
 	actor := gs.Units[sc.actorID]
-	if actor.HP <= 0 {
+	if !actor.IsAlive() {
 		return 0
 	}
 	king := gs.Units[sc.opponentKingID]
-	if king.HP <= 0 {
+	if !king.IsAlive() {
 		return 0
 	}
 
@@ -107,11 +107,11 @@ func advanceOpponentKingDistance(gs *engine.GameState, sc scoreContext, tr turnR
 		return 0
 	}
 	actor := gs.Units[sc.actorID]
-	if actor.HP <= 0 || actor.Position == sc.actorOrigin {
+	if !actor.IsAlive() || actor.Position == sc.actorOrigin {
 		return 0
 	}
 	king := gs.Units[sc.opponentKingID]
-	if king.HP <= 0 {
+	if !king.IsAlive() {
 		return 0
 	}
 
@@ -160,7 +160,7 @@ func suicideAllyKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 	if tr.turn <= 1 {
 		return 0
 	}
-	if _, ok := tr.suicides[sc.allyKingID]; ok {
+	if _, ok := tr.alliesKilledByAllyBomb[sc.allyKingID]; ok {
 		return killKingScore
 	}
 	return 0
@@ -176,7 +176,7 @@ func suicideAllies(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 		if id == sc.allyKingID {
 			continue
 		}
-		if _, ok := tr.suicides[id]; ok {
+		if _, ok := tr.alliesKilledByAllyBomb[id]; ok {
 			killed++
 		}
 	}

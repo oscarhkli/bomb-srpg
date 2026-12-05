@@ -270,7 +270,7 @@ func TestRoom_Submit(t *testing.T) {
 func TestRoom_SubmitTeamFromUnitID(t *testing.T) {
 	tests := []struct {
 		name      string
-		team      int
+		team      engine.Team
 		tokenTeam int
 		wantErr   error
 	}{

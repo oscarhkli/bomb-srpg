@@ -12,8 +12,8 @@ func (gs *GameState) clearStageTile(pos Coordinate) {
 		return
 	}
 
-	gs.Grid[pos.Y][pos.X].OccupantType = OccupantNone
-	gs.Grid[pos.Y][pos.X].OccupantID = 0
+	gs.Grid.At(pos).OccupantType = OccupantNone
+	gs.Grid.At(pos).OccupantID = 0
 }
 
 func (gs *GameState) UpdateStageOccupant(pos Coordinate, occupantType OccupantType, id int64) {
@@ -21,8 +21,8 @@ func (gs *GameState) UpdateStageOccupant(pos Coordinate, occupantType OccupantTy
 		return
 	}
 
-	gs.Grid[pos.Y][pos.X].OccupantType = occupantType
-	gs.Grid[pos.Y][pos.X].OccupantID = id
+	gs.Grid.At(pos).OccupantType = occupantType
+	gs.Grid.At(pos).OccupantID = id
 }
 
 func (gs *GameState) deduceBombCountDown() int {

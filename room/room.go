@@ -78,8 +78,8 @@ func matchToken(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
-func (r *Room) validatePlayerTokenLocked(teamID int, token string) error {
-	idx := teamID - engine.Team1
+func (r *Room) validatePlayerTokenLocked(teamID engine.Team, token string) error {
+	idx := int(teamID - engine.Team1)
 	if idx < 0 || idx >= len(r.tokens) {
 		return ErrInvalidConfig
 	}
@@ -191,7 +191,7 @@ func (r *Room) Delete(token string) error {
 		return nil
 	}
 
-	if r.match.WinnerTeamID == 0 {
+	if r.match.WinnerTeamID == engine.NoWinner {
 		r.log.Warn("match still in progress")
 		return fmt.Errorf("%w: roomID=%s", ErrMatchInProgress, r.id)
 	}
@@ -223,9 +223,9 @@ const (
 	allowInCPUTurn
 )
 
-func activeTeam(match *engine.Match) int { return match.WorkingState.ActiveTeam }
+func activeTeam(match *engine.Match) engine.Team { return match.WorkingState.ActiveTeam }
 
-func (r *Room) command(token string, teamOf func(*engine.Match) int, policy cpuPolicy, f func(*engine.Match) error) error {
+func (r *Room) command(token string, teamOf func(*engine.Match) engine.Team, policy cpuPolicy, f func(*engine.Match) error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -284,7 +284,7 @@ func (r *Room) AllowedTiles(unitID engine.UnitID, turnCmdType engine.TurnCmdType
 func (r *Room) Submit(cmd engine.TurnCommand, token string) ([]engine.GameEvent, error) {
 	teamID, _ := cmd.Actor().Decode()
 	var gameEvents []engine.GameEvent
-	err := r.command(token, func(*engine.Match) int { return teamID }, rejectInCPUTurn, func(match *engine.Match) error {
+	err := r.command(token, func(*engine.Match) engine.Team { return teamID }, rejectInCPUTurn, func(match *engine.Match) error {
 		events, err := match.ApplyTurnCommand(cmd)
 		if err != nil {
 			r.log.Error("invalid turn command", "turnCommand", cmd, "error", err)
@@ -311,13 +311,13 @@ func (r *Room) Resolve(token string) (plan, resolved []engine.GameEvent, err err
 	return plan, resolved, err
 }
 
-func (r *Room) Surrender(teamID int, token string) ([]engine.GameEvent, error) {
-	if teamID != 1 && teamID != 2 {
+func (r *Room) Surrender(teamID engine.Team, token string) ([]engine.GameEvent, error) {
+	if teamID != engine.Team1 && teamID != engine.Team2 {
 		return nil, fmt.Errorf("%w: team must be 1 or 2", ErrInvalidConfig)
 	}
 
 	var gameEvents []engine.GameEvent
-	err := r.command(token, func(*engine.Match) int { return teamID }, allowInCPUTurn, func(match *engine.Match) error {
+	err := r.command(token, func(*engine.Match) engine.Team { return teamID }, allowInCPUTurn, func(match *engine.Match) error {
 		gameEvents = match.Surrender(teamID)
 		return nil
 	})

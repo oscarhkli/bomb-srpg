@@ -41,7 +41,7 @@ func TestApplyPlan(t *testing.T) {
 			},
 			validate: func(t *testing.T, m *engine.Match) {
 				t.Helper()
-				if got := len(m.PlaybackLog); got != 0 {
+				if got := len(m.PendingEvents); got != 0 {
 					t.Errorf("Expected no events logged, got %d", got)
 				}
 			},
@@ -57,11 +57,11 @@ func TestApplyPlan(t *testing.T) {
 			},
 			validate: func(t *testing.T, m *engine.Match) {
 				t.Helper()
-				if !hasUnitMoved(m.PlaybackLog, moverUnitID) {
-					t.Errorf("Expected unit %#x to have moved, got %#v", moverUnitID, m.PlaybackLog)
+				if !hasUnitMoved(m.PendingEvents, moverUnitID) {
+					t.Errorf("Expected unit %#x to have moved, got %#v", moverUnitID, m.PendingEvents)
 				}
-				if !hasBombPlaced(m.PlaybackLog, bomberUnitID) {
-					t.Errorf("Expected unit %#x to have placed a bomb, got %#v", bomberUnitID, m.PlaybackLog)
+				if !hasBombPlaced(m.PendingEvents, bomberUnitID) {
+					t.Errorf("Expected unit %#x to have placed a bomb, got %#v", bomberUnitID, m.PendingEvents)
 				}
 			},
 		},
@@ -77,8 +77,8 @@ func TestApplyPlan(t *testing.T) {
 			wantErr: engine.ErrOutOfMoveRange,
 			validate: func(t *testing.T, m *engine.Match) {
 				t.Helper()
-				if hasBombPlaced(m.PlaybackLog, bomberUnitID) {
-					t.Errorf("Expected command after the rejected one to be skipped, got %#v", m.PlaybackLog)
+				if hasBombPlaced(m.PendingEvents, bomberUnitID) {
+					t.Errorf("Expected command after the rejected one to be skipped, got %#v", m.PendingEvents)
 				}
 			},
 		},

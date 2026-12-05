@@ -280,7 +280,7 @@ func TestWireCatalogBytes(t *testing.T) {
 				`"stagePresets":[{"description":"d","height":1,"maxTurns":5,"name":"Plain","width":2}]}`,
 		},
 	}
-	presets := []engine.StagePreset{{Name: "Plain", Description: "d", Width: 2, Height: 1, MaxTurns: 5, LayoutGrid: []string{"ab"}}}
+	presets := []engine.StagePreset{{Name: "Plain", Description: "d", Width: 2, Height: 1, MaxTurns: 5, LayoutRows: []string{"ab"}}}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

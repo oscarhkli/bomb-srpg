@@ -497,14 +497,11 @@ func TestInitGameState_Suite(t *testing.T) {
 					}
 				})
 
-				var expectedPosition Coordinate
 				_, index := id.Decode()
-				switch unit.Team {
-				case 1:
-					expectedPosition = preset.P1StartingPositions[index]
-				case 2:
+				expectedPosition := preset.P1StartingPositions[index]
+				if unit.Team == Team2 {
 					expectedPosition = preset.P2StartingPositions[index]
-				default:
+				} else if unit.Team != Team1 {
 					t.Errorf("Unit ID %d has invalid team %d", id, unit.Team)
 				}
 				if unit.Position != expectedPosition {
@@ -556,7 +553,7 @@ func TestInitGameState_MaxTurns(t *testing.T) {
 	}
 }
 
-func TestInitGameState_LayoutGridCompilation(t *testing.T) {
+func TestInitGameState_LayoutRowsCompilation(t *testing.T) {
 	tests := []struct {
 		name         string
 		customPreset StagePreset
@@ -568,7 +565,7 @@ func TestInitGameState_LayoutGridCompilation(t *testing.T) {
 				Name:   "Sandbox3x3",
 				Width:  3,
 				Height: 3,
-				LayoutGrid: []string{
+				LayoutRows: []string{
 					"T.T",
 					".BB",
 					".LW",
@@ -581,7 +578,7 @@ func TestInitGameState_LayoutGridCompilation(t *testing.T) {
 				Name:   "BrokenWidth3x3",
 				Width:  3,
 				Height: 3,
-				LayoutGrid: []string{
+				LayoutRows: []string{
 					"...",
 					"....",
 					"...",
@@ -595,7 +592,7 @@ func TestInitGameState_LayoutGridCompilation(t *testing.T) {
 				Name:   "BrokenHeight3x3",
 				Width:  3,
 				Height: 3,
-				LayoutGrid: []string{
+				LayoutRows: []string{
 					"...",
 					"...",
 					"...",
@@ -610,7 +607,7 @@ func TestInitGameState_LayoutGridCompilation(t *testing.T) {
 				Name:   "InvalidToken3x3",
 				Width:  3,
 				Height: 3,
-				LayoutGrid: []string{
+				LayoutRows: []string{
 					"...",
 					".X.",
 					"...",
@@ -898,7 +895,7 @@ func TestGameStateDeepCopy_NilEntries(t *testing.T) {
 
 func TestCompileGrid_NonASCIILayoutRune(t *testing.T) {
 	const twoByteRuneWithTerrainBlockLowByte = "\u0142"
-	preset := StagePreset{Name: "NonASCII", Width: len(twoByteRuneWithTerrainBlockLowByte), Height: 1, LayoutGrid: []string{twoByteRuneWithTerrainBlockLowByte}}
+	preset := StagePreset{Name: "NonASCII", Width: len(twoByteRuneWithTerrainBlockLowByte), Height: 1, LayoutRows: []string{twoByteRuneWithTerrainBlockLowByte}}
 
 	_, err := compileGrid(preset)
 

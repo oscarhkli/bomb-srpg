@@ -389,11 +389,11 @@ func TestSuicideAllyKing(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			sc := scoreContext{allyKingID: allyKingID}
-			suicides := make(map[engine.UnitID]struct{})
+			alliesKilledByAllyBomb := make(map[engine.UnitID]struct{})
 			if tt.suicide {
-				suicides[tt.diedID] = struct{}{}
+				alliesKilledByAllyBomb[tt.diedID] = struct{}{}
 			}
-			tr := turnResult{turn: tt.turn, suicides: suicides}
+			tr := turnResult{turn: tt.turn, alliesKilledByAllyBomb: alliesKilledByAllyBomb}
 
 			if got := suicideAllyKing(nil, sc, tr); got != tt.want {
 				t.Errorf("suicideAllyKing() = %d, want %d", got, tt.want)
@@ -421,11 +421,11 @@ func TestSuicideAllies(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			sc := scoreContext{allyIDs: allyIDs, allyKingID: allyKingID}
-			suicides := make(map[engine.UnitID]struct{})
+			alliesKilledByAllyBomb := make(map[engine.UnitID]struct{})
 			for _, id := range tt.suicide {
-				suicides[id] = struct{}{}
+				alliesKilledByAllyBomb[id] = struct{}{}
 			}
-			tr := turnResult{turn: tt.turn, suicides: suicides}
+			tr := turnResult{turn: tt.turn, alliesKilledByAllyBomb: alliesKilledByAllyBomb}
 
 			if got := suicideAllies(nil, sc, tr); got != tt.want {
 				t.Errorf("suicideAllies() = %d, want %d", got, tt.want)
@@ -678,7 +678,7 @@ func TestRiskAllyKing(t *testing.T) {
 	}
 }
 
-func twoUnitsAveraged(gs *engine.GameState, teamID int) (unitIDs []engine.UnitID, kingID engine.UnitID, affectedTiles map[engine.Coordinate]struct{}) {
+func twoUnitsAveraged(gs *engine.GameState, teamID engine.Team) (unitIDs []engine.UnitID, kingID engine.UnitID, affectedTiles map[engine.Coordinate]struct{}) {
 	unitA := addFighter(gs, engine.NewUnitID(teamID, 1), engine.Coordinate{X: 0, Y: 0})
 	unitB := addFighter(gs, engine.NewUnitID(teamID, 2), engine.Coordinate{X: 0, Y: riskFreeDist})
 	king := addFighter(gs, engine.NewUnitID(teamID, 3), engine.Coordinate{X: 1, Y: 0})
@@ -823,11 +823,11 @@ func TestAllyDeathCountedByExactlyOneFactor(t *testing.T) {
 
 	for turn := range maxForecastTurn {
 		tr := turnResult{
-			turn:              turn,
-			diedUnits:         map[engine.UnitID]struct{}{allyKingID: {}},
-			suicides:          map[engine.UnitID]struct{}{allyKingID: {}, allyID: {}},
-			aliveAlliesBefore: 1,
-			aliveAlliesAfter:  0,
+			turn:                   turn,
+			diedUnits:              map[engine.UnitID]struct{}{allyKingID: {}},
+			alliesKilledByAllyBomb: map[engine.UnitID]struct{}{allyKingID: {}, allyID: {}},
+			aliveAlliesBefore:      1,
+			aliveAlliesAfter:       0,
 		}
 		kingFactors := []int{killAllyKing(nil, sc, tr), suicideAllyKing(nil, sc, tr)}
 		allyFactors := []int{killAllies(nil, sc, tr), suicideAllies(nil, sc, tr)}

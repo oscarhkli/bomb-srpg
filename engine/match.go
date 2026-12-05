@@ -8,25 +8,25 @@ import (
 
 func (m *Match) ResetTurn() {
 	m.WorkingState = m.trueState.DeepCopy()
-	m.PlaybackLog = nil
+	m.PendingEvents = nil
 }
 
 func (m *Match) submitAction(events ...GameEvent) {
-	m.PlaybackLog = append(m.PlaybackLog, cloneGameEvents(events)...)
+	m.PendingEvents = append(m.PendingEvents, cloneGameEvents(events)...)
 
 	if !m.GameCfg.AllowResetTurn {
 		m.trueState = m.WorkingState.DeepCopy()
 	}
 }
 
-func (m *Match) Surrender(teamID int) []GameEvent {
-	if teamID == 1 {
-		m.WinnerTeamID = 2
+func (m *Match) Surrender(teamID Team) []GameEvent {
+	if teamID == Team1 {
+		m.WinnerTeamID = Team2
 	} else {
-		m.WinnerTeamID = 1
+		m.WinnerTeamID = Team1
 	}
 
-	m.PlaybackLog = nil
+	m.PendingEvents = nil
 	m.WorkingState.TurnStartEvents = nil
 	m.trueState.TurnStartEvents = nil
 
@@ -91,7 +91,7 @@ func (gs *GameState) validateActiveUnit(unitID UnitID) (*Unit, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: unit %#x does not exist", ErrUnitNotFound, unitID)
 	}
-	if unit.HP <= 0 {
+	if !unit.IsAlive() {
 		return nil, fmt.Errorf("%w: unit %#x is dead", ErrUnitDead, unitID)
 	}
 	if unit.Team != gs.ActiveTeam {
@@ -100,7 +100,7 @@ func (gs *GameState) validateActiveUnit(unitID UnitID) (*Unit, error) {
 	if !gs.isWithinBounds(unit.Position) {
 		return nil, fmt.Errorf("%w: unit %#x out of bounds", ErrOutOfBounds, unitID)
 	}
-	cell := gs.Grid[unit.Position.Y][unit.Position.X]
+	cell := *gs.Grid.At(unit.Position)
 	if cell.OccupantType != OccupantUnit || cell.OccupantID != int64(unitID) {
 		return nil, fmt.Errorf("%w: unit %#x desynced at %v", ErrDesynced, unitID, unit.Position)
 	}
@@ -188,7 +188,7 @@ func (gs *GameState) Pray(unitID UnitID, target Coordinate) ([]GameEvent, error)
 		return nil, fmt.Errorf("%w: unit %#x at %v", errInvalidPrayTarget, unitID, target)
 	}
 
-	bomb := gs.Bombs[gs.Grid[target.Y][target.X].BombID()]
+	bomb := gs.Bombs[gs.Grid.At(target).BombID()]
 	bomb.Countdown++
 	unit.HasUsedSkill = true
 
@@ -218,7 +218,7 @@ func (gs *GameState) IsLandingLegal(target Coordinate, _ OccupantType) error {
 		return fmt.Errorf("%w: coordinate %v out of bounds", ErrOutOfBounds, target)
 	}
 
-	tile := gs.Grid[target.Y][target.X]
+	tile := *gs.Grid.At(target)
 
 	if tile.Type != TerrainPlain {
 		return fmt.Errorf("%w: can only place on plain terrain, got %v", ErrInvalidLanding, tile.Type)
@@ -231,18 +231,18 @@ func (gs *GameState) IsLandingLegal(target Coordinate, _ OccupantType) error {
 	return nil
 }
 
-// beginTurn runs once per turn, with PlaybackLog empty.
+// beginTurn runs once per turn, with PendingEvents empty.
 func (m *Match) beginTurn() {
 	m.WorkingState.TurnStartEvents = nil
 
-	if m.WinnerTeamID == 0 && m.evaluateVictoryConditions() == matchInProgress {
+	if m.WinnerTeamID == NoWinner && m.evaluateVictoryConditions() == NoWinner {
 		if m.trueState.Turn <= m.GameCfg.MaxTurns {
 			m.WorkingState.InSuddenDeath = false
 		} else {
 			m.WorkingState.InSuddenDeath = true
 			m.injectSuddenDeathHazards()
-			m.WorkingState.TurnStartEvents = cloneGameEvents(m.PlaybackLog)
-			m.PlaybackLog = nil
+			m.WorkingState.TurnStartEvents = cloneGameEvents(m.PendingEvents)
+			m.PendingEvents = nil
 		}
 	}
 
@@ -271,9 +271,9 @@ func (m *Match) injectSuddenDeathHazards() {
 }
 
 func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent) {
-	planGameEvents = make([]GameEvent, len(m.PlaybackLog))
-	copy(planGameEvents, m.PlaybackLog)
-	m.PlaybackLog = nil
+	planGameEvents = make([]GameEvent, len(m.PendingEvents))
+	copy(planGameEvents, m.PendingEvents)
+	m.PendingEvents = nil
 
 	m.resolveBombExplosionAndDamage()
 
@@ -283,23 +283,23 @@ func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent
 	}
 	m.WorkingState.TurnBombCounter = 0
 
-	if m.WinnerTeamID == 0 {
+	if m.WinnerTeamID == NoWinner {
 		winner := m.evaluateVictoryConditions()
 
-		if winner == 0 {
+		if winner == NoWinner {
 			m.WorkingState.Turn++
-			m.WorkingState.ActiveTeam = ((m.WorkingState.Turn - 1) & 1) + 1
+			m.WorkingState.ActiveTeam = Team(((m.WorkingState.Turn - 1) & 1) + 1)
 		} else {
 			m.WinnerTeamID = winner
-			m.PlaybackLog = append(m.PlaybackLog, MatchEnded{WinnerTeamID: winner})
+			m.PendingEvents = append(m.PendingEvents, MatchEnded{WinnerTeamID: winner})
 		}
 	}
 
 	m.trueState = m.WorkingState.DeepCopy()
 
-	resolveTurnGameEvents = make([]GameEvent, len(m.PlaybackLog))
-	copy(resolveTurnGameEvents, m.PlaybackLog)
-	m.PlaybackLog = nil
+	resolveTurnGameEvents = make([]GameEvent, len(m.PendingEvents))
+	copy(resolveTurnGameEvents, m.PendingEvents)
+	m.PendingEvents = nil
 
 	m.beginTurn()
 
@@ -307,7 +307,7 @@ func (m *Match) ResolveTurn() (planGameEvents, resolveTurnGameEvents []GameEvent
 }
 
 func (m *Match) resolveBombExplosionAndDamage() {
-	m.PlaybackLog = append(m.PlaybackLog, m.WorkingState.ResolveBombExplosionAndDamage()...)
+	m.PendingEvents = append(m.PendingEvents, m.WorkingState.ResolveBombExplosionAndDamage()...)
 }
 
 func (gs *GameState) ResolveBombExplosionAndDamage() []GameEvent {
@@ -336,7 +336,7 @@ func (gs *GameState) tickCountdownsAndQueueFuses() ([]BombID, map[BombID]bool, [
 
 	var gameEvents []GameEvent
 	for id, bomb := range gs.Bombs {
-		if bomb.Countdown < 0 {
+		if !bomb.HasCountdown() {
 			continue
 		}
 
@@ -353,7 +353,7 @@ func (gs *GameState) tickCountdownsAndQueueFuses() ([]BombID, map[BombID]bool, [
 func (gs *GameState) processChainDetonations(
 	explosionQueue []BombID,
 	ignitedBombs map[BombID]bool,
-	frozenGrid [][]Tile,
+	frozenGrid Grid,
 	damagedUnits map[UnitID]bool,
 	destroyedSoftBlocks map[int]bool,
 	destroyedItems map[int]bool,
@@ -372,10 +372,10 @@ func (gs *GameState) processChainDetonations(
 		}
 
 		affectedTiles := gs.findReachableTilesOnSnapshot(currBomb.Position, frozenGrid, MovementRule{
-			MaxSteps:              currBomb.Range,
-			Pattern:               patternCardinal,
-			PassPermissions:       PassUnits,
-			StopOnNonUnitOccupant: true,
+			MaxSteps:        currBomb.Range,
+			Pattern:         patternCardinal,
+			PassPermissions: PassUnits,
+			StopOnObstacle:  true,
 		})
 
 		var affectedPos []Coordinate
@@ -383,7 +383,7 @@ func (gs *GameState) processChainDetonations(
 		for pos := range affectedTiles {
 			affectedPos = append(affectedPos, pos)
 
-			tile := &gs.Grid[pos.Y][pos.X]
+			tile := gs.Grid.At(pos)
 			switch tile.OccupantType {
 			case OccupantBomb:
 				nextBombID := tile.BombID()
@@ -417,8 +417,8 @@ func (gs *GameState) igniteBomb(id BombID, ignitedBombs map[BombID]bool) bool {
 	return true
 }
 
-func (gs *GameState) cloneGridSnapshot() [][]Tile {
-	frozenGrid := make([][]Tile, len(gs.Grid))
+func (gs *GameState) cloneGridSnapshot() Grid {
+	frozenGrid := make(Grid, len(gs.Grid))
 	for y := range gs.Grid {
 		frozenGrid[y] = make([]Tile, len(gs.Grid[y]))
 		copy(frozenGrid[y], gs.Grid[y])
@@ -440,7 +440,7 @@ func (gs *GameState) handleDelayedBatchDamage(
 		unit.HP -= 1
 		gameEvents = append(gameEvents, UnitDamaged{UnitID: unitID, Position: unit.Position, NewHP: unit.HP})
 
-		if unit.HP <= 0 {
+		if !unit.IsAlive() {
 			gs.clearStageTile(unit.Position)
 			gameEvents = append(gameEvents, UnitDied{UnitID: unitID, Position: unit.Position})
 		}
@@ -465,7 +465,7 @@ type teamStatus struct {
 }
 
 func (t *teamStatus) countLiving(unit *Unit) {
-	if unit.HP <= 0 {
+	if !unit.IsAlive() {
 		return
 	}
 	t.kingAlive = t.kingAlive || unit.Role == RoleKing
@@ -481,8 +481,8 @@ func (t *teamStatus) wiped() bool {
 	return (t.hasBoss && !t.bossAlive) || (!t.hasBoss && !t.kingAlive && !t.ordinaryAlive)
 }
 
-// evaluateVictoryConditions returns matchInProgress, 1, 2, or matchDrawn; any team other than Team1 counts as Team2.
-func (m *Match) evaluateVictoryConditions() int {
+// evaluateVictoryConditions counts any team other than Team1 as Team2.
+func (m *Match) evaluateVictoryConditions() Team {
 	var p1, p2 teamStatus
 
 	for _, unit := range m.WorkingState.Units {
@@ -498,7 +498,7 @@ func (m *Match) evaluateVictoryConditions() int {
 	}
 
 	if p1.goal() && p2.goal() {
-		return matchInProgress
+		return NoWinner
 	}
 
 	p1Wins := p1.goal() || (p1.kingAlive && p2.wiped())
@@ -506,13 +506,13 @@ func (m *Match) evaluateVictoryConditions() int {
 
 	switch {
 	case p1Wins && p2Wins:
-		return matchDrawn
+		return Draw
 	case p1Wins:
 		return Team1
 	case p2Wins:
 		return Team2
 	default:
-		return matchDrawn
+		return Draw
 	}
 }
 
@@ -525,6 +525,6 @@ func (m *Match) Clone() *Match {
 	clone.GameCfg.P2Slots = slices.Clone(m.GameCfg.P2Slots)
 	clone.trueState = m.trueState.DeepCopy()
 	clone.WorkingState = m.WorkingState.DeepCopy()
-	clone.PlaybackLog = cloneGameEvents(m.PlaybackLog)
+	clone.PendingEvents = cloneGameEvents(m.PendingEvents)
 	return &clone
 }

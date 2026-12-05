@@ -33,7 +33,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		plan           func(gs *engine.GameState, call int) []engine.TurnCommand
 		wantCPUTurn    bool
 		wantCalls      int
-		wantActiveTeam int
+		wantActiveTeam engine.Team
 		validate       func(t *testing.T, planGameEvents []engine.GameEvent, d *recordingDecider)
 	}{
 		{
@@ -445,7 +445,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 	close(stop)
 	readers.Wait()
 
-	if got, want := activeTeam, 1; got != want {
+	if got, want := activeTeam, engine.Team1; got != want {
 		t.Errorf("active team after the CPU turn = %d, want %d", got, want)
 	}
 	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady {
@@ -590,7 +590,7 @@ func TestRoom_CPUTurnGate(t *testing.T) {
 				f := cpuTurnFixture(t, withDecide((&recordingDecider{}).decide))
 
 				callToken, wantErr := f.tokens[1], error(nil)
-				turn, team := 2, 2
+				turn, team := 2, engine.Team2
 				switch phase {
 				case "Planning":
 					consumeCPUTurnPhase(t, f.r, f.tokens[0])
@@ -692,7 +692,7 @@ func TestRoom_CPUTurn_DecideError(t *testing.T) {
 			if got, want := phase, TurnPhaseReady; got != want {
 				t.Errorf("Phase = %v, want %v", got, want)
 			}
-			if got, want := mustState(t, f.r).ActiveTeam, 1; got != want {
+			if got, want := mustState(t, f.r).ActiveTeam, engine.Team1; got != want {
 				t.Errorf("ActiveTeam = %d, want %d", got, want)
 			}
 			if got := hasUnitMoved(planGameEvents, cpuUnitID); got != tt.wantMove {
@@ -751,7 +751,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 	if got, want := gs.Turn, 2; got != want {
 		t.Errorf("Expected turn %d to stay, got %d", want, got)
 	}
-	if got, want := gs.ActiveTeam, 2; got != want {
+	if got, want := gs.ActiveTeam, engine.Team2; got != want {
 		t.Errorf("Expected active team %d to stay, got %d", want, got)
 	}
 	for _, id := range hazardIDs(gs) {

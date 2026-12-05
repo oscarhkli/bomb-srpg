@@ -94,13 +94,13 @@ func initGameState(gameCfg GameCfg) (*GameState, error) {
 			Position: pos,
 		}
 
-		grid[pos.Y][pos.X].OccupantType = OccupantSoftBlock
-		grid[pos.Y][pos.X].OccupantID = int64(i)
+		grid.At(pos).OccupantType = OccupantSoftBlock
+		grid.At(pos).OccupantID = int64(i)
 	}
 
 	return &GameState{
 		Turn:       1,
-		ActiveTeam: 1,
+		ActiveTeam: Team1,
 		Grid:       grid,
 		Units:      units,
 		Bombs:      make(map[BombID]*Bomb),
@@ -108,18 +108,18 @@ func initGameState(gameCfg GameCfg) (*GameState, error) {
 	}, nil
 }
 
-func compileGrid(preset StagePreset) ([][]Tile, error) {
-	if len(preset.LayoutGrid) != preset.Height {
-		return nil, fmt.Errorf("%w: stage preset layout grid row count %d does not match specified height %d", ErrInvalidStageLayout, len(preset.LayoutGrid), preset.Height)
+func compileGrid(preset StagePreset) (Grid, error) {
+	if len(preset.LayoutRows) != preset.Height {
+		return nil, fmt.Errorf("%w: stage preset layout grid row count %d does not match specified height %d", ErrInvalidStageLayout, len(preset.LayoutRows), preset.Height)
 	}
-	for y, row := range preset.LayoutGrid {
+	for y, row := range preset.LayoutRows {
 		if len(row) != preset.Width {
 			return nil, fmt.Errorf("%w: stage preset layout grid row %d column count %d does not match specified width %d", ErrInvalidStageLayout, y, len(row), preset.Width)
 		}
 	}
 
-	grid := make([][]Tile, preset.Height)
-	for y, row := range preset.LayoutGrid {
+	grid := make(Grid, preset.Height)
+	for y, row := range preset.LayoutRows {
 		grid[y] = make([]Tile, preset.Width)
 		for x, char := range row {
 			terrain, exists := terrainToken()[char]
@@ -177,10 +177,10 @@ func hasExactlyOneAndFirstIsKing(team []TeamSlot) bool {
 
 func createUnits(
 	units map[UnitID]*Unit,
-	grid [][]Tile,
+	grid Grid,
 	teams []TeamSlot,
 	startingPositions [5]Coordinate,
-	teamID int,
+	teamID Team,
 	gameCfg GameCfg,
 ) error {
 	for i, ts := range teams {
@@ -209,8 +209,8 @@ func createUnits(
 			Role:          ts.Role,
 		}
 
-		grid[startingPositions[i].Y][startingPositions[i].X].OccupantType = OccupantUnit
-		grid[startingPositions[i].Y][startingPositions[i].X].OccupantID = int64(id)
+		grid.At(startingPositions[i]).OccupantType = OccupantUnit
+		grid.At(startingPositions[i]).OccupantID = int64(id)
 	}
 	return nil
 }

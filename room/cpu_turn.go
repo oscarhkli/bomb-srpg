@@ -50,7 +50,7 @@ func randomSeed() uint64 {
 }
 
 func cpuToMove(match *engine.Match) bool {
-	return match.GameCfg.VsCPU && match.WinnerTeamID == 0 && match.WorkingState.ActiveTeam == engine.Team2
+	return match.GameCfg.VsCPU && match.WinnerTeamID == engine.NoWinner && match.WorkingState.ActiveTeam == engine.Team2
 }
 
 func (r *Room) launchCPUTurnIfDueLocked() (run func()) {
@@ -75,7 +75,7 @@ func (r *Room) runCPUTurn(match *engine.Match) {
 		r.lastActivity = r.deps.Now()
 	}()
 
-	if match.WinnerTeamID != 0 {
+	if match.WinnerTeamID != engine.NoWinner {
 		r.log.Info("CPU turn abandoned: match already ended")
 		return
 	}

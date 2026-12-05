@@ -176,12 +176,12 @@ func TestStagePresets(t *testing.T) {
 				t.Errorf("Height for %s should be minimum 5, got %d", s.Name, stagePreset.Height)
 			}
 
-			if len(stagePreset.LayoutGrid) != stagePreset.Height {
-				t.Errorf("LayoutGrid row count for %s should match Height, got %d rows, expected %d", s.Name, len(stagePreset.LayoutGrid), stagePreset.Height)
+			if len(stagePreset.LayoutRows) != stagePreset.Height {
+				t.Errorf("LayoutRows row count for %s should match Height, got %d rows, expected %d", s.Name, len(stagePreset.LayoutRows), stagePreset.Height)
 			} else {
-				for i, row := range stagePreset.LayoutGrid {
+				for i, row := range stagePreset.LayoutRows {
 					if len(row) != stagePreset.Width {
-						t.Errorf("LayoutGrid row %d for %s should match Width, got %d columns, expected %d", i, s.Name, len(row), stagePreset.Width)
+						t.Errorf("LayoutRows row %d for %s should match Width, got %d columns, expected %d", i, s.Name, len(row), stagePreset.Width)
 					}
 				}
 			}
@@ -189,8 +189,8 @@ func TestStagePresets(t *testing.T) {
 			for _, softBlock := range stagePreset.SoftBlocks {
 				if softBlock.X < 0 || softBlock.X >= stagePreset.Width || softBlock.Y < 0 || softBlock.Y >= stagePreset.Height {
 					t.Errorf("SoftBlock at (%d, %d) for %s is out of bounds", softBlock.X, softBlock.Y, s.Name)
-				} else if stagePreset.LayoutGrid[softBlock.Y][softBlock.X] != '.' {
-					t.Errorf("SoftBlock at (%d, %d) for %s should be on a plain terrain (.), but found '%c'", softBlock.X, softBlock.Y, s.Name, stagePreset.LayoutGrid[softBlock.Y][softBlock.X])
+				} else if stagePreset.LayoutRows[softBlock.Y][softBlock.X] != '.' {
+					t.Errorf("SoftBlock at (%d, %d) for %s should be on a plain terrain (.), but found '%c'", softBlock.X, softBlock.Y, s.Name, stagePreset.LayoutRows[softBlock.Y][softBlock.X])
 				}
 			}
 			softBlockPositions := make(map[Coordinate]bool)
@@ -205,15 +205,15 @@ func TestStagePresets(t *testing.T) {
 			for i, pos := range stagePreset.P1StartingPositions {
 				if pos.X < 0 || pos.X >= stagePreset.Width || pos.Y < 0 || pos.Y >= stagePreset.Height {
 					t.Errorf("P1 Starting Position %d at (%d, %d) for %s is out of bounds", i, pos.X, pos.Y, s.Name)
-				} else if stagePreset.LayoutGrid[pos.Y][pos.X] != '.' {
-					t.Errorf("P1 Starting Position %d at (%d, %d) for %s should be on a plain terrain (.), but found '%c'", i, pos.X, pos.Y, s.Name, stagePreset.LayoutGrid[pos.Y][pos.X])
+				} else if stagePreset.LayoutRows[pos.Y][pos.X] != '.' {
+					t.Errorf("P1 Starting Position %d at (%d, %d) for %s should be on a plain terrain (.), but found '%c'", i, pos.X, pos.Y, s.Name, stagePreset.LayoutRows[pos.Y][pos.X])
 				}
 			}
 			for i, pos := range stagePreset.P2StartingPositions {
 				if pos.X < 0 || pos.X >= stagePreset.Width || pos.Y < 0 || pos.Y >= stagePreset.Height {
 					t.Errorf("P2 Starting Position %d at (%d, %d) for %s is out of bounds", i, pos.X, pos.Y, s.Name)
-				} else if stagePreset.LayoutGrid[pos.Y][pos.X] != '.' {
-					t.Errorf("P2 Starting Position %d at (%d, %d) for %s should be on a plain terrain (.), but found '%c'", i, pos.X, pos.Y, s.Name, stagePreset.LayoutGrid[pos.Y][pos.X])
+				} else if stagePreset.LayoutRows[pos.Y][pos.X] != '.' {
+					t.Errorf("P2 Starting Position %d at (%d, %d) for %s should be on a plain terrain (.), but found '%c'", i, pos.X, pos.Y, s.Name, stagePreset.LayoutRows[pos.Y][pos.X])
 				}
 			}
 		})

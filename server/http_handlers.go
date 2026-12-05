@@ -298,7 +298,7 @@ func (h *Handler) Surrender(ctx context.Context, request api.SurrenderRequestObj
 	if err != nil {
 		return nil, err
 	}
-	teamID := request.Body.TeamID
+	teamID := engine.Team(request.Body.TeamID)
 	if teamID != engine.Team1 && teamID != engine.Team2 {
 		return nil, fmt.Errorf("%w: team must be 1 or 2", room.ErrInvalidConfig)
 	}
@@ -438,7 +438,7 @@ func wireGameEvent(evt engine.GameEvent) api.GameEvent {
 			Position:    wireCoordinate(evt.Position),
 		})
 	case engine.MatchEnded:
-		err = out.FromMatchEndedEvent(api.MatchEndedEvent{WinnerTeamID: evt.WinnerTeamID})
+		err = out.FromMatchEndedEvent(api.MatchEndedEvent{WinnerTeamID: int(evt.WinnerTeamID)})
 	default:
 		panic(fmt.Sprintf("wireGameEvent: unsupported event %T", evt))
 	}
@@ -466,7 +466,7 @@ func wireUnit(u *engine.Unit) api.Unit {
 		BombPower:    u.BombPower,
 		MaxBombCount: u.MaxBombCount,
 		BombUsed:     u.BombUsed,
-		Team:         u.Team,
+		Team:         int(u.Team),
 		Hp:           u.HP,
 		Skills:       wireSkills(u.ActiveSkills, u.PassiveSkills),
 		HasMoved:     u.HasMoved,
@@ -511,7 +511,7 @@ func wireGameState(gs *engine.GameState) api.GameState {
 	return api.GameState{
 		Turn:            gs.Turn,
 		InSuddenDeath:   gs.InSuddenDeath,
-		ActiveTeam:      gs.ActiveTeam,
+		ActiveTeam:      int(gs.ActiveTeam),
 		Grid:            mapSlice(gs.Grid, func(row []engine.Tile) []api.Tile { return mapSlice(row, wireTile) }),
 		Units:           mapSlice(slices.Sorted(maps.Keys(gs.Units)), func(id engine.UnitID) api.Unit { return wireUnit(gs.Units[id]) }),
 		Bombs:           mapSlice(slices.Sorted(maps.Keys(gs.Bombs)), func(id engine.BombID) api.Bomb { return wireBomb(gs.Bombs[id]) }),

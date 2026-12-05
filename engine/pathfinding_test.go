@@ -170,10 +170,10 @@ func TestGameState_FindReachableTiles_OccupiedTiles(t *testing.T) {
 		{
 			name: "can pass units, stops on non-unit occupant",
 			rule: MovementRule{
-				MaxSteps:              -1,
-				Pattern:               patternCardinal,
-				PassPermissions:       PassUnits,
-				StopOnNonUnitOccupant: true,
+				MaxSteps:        -1,
+				Pattern:         patternCardinal,
+				PassPermissions: PassUnits,
+				StopOnObstacle:  true,
 			},
 			expected: map[Coordinate]int{
 				{4, 0}: 1,
@@ -185,10 +185,10 @@ func TestGameState_FindReachableTiles_OccupiedTiles(t *testing.T) {
 		{
 			name: "can pass bombs, stops on non-unit occupant",
 			rule: MovementRule{
-				MaxSteps:              -1,
-				Pattern:               patternCardinal,
-				PassPermissions:       PassBombs,
-				StopOnNonUnitOccupant: true,
+				MaxSteps:        -1,
+				Pattern:         patternCardinal,
+				PassPermissions: PassBombs,
+				StopOnObstacle:  true,
 			},
 			expected: map[Coordinate]int{
 				{4, 0}: 1,
@@ -327,8 +327,8 @@ func TestUnit_NewMovementRule_BasicWalking(t *testing.T) {
 		t.Error("Expected CanTurn to be false for baseline walking profiles")
 	}
 
-	if mr.StopOnNonUnitOccupant {
-		t.Error("Expected StopOnNonUnitOccupant to be false for character pedestrian walking")
+	if mr.StopOnObstacle {
+		t.Error("Expected StopOnObstacle to be false for character pedestrian walking")
 	}
 
 	if mr.PassPermissions&PassItems == 0 {
@@ -529,9 +529,9 @@ func TestMovementRule_CheckPassability(t *testing.T) {
 		{"Hard block blocks without PassHardBlocks", MovementRule{}, Tile{Type: TerrainBlock}, accessBlocked},
 		{"Hard block can be passed with PassHardBlocks", MovementRule{PassPermissions: PassHardBlocks}, Tile{Type: TerrainBlock}, accessThrough},
 		{"Bomb blocks without permission", MovementRule{}, Tile{OccupantType: OccupantBomb}, accessBlocked},
-		{"Bomb can only be landed on when the rule stops on non-unit occupants", MovementRule{StopOnNonUnitOccupant: true}, Tile{OccupantType: OccupantBomb}, accessStop},
-		{"Bomb can be passed with PassBombs", MovementRule{PassPermissions: PassBombs, StopOnNonUnitOccupant: true}, Tile{OccupantType: OccupantBomb}, accessThrough},
-		{"Soft block can only be landed on when the rule stops on non-unit occupants", MovementRule{StopOnNonUnitOccupant: true}, Tile{OccupantType: OccupantSoftBlock}, accessStop},
+		{"Bomb can only be landed on when the rule stops on non-unit occupants", MovementRule{StopOnObstacle: true}, Tile{OccupantType: OccupantBomb}, accessStop},
+		{"Bomb can be passed with PassBombs", MovementRule{PassPermissions: PassBombs, StopOnObstacle: true}, Tile{OccupantType: OccupantBomb}, accessThrough},
+		{"Soft block can only be landed on when the rule stops on non-unit occupants", MovementRule{StopOnObstacle: true}, Tile{OccupantType: OccupantSoftBlock}, accessStop},
 		{"Item can be passed with PassItems", MovementRule{PassPermissions: PassItems}, Tile{OccupantType: OccupantItem}, accessThrough},
 	}
 	for _, tt := range tests {
@@ -593,7 +593,7 @@ func TestGameState_FindReachableTiles_Rules(t *testing.T) {
 		{
 			name:  "landing tile reachable by two paths gets the shorter count",
 			grid:  parse(".S", ".."),
-			rule:  MovementRule{MaxSteps: -1, CanTurn: true, StopOnNonUnitOccupant: true},
+			rule:  MovementRule{MaxSteps: -1, CanTurn: true, StopOnObstacle: true},
 			start: Coordinate{0, 0},
 			want:  map[Coordinate]int{{0, 0}: 0, {1, 0}: 1, {0, 1}: 1, {1, 1}: 2},
 		},
@@ -611,7 +611,7 @@ func TestGameState_FindReachableTiles_Rules(t *testing.T) {
 		{
 			name:  "path does not continue past a landing tile",
 			grid:  parse(".S.."),
-			rule:  MovementRule{MaxSteps: -1, CanTurn: true, StopOnNonUnitOccupant: true},
+			rule:  MovementRule{MaxSteps: -1, CanTurn: true, StopOnObstacle: true},
 			start: Coordinate{0, 0},
 			want:  map[Coordinate]int{{0, 0}: 0, {1, 0}: 1},
 		},

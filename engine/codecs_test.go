@@ -5,7 +5,7 @@ import "testing"
 func TestUnitIDCodecs(t *testing.T) {
 	tests := []struct {
 		name       string
-		teamID     int
+		teamID     Team
 		localIndex int
 		wantRawHex uint8
 	}{
@@ -42,7 +42,7 @@ func TestSystemUnitID_IsTeam0Index0(t *testing.T) {
 		t.Errorf("SystemUnitID.Decode() = (%d, %d), want (0, 0)", gotTeam, gotIndex)
 	}
 
-	for _, team := range []int{Team1, Team2} {
+	for _, team := range []Team{Team1, Team2} {
 		id := NewUnitID(team, 0)
 		if id == SystemUnitID {
 			t.Errorf("NewUnitID(%d, 0) = SystemUnitID, want a distinct ID", team)
@@ -58,7 +58,7 @@ func TestBombIDCodecs(t *testing.T) {
 		name        string
 		turn        int
 		bombCounter int
-		teamID      int
+		teamID      Team
 		localIndex  int
 		wantRawHex  uint32
 	}{
@@ -99,13 +99,13 @@ func TestBombIDCodecs(t *testing.T) {
 }
 
 func TestCombinatorialExhaustive(t *testing.T) {
-	maxTeams := 2
+	maxTeams := Team2
 	maxPlayersPerTeam := 5
 	maxBombsPerPlayer := 8
 	sampleTurns := []int{1, 50, 100, 255}
 
 	for _, turn := range sampleTurns {
-		for team := 1; team <= maxTeams; team++ {
+		for team := Team1; team <= maxTeams; team++ {
 			for playerIdx := range maxPlayersPerTeam {
 				for bombNum := 1; bombNum <= maxBombsPerPlayer; bombNum++ {
 					unitID := NewUnitID(team, playerIdx)

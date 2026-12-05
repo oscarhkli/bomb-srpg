@@ -5,7 +5,7 @@ import "bomb-srpg/engine"
 // reachDistToUnit returns the walking distance from fromPos to target's tile, or -1 if unreachable.
 func reachDistToUnit(gs *engine.GameState, unit *engine.Unit, fromPos engine.Coordinate, target *engine.Unit) int {
 	rule := unit.NewMovementRule()
-	rule.MaxSteps = -1
+	rule.MaxSteps = engine.UnlimitedSteps
 	rule.CanTurn = true
 	rule.PassPermissions |= engine.PassBombs
 
@@ -30,7 +30,7 @@ func nearestAffectedDist(gs *engine.GameState, unit *engine.Unit, affectedTiles 
 	}
 
 	rule := unit.NewMovementRule()
-	rule.MaxSteps = -1
+	rule.MaxSteps = engine.UnlimitedSteps
 	rule.CanTurn = true
 	rule.PassPermissions |= engine.PassUnits
 

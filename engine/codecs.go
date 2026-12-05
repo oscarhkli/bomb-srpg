@@ -6,8 +6,8 @@ const (
 	UnitLocalShift = 0
 	UnitTeamShift  = 4
 
-	UnitLocalMask uint8 = 0x0F
-	UnitTeamMask  uint8 = 0x0F
+	UnitLocalMask = 0x0F
+	UnitTeamMask  = 0x0F
 
 	BombCounterShift = 0
 	BombTurnShift    = 16
@@ -18,15 +18,13 @@ const (
 	BombUnitIDMask  uint32 = 0xFF
 )
 
-func NewUnitID(teamID, counter int) UnitID {
-	team := uint8(teamID & int(UnitTeamMask))
-	local := uint8(counter & int(UnitLocalMask))
-	return UnitID((team << UnitTeamShift) | (local << UnitLocalShift))
+func NewUnitID(teamID Team, counter int) UnitID {
+	return UnitID(teamID&UnitTeamMask)<<UnitTeamShift | UnitID(counter&UnitLocalMask)<<UnitLocalShift
 }
 
-func (id UnitID) Decode() (teamID int, index int) {
-	teamID = int((uint8(id) >> UnitTeamShift) & UnitTeamMask)
-	index = int(uint8(id) >> uint8(UnitLocalShift) & uint8(UnitLocalMask))
+func (id UnitID) Decode() (teamID Team, index int) {
+	teamID = Team(id >> UnitTeamShift & UnitTeamMask)
+	index = int(id >> UnitLocalShift & UnitLocalMask)
 	return
 }
 

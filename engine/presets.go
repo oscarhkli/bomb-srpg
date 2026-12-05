@@ -100,7 +100,7 @@ func stagePresetsRegistry() []StagePreset {
 			Width:       9,
 			Height:      9,
 			MaxTurns:    60,
-			LayoutGrid: []string{
+			LayoutRows: []string{
 				".........",
 				".........",
 				".........",
@@ -121,7 +121,7 @@ func stagePresetsRegistry() []StagePreset {
 			Width:       9,
 			Height:      9,
 			MaxTurns:    15,
-			LayoutGrid: []string{
+			LayoutRows: []string{
 				".........",
 				".B.B.B.B.",
 				".........",
@@ -142,7 +142,7 @@ func stagePresetsRegistry() []StagePreset {
 			Width:       9,
 			Height:      9,
 			MaxTurns:    20,
-			LayoutGrid: []string{
+			LayoutRows: []string{
 				".........",
 				".........",
 				".........",

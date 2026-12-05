@@ -11,7 +11,7 @@ func (gs *GameState) FindReachableTiles(start Coordinate, rule MovementRule) map
 }
 
 // findReachableTilesOnSnapshot searches a frozen grid, which lets overlapping explosions evaluate line-of-sight blocks correctly.
-func (gs *GameState) findReachableTilesOnSnapshot(start Coordinate, snapshot [][]Tile, rule MovementRule) map[Coordinate]int {
+func (gs *GameState) findReachableTilesOnSnapshot(start Coordinate, snapshot Grid, rule MovementRule) map[Coordinate]int {
 	return gs.findReachableTiles(start, rule, snapshot)
 }
 
@@ -29,7 +29,7 @@ func (gs *GameState) stepTarget(node pathNode, dir Coordinate, rule MovementRule
 	return next, gs.isWithinBounds(next)
 }
 
-func (gs *GameState) findReachableTiles(startPos Coordinate, rule MovementRule, grid [][]Tile) map[Coordinate]int {
+func (gs *GameState) findReachableTiles(startPos Coordinate, rule MovementRule, grid Grid) map[Coordinate]int {
 	if len(grid) == 0 || len(grid[0]) == 0 {
 		return make(map[Coordinate]int)
 	}
@@ -41,7 +41,7 @@ func (gs *GameState) findReachableTiles(startPos Coordinate, rule MovementRule, 
 		current := queue[0]
 		queue = queue[1:]
 
-		if rule.MaxSteps != -1 && current.Step >= rule.MaxSteps {
+		if rule.MaxSteps != UnlimitedSteps && current.Step >= rule.MaxSteps {
 			continue
 		}
 		queue = gs.expandNode(queue, current, rule, grid, steps)
@@ -51,7 +51,7 @@ func (gs *GameState) findReachableTiles(startPos Coordinate, rule MovementRule, 
 }
 
 // The queue visits tiles by ascending step, so the first count recorded for a tile is its shortest.
-func (gs *GameState) expandNode(queue []pathNode, node pathNode, rule MovementRule, grid [][]Tile, steps map[Coordinate]int) []pathNode {
+func (gs *GameState) expandNode(queue []pathNode, node pathNode, rule MovementRule, grid Grid, steps map[Coordinate]int) []pathNode {
 	dirs := [4]Coordinate{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}
 	nextStep := node.Step + 1
 
@@ -61,7 +61,7 @@ func (gs *GameState) expandNode(queue []pathNode, node pathNode, rule MovementRu
 			continue
 		}
 
-		access := rule.checkPassability(grid[nextPos.Y][nextPos.X])
+		access := rule.checkPassability(*grid.At(nextPos))
 		if access == accessBlocked {
 			continue
 		}
@@ -113,7 +113,7 @@ func (mr MovementRule) checkPassability(tile Tile) tileAccess {
 		return accessThrough
 	}
 
-	if mr.StopOnNonUnitOccupant {
+	if mr.StopOnObstacle {
 		return accessStop
 	}
 
@@ -151,7 +151,7 @@ func (gs *GameState) findAllowedTiles(start Coordinate, rule MovementRule, occup
 func (gs *GameState) findReachableBombTiles(from Coordinate, rule MovementRule) map[Coordinate]int {
 	reachable := gs.FindReachableTiles(from, rule)
 	maps.DeleteFunc(reachable, func(pos Coordinate, _ int) bool {
-		return gs.Grid[pos.Y][pos.X].OccupantType != OccupantBomb
+		return gs.Grid.At(pos).OccupantType != OccupantBomb
 	})
 	return reachable
 }
@@ -163,7 +163,7 @@ func (gs *GameState) findPrayTargets(from Coordinate, maxRange int) map[Coordina
 		PassPermissions: PassUnits | PassSoftBlocks | PassHardBlocks | PassItems | PassBombs,
 	})
 	maps.DeleteFunc(targets, func(pos Coordinate, _ int) bool {
-		return gs.Bombs[gs.Grid[pos.Y][pos.X].BombID()].Countdown < 0
+		return !gs.Bombs[gs.Grid.At(pos).BombID()].HasCountdown()
 	})
 	return targets
 }
@@ -203,7 +203,7 @@ func (gs *GameState) findUnit(unitID UnitID, isAlive bool) (*Unit, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: unit %#x", ErrUnitNotFound, unitID)
 	}
-	if isAlive && unit.HP <= 0 {
+	if isAlive && !unit.IsAlive() {
 		return nil, fmt.Errorf("%w: unit %#x", ErrUnitDead, unitID)
 	}
 	return unit, nil
