@@ -3,6 +3,7 @@ import type { BombID, GameState, Unit, UnitID } from '../src/api/types';
 import {
   BUTTON_LABEL_BOMB,
   BUTTON_LABEL_MOVE,
+  BUTTON_LABEL_NO,
   BUTTON_LABEL_PRAY,
   BUTTON_LABEL_SKILL,
   BUTTON_LABEL_YES,
@@ -282,6 +283,10 @@ export async function buttonVisible(page: Page, labelKey: string): Promise<boole
 
 export async function clickConfirmYes(page: Page): Promise<void> {
   await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_YES }, 'Yes button');
+}
+
+export async function clickConfirmNo(page: Page): Promise<void> {
+  await clickTarget(page, { kind: 'spriteButton', labelKey: BUTTON_LABEL_NO }, 'No button');
 }
 
 export async function unitCenter(page: Page, unitId: UnitID): Promise<Point> {

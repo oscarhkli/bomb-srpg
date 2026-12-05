@@ -2006,6 +2006,7 @@ describe('MatchScene', () => {
       const bombs = [makeBomb({ id: bombID(9), countdown: 7 })];
       queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, bombs }));
       vi.mocked(resolveTurn).mockResolvedValue({
+        planGameEvents: [],
         resolveTurnGameEvents: [
           {
             type: 'bombCountdownUpdated',
