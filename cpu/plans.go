@@ -9,13 +9,13 @@ import (
 
 func plansFor(unit *engine.Unit, gs *engine.GameState) [][]engine.TurnCommand {
 	movePlans := movePlansFor(unit, gs)
-	placeBombPlans := placeBombPlansFor(unit, gs)
+	slotPlans := slotPlansFor(unit, gs)
 
 	plans := [][]engine.TurnCommand{{}}
 	plans = append(plans, movePlans...)
-	plans = append(plans, placeBombPlans...)
-	plans = append(plans, combinePlans(unit, gs, movePlans, placeBombPlansFor)...)
-	plans = append(plans, combinePlans(unit, gs, placeBombPlans, movePlansFor)...)
+	plans = append(plans, slotPlans...)
+	plans = append(plans, combinePlans(unit, gs, movePlans, slotPlansFor)...)
+	plans = append(plans, combinePlans(unit, gs, slotPlans, movePlansFor)...)
 
 	return plans
 }
@@ -55,6 +55,19 @@ func placeBombPlansFor(unit *engine.Unit, gs *engine.GameState) [][]engine.TurnC
 	return singleCommandPlans(unit, gs, engine.TurnCmdPlaceBomb, func(id engine.UnitID, pos engine.Coordinate) engine.TurnCommand {
 		return engine.NewPlaceBombCommand(id, pos)
 	})
+}
+
+func prayPlansFor(unit *engine.Unit, gs *engine.GameState) [][]engine.TurnCommand {
+	if unit.HasUsedSkill {
+		return nil
+	}
+	return singleCommandPlans(unit, gs, engine.TurnCmdPray, func(id engine.UnitID, pos engine.Coordinate) engine.TurnCommand {
+		return engine.NewPrayCommand(id, pos)
+	})
+}
+
+func slotPlansFor(unit *engine.Unit, gs *engine.GameState) [][]engine.TurnCommand {
+	return append(placeBombPlansFor(unit, gs), prayPlansFor(unit, gs)...)
 }
 
 func singleCommandPlans(unit *engine.Unit, gs *engine.GameState, turnCmdType engine.TurnCmdType, newCmd func(engine.UnitID, engine.Coordinate) engine.TurnCommand) [][]engine.TurnCommand {

@@ -121,7 +121,8 @@ Surrender: `POST /surrender` (either team, any time).
 ## 11. CPU Decision Making
 
 - **Utility AI + Greedy Allocation**: Each unit's candidate plans are scored independently by a weighted sum of `scoreFactor`s (utility AI); `Decide()` then greedily assigns the single best-scoring unit/plan pair per round, repeating against the mutated sandbox until no positive assignment remains, rather than searching joint multi-unit plans.
-- **Forecast-by-Replay Scoring**: A candidate isn't scored off the immediate post-move state. `evaluate()` applies it to a scratch sandbox, then replays `ResolveBombExplosionAndDamage()` forward for `maxForecastTurn` turns, accumulating weighted factor output each turn. This lets delayed-fuse bomb outcomes score correctly instead of only what's true the instant the plan is applied.
+- **Shared Bomb-or-Skill Slot**: A candidate plan fills a unit's slot with a bomb placement or Pray, alone or around a move. The existing factors judge both.
+- **Forecast-by-Replay Scoring**: A candidate isn't scored off the immediate post-move state. `evaluate()` applies it to a scratch sandbox, then replays `ResolveBombExplosionAndDamage()` forward for `maxForecastTurn` turns, accumulating weighted factor output each turn. This lets delayed-fuse bomb outcomes score correctly instead of only what's true the instant the plan is applied. The scratch copy caps every bomb countdown at `maxForecastTurn`, so a bomb delayed past the horizon never looks removed.
 - **Self-Destruction Veto via Suicide Attribution**: `evaluate()` tags an ally death as a suicide when the death tile falls inside that turn's ally-owned blast set (`allyAffectedTiles`), letting `suicideAllyKing`/`suicideAllies` factors carry a steep negative weight independent of the general `killAllies` factor.
 
 ## Gameplay

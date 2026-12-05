@@ -21,11 +21,13 @@ func benchRosters() []benchRoster {
 	king := engine.TeamSlot{Archetype: "King", Role: engine.RoleKing}
 	fighter := engine.TeamSlot{Archetype: "Fighter", Role: engine.RoleNormal}
 	boss := engine.TeamSlot{Archetype: "Bandit", Role: engine.RoleBoss}
+	cleric := engine.TeamSlot{Archetype: "Cleric", Role: engine.RoleNormal}
 	return []benchRoster{
 		{"boss1", []engine.TeamSlot{boss}},
 		{"king2", []engine.TeamSlot{king, fighter}},
 		{"king5", []engine.TeamSlot{king, fighter, fighter, fighter, fighter}},
 		{"boss5", []engine.TeamSlot{boss, boss, boss, boss, boss}},
+		{"cleric2", []engine.TeamSlot{king, cleric}},
 	}
 }
 

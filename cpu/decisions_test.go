@@ -114,6 +114,22 @@ func TestApplyCandidate(t *testing.T) {
 		}
 	})
 
+	t.Run("Pray succeeds: bomb countdown rises by 1", func(t *testing.T) {
+		gs := newTestGameState(5, 5)
+		gs.ActiveTeam = 1
+		unit := addUnit(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0}, "Cleric", engine.RoleNormal)
+		target := engine.Coordinate{X: 3, Y: 0}
+		addBomb(gs, 1, target)
+		gs.Bombs[1].Countdown = 3
+
+		if err := applyCandidate(gs, candidate{turnCommands: []engine.TurnCommand{engine.NewPrayCommand(unit.ID, target)}}); err != nil {
+			t.Fatalf("applyCandidate() unexpected err = %v", err)
+		}
+		if got := gs.Bombs[1].Countdown; got != 4 {
+			t.Errorf("Countdown = %d, want 4", got)
+		}
+	})
+
 	t.Run("Second command fails: first command's move is not rolled back", func(t *testing.T) {
 		gs := newTestGameState(5, 5)
 		gs.ActiveTeam = 1
@@ -554,9 +570,10 @@ func TestDecide(t *testing.T) {
 	}
 }
 
-func TestCandidatePriority_MoveThenBombRanksLowest(t *testing.T) {
+func TestCandidatePriority_FollowsTieOrder(t *testing.T) {
 	move := engine.NewMoveCommand(engine.NewUnitID(2, 1), engine.Coordinate{X: 1, Y: 0})
 	bomb := engine.NewPlaceBombCommand(engine.NewUnitID(2, 1), engine.Coordinate{X: 1, Y: 0})
+	pray := engine.NewPrayCommand(engine.NewUnitID(2, 1), engine.Coordinate{X: 1, Y: 0})
 
 	highestFirst := []struct {
 		name         string
@@ -567,6 +584,9 @@ func TestCandidatePriority_MoveThenBombRanksLowest(t *testing.T) {
 		{"Bomb only", []engine.TurnCommand{bomb}},
 		{"Bomb then move", []engine.TurnCommand{bomb, move}},
 		{"Move then bomb", []engine.TurnCommand{move, bomb}},
+		{"Pray only", []engine.TurnCommand{pray}},
+		{"Pray then move", []engine.TurnCommand{pray, move}},
+		{"Move then pray", []engine.TurnCommand{move, pray}},
 	}
 	for i, lower := range highestFirst[1:] {
 		higher := highestFirst[i]
@@ -1036,5 +1056,137 @@ func TestDecide_TiedTilesAreDrawn(t *testing.T) {
 
 	if len(seen) != 2 {
 		t.Errorf("moves seen = %v, want both %+v and %+v", seen, down, right)
+	}
+}
+
+type prayBoard struct {
+	cleric, allyKing, opponentKing engine.Coordinate
+	countdown                      int
+	allyOwnsBomb                   bool
+}
+
+var prayBombPos = engine.Coordinate{X: 6, Y: 2}
+
+func (b prayBoard) build() (gs *engine.GameState, cleric *engine.Unit, bomb *engine.Bomb) {
+	gs = newTestGameState(13, 13)
+	allyKing := addKing(gs, engine.NewUnitID(2, 1), b.allyKing)
+	allyKing.HasMoved, allyKing.HasUsedSkill = true, true
+	cleric = addUnit(gs, engine.NewUnitID(2, 2), b.cleric, "Cleric", engine.RoleNormal)
+	cleric.BombUsed = cleric.MaxBombCount
+	owner := addKing(gs, engine.NewUnitID(1, 1), b.opponentKing).ID
+	if b.allyOwnsBomb {
+		owner = allyKing.ID
+	}
+
+	id := engine.NewBombID(0, 0, owner)
+	addBomb(gs, id, prayBombPos)
+	bomb = gs.Bombs[id]
+	bomb.OwnerID, bomb.Range, bomb.Countdown = owner, 2, b.countdown
+	return gs, cleric, bomb
+}
+
+var pastHorizonBoard = prayBoard{
+	cleric:       engine.Coordinate{X: 6, Y: 10},
+	allyKing:     engine.Coordinate{X: 9, Y: 4},
+	opponentKing: engine.Coordinate{X: 12, Y: 12},
+	countdown:    5,
+}
+
+func TestDecide_Pray(t *testing.T) {
+	clericID := engine.NewUnitID(2, 2)
+	pray := engine.NewPrayCommand(clericID, prayBombPos)
+	tests := []struct {
+		name       string
+		board      prayBoard
+		clericDone bool
+		hardBlocks []engine.Coordinate
+		wantExact  []engine.TurnCommand
+	}{
+		{
+			name: "Pray alone",
+			board: prayBoard{
+				cleric:       engine.Coordinate{X: 6, Y: 10},
+				allyKing:     engine.Coordinate{X: 9, Y: 4},
+				opponentKing: engine.Coordinate{X: 12, Y: 12},
+				countdown:    3,
+			},
+			clericDone: true,
+			wantExact:  []engine.TurnCommand{pray},
+		},
+		{
+			name: "Move then Pray",
+			board: prayBoard{
+				cleric:       engine.Coordinate{X: 5, Y: 10},
+				allyKing:     engine.Coordinate{X: 9, Y: 4},
+				opponentKing: engine.Coordinate{X: 12, Y: 12},
+				countdown:    3,
+			},
+			wantExact: []engine.TurnCommand{engine.NewMoveCommand(clericID, engine.Coordinate{X: 6, Y: 10}), pray},
+		},
+		{
+			name: "Pray then move",
+			board: prayBoard{
+				cleric:       engine.Coordinate{X: 6, Y: 10},
+				allyKing:     engine.Coordinate{X: 9, Y: 4},
+				opponentKing: engine.Coordinate{X: 12, Y: 10},
+				countdown:    3,
+			},
+			wantExact: []engine.TurnCommand{pray, engine.NewMoveCommand(clericID, engine.Coordinate{X: 7, Y: 10})},
+		},
+		{
+			name: "Harmful",
+			board: prayBoard{
+				cleric:       engine.Coordinate{X: 6, Y: 10},
+				allyKing:     engine.Coordinate{X: 0, Y: 12},
+				opponentKing: engine.Coordinate{X: 4, Y: 2},
+				countdown:    3,
+				allyOwnsBomb: true,
+			},
+		},
+		{
+			name: "Neutral",
+			board: prayBoard{
+				cleric:       engine.Coordinate{X: 6, Y: 10},
+				allyKing:     engine.Coordinate{X: 0, Y: 12},
+				opponentKing: engine.Coordinate{X: 12, Y: 12},
+				countdown:    3,
+			},
+			hardBlocks: []engine.Coordinate{{X: 5, Y: 2}, {X: 7, Y: 2}, {X: 6, Y: 1}, {X: 6, Y: 3}},
+		},
+		{name: "Past the horizon", board: pastHorizonBoard},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gs, cleric, _ := tt.board.build()
+			cleric.HasMoved = tt.clericDone
+			for _, pos := range tt.hardBlocks {
+				setTerrainBlock(gs, pos)
+			}
+			if tt.wantExact == nil {
+				targets, err := gs.FindAllowedTilesForCommand(cleric.ID, engine.TurnCmdPray)
+				if _, ok := targets[prayBombPos]; err != nil || !ok {
+					t.Fatalf("Pray targets = %v, %v, want %v among them", targets, err, prayBombPos)
+				}
+			}
+
+			for seed := range uint64(50) {
+				got, err := Decide(gs, seeded(seed))
+				if err != nil {
+					t.Fatalf("seed %d: Decide() error = %v", seed, err)
+				}
+				if tt.wantExact != nil {
+					if !slices.Equal(got, tt.wantExact) {
+						t.Fatalf("seed %d: Decide() = %+v, want %+v", seed, got, tt.wantExact)
+					}
+					continue
+				}
+				if slices.ContainsFunc(got, func(c engine.TurnCommand) bool {
+					_, ok := c.(engine.PrayCommand)
+					return ok
+				}) {
+					t.Fatalf("seed %d: Decide() = %+v, want no Pray", seed, got)
+				}
+			}
+		})
 	}
 }

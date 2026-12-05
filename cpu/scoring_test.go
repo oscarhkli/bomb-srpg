@@ -530,3 +530,29 @@ func TestEvaluate_SoftBlockOffThePathAddsNoReachability(t *testing.T) {
 		t.Errorf("score with a destroyed soft block off the path = %d, want %d (same as without it)", got, want)
 	}
 }
+
+func TestEvaluate_CapsCountdownsAtForecastHorizon(t *testing.T) {
+	score := func(countdown int) int {
+		board := pastHorizonBoard
+		board.countdown = countdown
+		gs, cleric, bomb := board.build()
+		_, sc, err := buildRoster(gs)
+		if err != nil {
+			t.Fatalf("buildRoster() error = %v", err)
+		}
+		sc.actorID, sc.actorOrigin = cleric.ID, cleric.Position
+
+		got, err := evaluate(sc, gs, nil)
+		if err != nil {
+			t.Fatalf("evaluate() error = %v", err)
+		}
+		if bomb.Countdown != countdown {
+			t.Errorf("evaluate() left the input bomb at countdown %d, want %d", bomb.Countdown, countdown)
+		}
+		return got.score
+	}
+
+	if got, want := score(6), score(5); got != want {
+		t.Errorf("score with countdown 6 = %d, want %d as with countdown 5", got, want)
+	}
+}

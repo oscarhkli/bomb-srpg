@@ -21,7 +21,10 @@ type candidate struct {
 type rank int
 
 const (
-	rankMoveThenBomb rank = iota
+	rankMoveThenPray rank = iota
+	rankPrayThenMove
+	rankPray
+	rankMoveThenBomb
 	rankBombThenMove
 	rankBomb
 	rankMove
@@ -29,15 +32,22 @@ const (
 )
 
 func (c candidate) priority() rank {
+	prays := slices.ContainsFunc(c.turnCommands, isPray)
 	switch {
 	case len(c.turnCommands) == 0:
 		return rankIdle
 	case len(c.turnCommands) == 1 && isMove(c.turnCommands[0]):
 		return rankMove
+	case len(c.turnCommands) == 1 && prays:
+		return rankPray
 	case len(c.turnCommands) == 1:
 		return rankBomb
+	case isMove(c.turnCommands[0]) && prays:
+		return rankMoveThenPray
 	case isMove(c.turnCommands[0]):
 		return rankMoveThenBomb
+	case prays:
+		return rankPrayThenMove
 	default:
 		return rankBombThenMove
 	}
@@ -45,6 +55,11 @@ func (c candidate) priority() rank {
 
 func isMove(cmd engine.TurnCommand) bool {
 	_, ok := cmd.(engine.MoveCommand)
+	return ok
+}
+
+func isPray(cmd engine.TurnCommand) bool {
+	_, ok := cmd.(engine.PrayCommand)
 	return ok
 }
 

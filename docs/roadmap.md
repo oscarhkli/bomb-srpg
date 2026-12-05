@@ -141,8 +141,6 @@ Refer to [Frontend README](frontend/README.md)
   - [ ] Sprites
     - [ ] New buttons
   - [ ] Visual effects of Pray
-- [ ] VS CPU
-  - [ ] New decision making model for Skills
 
 ## Phase 5a: Add Computer Player with AI in Battle Mode
 

@@ -97,6 +97,35 @@ func TestPlansFor(t *testing.T) {
 				"placeBomb(0,2)", "placeBomb(1,2)", "placeBomb(3,2)", "placeBomb(4,2)",
 			},
 		},
+		{
+			name: "Cleric prays alone, before a move or after it",
+			setup: func() (*engine.GameState, *engine.Unit) {
+				gs := newTestGameState(7, 1)
+				gs.ActiveTeam = 1
+				unit := addUnit(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0}, "Cleric", engine.RoleNormal)
+				addBomb(gs, 1, engine.Coordinate{X: 3, Y: 0})
+				return gs, unit
+			},
+			want: []string{
+				"Idle", "move(1,0)", "placeBomb(1,0)", "pray(3,0)",
+				"move(1,0)+placeBomb(0,0)", "move(1,0)+placeBomb(2,0)",
+				"move(1,0)+pray(3,0)", "pray(3,0)+move(1,0)",
+			},
+		},
+		{
+			name: "Cleric with its skill used only moves",
+			setup: func() (*engine.GameState, *engine.Unit) {
+				gs := newTestGameState(7, 1)
+				gs.ActiveTeam = 1
+				unit := addUnit(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 0, Y: 0}, "Cleric", engine.RoleNormal)
+				unit.HasUsedSkill = true
+				addBomb(gs, 1, engine.Coordinate{X: 3, Y: 0})
+				return gs, unit
+			},
+			want: []string{
+				"Idle", "move(1,0)",
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
