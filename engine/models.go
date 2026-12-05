@@ -199,12 +199,15 @@ func (u Unit) IsAlive() bool {
 }
 
 type Bomb struct {
-	ID       BombID
-	OwnerID  UnitID
-	Position Coordinate
-	Range    int
-	// Turns remaining until detonation; <0 for non-countdown bombs
+	ID        BombID
+	OwnerID   UnitID
+	Position  Coordinate
+	Range     int
 	Countdown int
+}
+
+func (b Bomb) HasCountdown() bool {
+	return b.Countdown >= 0
 }
 
 type TeamSlot struct {

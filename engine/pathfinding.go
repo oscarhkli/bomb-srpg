@@ -163,7 +163,7 @@ func (gs *GameState) findPrayTargets(from Coordinate, maxRange int) map[Coordina
 		PassPermissions: PassUnits | PassSoftBlocks | PassHardBlocks | PassItems | PassBombs,
 	})
 	maps.DeleteFunc(targets, func(pos Coordinate, _ int) bool {
-		return gs.Bombs[gs.Grid[pos.Y][pos.X].BombID()].Countdown < 0
+		return !gs.Bombs[gs.Grid[pos.Y][pos.X].BombID()].HasCountdown()
 	})
 	return targets
 }

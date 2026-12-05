@@ -336,7 +336,7 @@ func (gs *GameState) tickCountdownsAndQueueFuses() ([]BombID, map[BombID]bool, [
 
 	var gameEvents []GameEvent
 	for id, bomb := range gs.Bombs {
-		if bomb.Countdown < 0 {
+		if !bomb.HasCountdown() {
 			continue
 		}
 
