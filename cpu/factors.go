@@ -22,6 +22,11 @@ const (
 	factorSuicideAllies
 )
 
+const (
+	lastTurnBeforeOpponentActs = 0
+	lastTurnBeforeAllyActs     = 1
+)
+
 type scoreFactorEntry struct {
 	id     factorID
 	factor scoreFactor
@@ -102,8 +107,10 @@ func advanceOpponentKingReachability(gs *engine.GameState, sc scoreContext, tr t
 	return distanceDeltaScore(tr.distToKingBefore, tr.distToKingAfter, maxForecastTurn-tr.turnsAhead)
 }
 
+const lastTurnMoveCounts = 0
+
 func advanceOpponentKingDistance(gs *engine.GameState, sc scoreContext, tr turnResult) int {
-	if tr.turnsAhead > 0 {
+	if tr.turnsAhead > lastTurnMoveCounts {
 		return 0
 	}
 	actor := gs.Units[sc.actorID]
@@ -121,7 +128,7 @@ func advanceOpponentKingDistance(gs *engine.GameState, sc scoreContext, tr turnR
 }
 
 func killOpponentKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
-	if tr.turnsAhead > 0 {
+	if tr.turnsAhead > lastTurnBeforeOpponentActs {
 		return 0
 	}
 	if _, ok := tr.diedUnits[sc.opponentKingID]; ok {
@@ -131,7 +138,7 @@ func killOpponentKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 }
 
 func killAllyKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
-	if tr.turnsAhead > 1 {
+	if tr.turnsAhead > lastTurnBeforeAllyActs {
 		return 0
 	}
 	if _, ok := tr.diedUnits[sc.allyKingID]; ok {
@@ -141,7 +148,7 @@ func killAllyKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 }
 
 func killOpponents(_ *engine.GameState, _ scoreContext, tr turnResult) int {
-	if tr.turnsAhead > 0 || tr.aliveOpponentsBefore == 0 {
+	if tr.turnsAhead > lastTurnBeforeOpponentActs || tr.aliveOpponentsBefore == 0 {
 		return 0
 	}
 	killed := tr.aliveOpponentsBefore - tr.aliveOpponentsAfter
@@ -149,7 +156,7 @@ func killOpponents(_ *engine.GameState, _ scoreContext, tr turnResult) int {
 }
 
 func killAllies(_ *engine.GameState, _ scoreContext, tr turnResult) int {
-	if tr.turnsAhead > 1 || tr.aliveAlliesBefore == 0 {
+	if tr.turnsAhead > lastTurnBeforeAllyActs || tr.aliveAlliesBefore == 0 {
 		return 0
 	}
 	killed := tr.aliveAlliesBefore - tr.aliveAlliesAfter
@@ -157,7 +164,7 @@ func killAllies(_ *engine.GameState, _ scoreContext, tr turnResult) int {
 }
 
 func suicideAllyKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
-	if tr.turnsAhead <= 1 {
+	if tr.turnsAhead <= lastTurnBeforeAllyActs {
 		return 0
 	}
 	if _, ok := tr.alliesKilledByAllyBomb[sc.allyKingID]; ok {
@@ -168,7 +175,7 @@ func suicideAllyKing(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 
 func suicideAllies(_ *engine.GameState, sc scoreContext, tr turnResult) int {
 	total := rosterSizeExcludingKing(sc.allyIDs, sc.allyKingID)
-	if tr.turnsAhead <= 1 || total == 0 {
+	if tr.turnsAhead <= lastTurnBeforeAllyActs || total == 0 {
 		return 0
 	}
 	killed := 0
@@ -240,12 +247,12 @@ func exposureIndex(gs *engine.GameState, unitID engine.UnitID, affectedTiles map
 }
 
 func threatOpponentKing(gs *engine.GameState, sc scoreContext, tr turnResult) int {
-	return int(float64(predictedOpponentKingScore) * exposureIndex(gs, sc.opponentKingID, tr.affectedTiles, tr, 0, kDistThreat))
+	return int(float64(predictedOpponentKingScore) * exposureIndex(gs, sc.opponentKingID, tr.affectedTiles, tr, lastTurnBeforeOpponentActs, kDistThreat))
 }
 
 // riskAllyKing scores only opponent-owned bombs: the ally team controls whether its units stay near its own.
 func riskAllyKing(gs *engine.GameState, sc scoreContext, tr turnResult) int {
-	return int(float64(predictedAllyKingScore) * exposureIndex(gs, sc.allyKingID, tr.opponentAffectedTiles, tr, 1, kDistRisk))
+	return int(float64(predictedAllyKingScore) * exposureIndex(gs, sc.allyKingID, tr.opponentAffectedTiles, tr, lastTurnBeforeAllyActs, kDistRisk))
 }
 
 func rosterSizeExcludingKing(ids []engine.UnitID, kingID engine.UnitID) int {
@@ -259,7 +266,6 @@ func rosterSizeExcludingKing(ids []engine.UnitID, kingID engine.UnitID) int {
 }
 
 func threatOpponents(gs *engine.GameState, sc scoreContext, tr turnResult) int {
-	turnOffset := 0
 	total := rosterSizeExcludingKing(sc.opponentIDs, sc.opponentKingID)
 	if len(tr.affectedTiles) == 0 || total == 0 {
 		return 0
@@ -270,7 +276,7 @@ func threatOpponents(gs *engine.GameState, sc scoreContext, tr turnResult) int {
 		if unitID == sc.opponentKingID {
 			continue
 		}
-		sum += exposureIndex(gs, unitID, tr.affectedTiles, tr, turnOffset, kDistThreat)
+		sum += exposureIndex(gs, unitID, tr.affectedTiles, tr, lastTurnBeforeOpponentActs, kDistThreat)
 	}
 
 	return int(float64(predictedOpponentScore) * sum / float64(total))
@@ -278,7 +284,6 @@ func threatOpponents(gs *engine.GameState, sc scoreContext, tr turnResult) int {
 
 // riskAllies scores only opponent-owned bombs: the ally team controls whether its units stay near its own.
 func riskAllies(gs *engine.GameState, sc scoreContext, tr turnResult) int {
-	turnOffset := 1
 	total := rosterSizeExcludingKing(sc.allyIDs, sc.allyKingID)
 	if len(tr.opponentAffectedTiles) == 0 || total == 0 {
 		return 0
@@ -289,7 +294,7 @@ func riskAllies(gs *engine.GameState, sc scoreContext, tr turnResult) int {
 		if unitID == sc.allyKingID {
 			continue
 		}
-		sum += exposureIndex(gs, unitID, tr.opponentAffectedTiles, tr, turnOffset, kDistRisk)
+		sum += exposureIndex(gs, unitID, tr.opponentAffectedTiles, tr, lastTurnBeforeAllyActs, kDistRisk)
 	}
 
 	return int(float64(predictedAllyScore) * sum / float64(total))
