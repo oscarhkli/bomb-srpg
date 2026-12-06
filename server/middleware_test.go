@@ -64,21 +64,18 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	// Stable headers pinned by value: a silent removal or typo is a security regression.
 	want := map[string]string{
 		"X-Content-Type-Options":    "nosniff",
 		"X-Frame-Options":           "DENY",
 		"Strict-Transport-Security": "max-age=63072000; includeSubDomains",
 		"Referrer-Policy":           "strict-origin-when-cross-origin",
+		"Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; " +
+			"frame-ancestors 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
 	}
 	for name, val := range want {
 		if got := rec.Header().Get(name); got != val {
 			t.Errorf("header %s = %q, want %q", name, got, val)
 		}
-	}
-
-	if rec.Header().Get("Content-Security-Policy") == "" {
-		t.Error("Content-Security-Policy header missing")
 	}
 }
 
