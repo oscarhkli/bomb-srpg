@@ -205,13 +205,12 @@ func escapable(gs *engine.GameState, unit *engine.Unit, affectedTiles map[engine
 	return false
 }
 
-// decayRatio: k > 0 gives a plateau-then-cliff curve.
-func decayRatio(x, t int, k float64) float64 {
+func plateauThenCliff(x, t int, steepness float64) float64 {
 	if x >= t {
 		return 0
 	}
-	kt := k * float64(t)
-	return (math.Exp(kt) - math.Exp(k*float64(x))) / (math.Exp(kt) - 1)
+	kt := steepness * float64(t)
+	return (math.Exp(kt) - math.Exp(steepness*float64(x))) / (math.Exp(kt) - 1)
 }
 
 const (
@@ -240,8 +239,8 @@ func exposureIndex(gs *engine.GameState, unitID engine.UnitID, affectedTiles map
 		escapeRatio *= 0.5
 	}
 
-	distRisk := decayRatio(dist, riskFreeDist, distSteepness)
-	turnRisk := decayRatio(max(tr.turnsAhead-lastTurnBeforeVictimActs, 0), riskFreeTurn, kTurn)
+	distRisk := plateauThenCliff(dist, riskFreeDist, distSteepness)
+	turnRisk := plateauThenCliff(max(tr.turnsAhead-lastTurnBeforeVictimActs, 0), riskFreeTurn, kTurn)
 
 	return distRisk * turnRisk * escapeRatio
 }
@@ -250,7 +249,6 @@ func threatOpponentKing(gs *engine.GameState, sc scoreContext, tr turnResult) in
 	return int(float64(predictedOpponentKingScore) * exposureIndex(gs, sc.opponentKingID, tr.affectedTiles, tr, lastTurnBeforeOpponentActs, kDistThreat))
 }
 
-// riskAllyKing scores only opponent-owned bombs: the ally team controls whether its units stay near its own.
 func riskAllyKing(gs *engine.GameState, sc scoreContext, tr turnResult) int {
 	return int(float64(predictedAllyKingScore) * exposureIndex(gs, sc.allyKingID, tr.opponentAffectedTiles, tr, lastTurnBeforeAllyActs, kDistRisk))
 }
@@ -282,7 +280,6 @@ func threatOpponents(gs *engine.GameState, sc scoreContext, tr turnResult) int {
 	return int(float64(predictedOpponentScore) * sum / float64(total))
 }
 
-// riskAllies scores only opponent-owned bombs: the ally team controls whether its units stay near its own.
 func riskAllies(gs *engine.GameState, sc scoreContext, tr turnResult) int {
 	total := rosterSizeExcludingKing(sc.allyIDs, sc.allyKingID)
 	if len(tr.opponentAffectedTiles) == 0 || total == 0 {
