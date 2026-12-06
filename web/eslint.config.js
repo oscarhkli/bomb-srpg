@@ -27,6 +27,14 @@ const BAN_GREY_FILTER = {
   message: 'Grey a disabled look with a -BW sprite, not a filter.'
 }
 
+const HTML_SINKS =
+  'innerHTML|outerHTML|srcdoc|insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe|write|writeln|createElement|dom|createFromHTML|createFromCache'
+
+const BAN_HTML_SINK = {
+  selector: `MemberExpression[computed=false][property.name=/^(${HTML_SINKS})$/], MemberExpression[computed=true][property.value=/^(${HTML_SINKS})$/]`,
+  message: 'Draw text with Phaser game objects, never turn a string into HTML or script.'
+}
+
 export default [
   { ignores: ['src/api/schema.gen.ts', 'e2e/test-results/**', 'e2e/playwright-report/**'] },
   { linterOptions: { noInlineConfig: true } },
@@ -100,14 +108,34 @@ export default [
   },
   {
     files: ['src/**/*.ts'],
+    languageOptions: { globals: { window: 'readonly' } },
     rules: {
-      'no-restricted-syntax': ['error', BAN_GREY_FILTER]
+      'no-restricted-syntax': ['error', BAN_GREY_FILTER, BAN_HTML_SINK],
+      'no-eval': 'error',
+      'no-script-url': 'error'
     }
   },
   {
     files: ['e2e/**/*.ts'],
     rules: {
       'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_INPUT]
+    }
+  },
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message: 'Import test from ./fixtures so every spec checks for CSP violations.'
+            }
+          ]
+        }
+      ]
     }
   },
   {
