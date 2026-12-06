@@ -65,7 +65,8 @@ func isPray(cmd engine.TurnCommand) bool {
 
 var ErrNoKing = errors.New("no living king")
 
-func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext, err error) {
+func buildRoster(gs *engine.GameState) (allies []scoreContext, err error) {
+	var base scoreContext
 	var allyKing, opponentKing *engine.Unit
 	for _, id := range slices.Sorted(maps.Keys(gs.Units)) {
 		u := gs.Units[id]
@@ -73,7 +74,7 @@ func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext
 			continue
 		}
 		if u.Team == gs.ActiveTeam {
-			allies = append(allies, u)
+			allies = append(allies, scoreContext{actorID: u.ID, actorOrigin: u.Position})
 			base.allyIDs = append(base.allyIDs, u.ID)
 			if isKingRole(u) {
 				allyKing = u
@@ -86,18 +87,22 @@ func buildRoster(gs *engine.GameState) (allies []*engine.Unit, base scoreContext
 		}
 	}
 	if allyKing == nil {
-		return nil, scoreContext{}, fmt.Errorf("%w: CPU side", ErrNoKing)
+		return nil, fmt.Errorf("%w: CPU side", ErrNoKing)
 	}
 	if opponentKing == nil {
-		return nil, scoreContext{}, fmt.Errorf("%w: opponent side", ErrNoKing)
+		return nil, fmt.Errorf("%w: opponent side", ErrNoKing)
 	}
-	base.allyKingID = allyKing.ID
-	base.opponentKingID = opponentKing.ID
-	return allies, base, nil
+	for i := range allies {
+		allies[i].allyIDs = base.allyIDs
+		allies[i].opponentIDs = base.opponentIDs
+		allies[i].allyKingID = allyKing.ID
+		allies[i].opponentKingID = opponentKing.ID
+	}
+	return allies, nil
 }
 
 func Decide(gs *engine.GameState, rng *rand.Rand) ([]engine.TurnCommand, error) {
-	allies, base, err := buildRoster(gs)
+	allies, err := buildRoster(gs)
 	if err != nil {
 		return nil, err
 	}
@@ -107,13 +112,10 @@ func Decide(gs *engine.GameState, rng *rand.Rand) ([]engine.TurnCommand, error) 
 	var errs []error
 	for range maxAttempts {
 		var round []candidate
-		for _, unit := range allies {
-			sc := base
-			sc.actorID = unit.ID
-			sc.actorOrigin = unit.Position
+		for _, sc := range allies {
 			c, err := bestCandidateFor(sc, sandbox, rng)
 			if err != nil {
-				errs = appendOnce(errs, fmt.Errorf("unit %#x: %w", unit.ID, err))
+				errs = appendOnce(errs, fmt.Errorf("unit %#x: %w", sc.actorID, err))
 				continue
 			}
 			if len(c.turnCommands) == 0 {

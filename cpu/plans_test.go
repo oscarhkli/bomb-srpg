@@ -141,7 +141,7 @@ func TestPlansFor(t *testing.T) {
 	}
 }
 
-func TestPlansFor_OpenField(t *testing.T) {
+func TestPlansFor_PlacedBombBlocksItsOwnLane(t *testing.T) {
 	gs := newTestGameState(9, 9)
 	gs.ActiveTeam = 1
 	center := engine.Coordinate{X: 4, Y: 4}
