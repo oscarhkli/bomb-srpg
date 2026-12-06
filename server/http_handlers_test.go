@@ -154,22 +154,22 @@ func wireMatchEnded(evt api.GameEvent) (api.MatchEndedEvent, bool) {
 	return v, err == nil
 }
 
-func hasWireUnitMoved(events []api.GameEvent, unitID engine.UnitID) bool {
-	return slices.ContainsFunc(events, func(evt api.GameEvent) bool {
+func hasWireUnitMoved(gameEvents []api.GameEvent, unitID engine.UnitID) bool {
+	return slices.ContainsFunc(gameEvents, func(evt api.GameEvent) bool {
 		moved, ok := wireUnitMoved(evt)
 		return ok && moved.UnitID == int(unitID)
 	})
 }
 
-func hasWireBombPlacedBy(events []api.GameEvent, unitID engine.UnitID) bool {
-	return slices.ContainsFunc(events, func(evt api.GameEvent) bool {
+func hasWireBombPlacedBy(gameEvents []api.GameEvent, unitID engine.UnitID) bool {
+	return slices.ContainsFunc(gameEvents, func(evt api.GameEvent) bool {
 		placed, ok := wireBombPlaced(evt)
 		return ok && placed.UnitID == int(unitID)
 	})
 }
 
-func hasWireWinner(events []api.GameEvent, teamID int) bool {
-	return slices.ContainsFunc(events, func(evt api.GameEvent) bool {
+func hasWireWinner(gameEvents []api.GameEvent, teamID int) bool {
+	return slices.ContainsFunc(gameEvents, func(evt api.GameEvent) bool {
 		ended, ok := wireMatchEnded(evt)
 		return ok && ended.WinnerTeamID == teamID
 	})
