@@ -4,6 +4,7 @@ import (
 	"bomb-srpg/engine"
 	"cmp"
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -536,11 +537,11 @@ func TestEvaluate_CapsCountdownsAtForecastHorizon(t *testing.T) {
 		board := pastHorizonBoard
 		board.countdown = countdown
 		gs, cleric, bomb := board.build()
-		_, sc, err := buildRoster(gs)
+		roster, err := buildRoster(gs)
 		if err != nil {
 			t.Fatalf("buildRoster() error = %v", err)
 		}
-		sc.actorID, sc.actorOrigin = cleric.ID, cleric.Position
+		sc := roster[slices.IndexFunc(roster, func(sc scoreContext) bool { return sc.actorID == cleric.ID })]
 
 		got, err := evaluate(sc, gs, nil)
 		if err != nil {

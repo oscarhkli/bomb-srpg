@@ -131,7 +131,7 @@ func TestAdvanceOpponentKingReachability(t *testing.T) {
 			actor, king := tt.setup(gs)
 			sc := scoreContext{actorID: actor.ID, opponentKingID: king.ID}
 			tr := turnResult{
-				turn:                tt.turn,
+				turnsAhead:          tt.turn,
 				destroyedSoftBlocks: tt.destroyedSoftBlocks,
 				distToKingBefore:    tt.distToKingBefore,
 				distToKingAfter:     tt.distToKingAfter,
@@ -251,7 +251,7 @@ func TestAdvanceOpponentKingDistance(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			actor, king := tt.setup(gs)
 			sc := scoreContext{actorID: actor.ID, opponentKingID: king.ID, actorOrigin: tt.origin}
-			tr := turnResult{turn: tt.turn}
+			tr := turnResult{turnsAhead: tt.turn}
 
 			if got := advanceOpponentKingDistance(gs, sc, tr); got != tt.want {
 				t.Errorf("advanceOpponentKingDistance() = %d, want %d", got, tt.want)
@@ -281,7 +281,7 @@ func TestKillOpponentKing(t *testing.T) {
 			if tt.unitDied {
 				diedUnits[tt.diedID] = struct{}{}
 			}
-			tr := turnResult{turn: tt.turn, diedUnits: diedUnits}
+			tr := turnResult{turnsAhead: tt.turn, diedUnits: diedUnits}
 
 			if got := killOpponentKing(nil, sc, tr); got != tt.want {
 				t.Errorf("killOpponentKing() = %d, want %d", got, tt.want)
@@ -306,7 +306,7 @@ func TestKillOpponents(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tr := turnResult{turn: tt.turn, aliveOpponentsBefore: tt.before, aliveOpponentsAfter: tt.after}
+			tr := turnResult{turnsAhead: tt.turn, aliveOpponentsBefore: tt.before, aliveOpponentsAfter: tt.after}
 
 			if got := killOpponents(nil, scoreContext{}, tr); got != tt.want {
 				t.Errorf("killOpponents() = %d, want %d", got, tt.want)
@@ -331,7 +331,7 @@ func TestKillAllies(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tr := turnResult{turn: tt.turn, aliveAlliesBefore: tt.before, aliveAlliesAfter: tt.after}
+			tr := turnResult{turnsAhead: tt.turn, aliveAlliesBefore: tt.before, aliveAlliesAfter: tt.after}
 
 			if got := killAllies(nil, scoreContext{}, tr); got != tt.want {
 				t.Errorf("killAllies() = %d, want %d", got, tt.want)
@@ -362,7 +362,7 @@ func TestKillAllyKing(t *testing.T) {
 			if tt.unitDied {
 				diedUnits[tt.diedID] = struct{}{}
 			}
-			tr := turnResult{turn: tt.turn, diedUnits: diedUnits}
+			tr := turnResult{turnsAhead: tt.turn, diedUnits: diedUnits}
 
 			if got := killAllyKing(nil, sc, tr); got != tt.want {
 				t.Errorf("killAllyKing() = %d, want %d", got, tt.want)
@@ -393,7 +393,7 @@ func TestSuicideAllyKing(t *testing.T) {
 			if tt.suicide {
 				alliesKilledByAllyBomb[tt.diedID] = struct{}{}
 			}
-			tr := turnResult{turn: tt.turn, alliesKilledByAllyBomb: alliesKilledByAllyBomb}
+			tr := turnResult{turnsAhead: tt.turn, alliesKilledByAllyBomb: alliesKilledByAllyBomb}
 
 			if got := suicideAllyKing(nil, sc, tr); got != tt.want {
 				t.Errorf("suicideAllyKing() = %d, want %d", got, tt.want)
@@ -425,7 +425,7 @@ func TestSuicideAllies(t *testing.T) {
 			for _, id := range tt.suicide {
 				alliesKilledByAllyBomb[id] = struct{}{}
 			}
-			tr := turnResult{turn: tt.turn, alliesKilledByAllyBomb: alliesKilledByAllyBomb}
+			tr := turnResult{turnsAhead: tt.turn, alliesKilledByAllyBomb: alliesKilledByAllyBomb}
 
 			if got := suicideAllies(nil, sc, tr); got != tt.want {
 				t.Errorf("suicideAllies() = %d, want %d", got, tt.want)
@@ -599,7 +599,7 @@ func TestThreatOpponentKing(t *testing.T) {
 		gs := newTestGameState(9, 9)
 		king := addKing(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 2, Y: 2})
 		sc := scoreContext{opponentKingID: king.ID}
-		tr := turnResult{turn: 0, affectedTiles: map[engine.Coordinate]struct{}{{X: 2, Y: 2}: {}}}
+		tr := turnResult{turnsAhead: 0, affectedTiles: map[engine.Coordinate]struct{}{{X: 2, Y: 2}: {}}}
 		if got, want := threatOpponentKing(gs, sc, tr), 2500; got != want {
 			t.Errorf("threatOpponentKing() = %d, want %d", got, want)
 		}
@@ -609,7 +609,7 @@ func TestThreatOpponentKing(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			king, affectedTiles := tt.setup(gs)
 			sc := scoreContext{opponentKingID: king.ID}
-			tr := turnResult{turn: tt.k, affectedTiles: affectedTiles}
+			tr := turnResult{turnsAhead: tt.k, affectedTiles: affectedTiles}
 
 			if got := threatOpponentKing(gs, sc, tr); got != tt.want {
 				t.Errorf("threatOpponentKing() = %d, want %d", got, tt.want)
@@ -624,12 +624,12 @@ func TestThreatOpponentKing_CountsBombRegardlessOfOwner(t *testing.T) {
 	sc := scoreContext{opponentKingID: king.ID}
 	tiles := map[engine.Coordinate]struct{}{{X: 2, Y: 2}: {}}
 
-	tr := turnResult{turn: 0, affectedTiles: tiles, allyAffectedTiles: tiles}
+	tr := turnResult{turnsAhead: 0, affectedTiles: tiles, allyAffectedTiles: tiles}
 	if got, want := threatOpponentKing(gs, sc, tr), 2500; got != want {
 		t.Errorf("threatOpponentKing() with an ally-owned bomb = %d, want %d", got, want)
 	}
 
-	tr = turnResult{turn: 0, affectedTiles: tiles, opponentAffectedTiles: tiles}
+	tr = turnResult{turnsAhead: 0, affectedTiles: tiles, opponentAffectedTiles: tiles}
 	if got, want := threatOpponentKing(gs, sc, tr), 2500; got != want {
 		t.Errorf("threatOpponentKing() with an opponent-owned bomb = %d, want %d", got, want)
 	}
@@ -641,12 +641,12 @@ func TestRiskAllyKing_OwnBombExcluded(t *testing.T) {
 	sc := scoreContext{allyKingID: king.ID}
 	tiles := map[engine.Coordinate]struct{}{{X: 2, Y: 2}: {}}
 
-	tr := turnResult{turn: 0, allyAffectedTiles: tiles}
+	tr := turnResult{turnsAhead: 0, allyAffectedTiles: tiles}
 	if got, want := riskAllyKing(gs, sc, tr), 0; got != want {
 		t.Errorf("riskAllyKing() with an ally-owned bomb = %d, want %d", got, want)
 	}
 
-	tr = turnResult{turn: 0, opponentAffectedTiles: tiles}
+	tr = turnResult{turnsAhead: 0, opponentAffectedTiles: tiles}
 	if got, want := riskAllyKing(gs, sc, tr), 1500; got != want {
 		t.Errorf("riskAllyKing() with an opponent-owned bomb = %d, want %d", got, want)
 	}
@@ -658,7 +658,7 @@ func TestRiskAllyKing(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			king := addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 2, Y: 2})
 			sc := scoreContext{allyKingID: king.ID}
-			tr := turnResult{turn: turn, opponentAffectedTiles: map[engine.Coordinate]struct{}{{X: 2, Y: 2}: {}}}
+			tr := turnResult{turnsAhead: turn, opponentAffectedTiles: map[engine.Coordinate]struct{}{{X: 2, Y: 2}: {}}}
 			if got, want := riskAllyKing(gs, sc, tr), 1500; got != want {
 				t.Errorf("riskAllyKing() = %d, want %d", got, want)
 			}
@@ -669,7 +669,7 @@ func TestRiskAllyKing(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			king, affectedTiles := tt.setup(gs)
 			sc := scoreContext{allyKingID: king.ID}
-			tr := turnResult{turn: tt.k + 1, opponentAffectedTiles: affectedTiles}
+			tr := turnResult{turnsAhead: tt.k + 1, opponentAffectedTiles: affectedTiles}
 
 			if got := riskAllyKing(gs, sc, tr); got != tt.want {
 				t.Errorf("riskAllyKing() = %d, want %d", got, tt.want)
@@ -691,7 +691,7 @@ func TestThreatOpponents(t *testing.T) {
 		gs := newTestGameState(9, 9)
 		unitIDs, kingID, affectedTiles := twoUnitsAveraged(gs, 1)
 		sc := scoreContext{opponentIDs: unitIDs, opponentKingID: kingID}
-		tr := turnResult{turn: 0, affectedTiles: affectedTiles, aliveOpponentsAfter: 2}
+		tr := turnResult{turnsAhead: 0, affectedTiles: affectedTiles, aliveOpponentsAfter: 2}
 		if got, want := threatOpponents(gs, sc, tr), 250; got != want {
 			t.Errorf("threatOpponents() = %d, want %d", got, want)
 		}
@@ -700,7 +700,7 @@ func TestThreatOpponents(t *testing.T) {
 		gs := newTestGameState(9, 9)
 		unitIDs, kingID, _ := twoUnitsAveraged(gs, 1)
 		sc := scoreContext{opponentIDs: unitIDs, opponentKingID: kingID}
-		tr := turnResult{turn: 1, aliveOpponentsAfter: 2}
+		tr := turnResult{turnsAhead: 1, aliveOpponentsAfter: 2}
 		if got := threatOpponents(gs, sc, tr); got != 0 {
 			t.Errorf("threatOpponents() = %d, want 0", got)
 		}
@@ -709,7 +709,7 @@ func TestThreatOpponents(t *testing.T) {
 		gs := newTestGameState(9, 9)
 		_, kingID, affectedTiles := twoUnitsAveraged(gs, 1)
 		sc := scoreContext{opponentIDs: []engine.UnitID{kingID}, opponentKingID: kingID}
-		tr := turnResult{turn: 1, affectedTiles: affectedTiles, aliveOpponentsAfter: 0}
+		tr := turnResult{turnsAhead: 1, affectedTiles: affectedTiles, aliveOpponentsAfter: 0}
 		if got := threatOpponents(gs, sc, tr); got != 0 {
 			t.Errorf("threatOpponents() = %d, want 0", got)
 		}
@@ -723,7 +723,7 @@ func TestThreatOpponents(t *testing.T) {
 			}
 		}
 		sc := scoreContext{opponentIDs: unitIDs, opponentKingID: kingID}
-		tr := turnResult{turn: 1, affectedTiles: affectedTiles, aliveOpponentsAfter: 0}
+		tr := turnResult{turnsAhead: 1, affectedTiles: affectedTiles, aliveOpponentsAfter: 0}
 		if got, want := threatOpponents(gs, sc, tr), 217; got != want {
 			t.Errorf("threatOpponents() = %d, want %d", got, want)
 		}
@@ -742,7 +742,7 @@ func TestThreatOpponents(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			unitIDs, kingID, affectedTiles := twoUnitsAveraged(gs, 1)
 			sc := scoreContext{opponentIDs: unitIDs, opponentKingID: kingID}
-			tr := turnResult{turn: tt.k, affectedTiles: affectedTiles, aliveOpponentsAfter: 2}
+			tr := turnResult{turnsAhead: tt.k, affectedTiles: affectedTiles, aliveOpponentsAfter: 2}
 			if got := threatOpponents(gs, sc, tr); got != tt.want {
 				t.Errorf("threatOpponents() = %d, want %d", got, tt.want)
 			}
@@ -756,7 +756,7 @@ func TestRiskAllies(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			unitIDs, kingID, affectedTiles := twoUnitsAveraged(gs, 2)
 			sc := scoreContext{allyIDs: unitIDs, allyKingID: kingID}
-			tr := turnResult{turn: turn, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 2}
+			tr := turnResult{turnsAhead: turn, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 2}
 			if got, want := riskAllies(gs, sc, tr), 150; got != want {
 				t.Errorf("riskAllies() = %d, want %d", got, want)
 			}
@@ -766,7 +766,7 @@ func TestRiskAllies(t *testing.T) {
 		gs := newTestGameState(9, 9)
 		unitIDs, kingID, _ := twoUnitsAveraged(gs, 2)
 		sc := scoreContext{allyIDs: unitIDs, allyKingID: kingID}
-		tr := turnResult{turn: 2, aliveAlliesAfter: 2}
+		tr := turnResult{turnsAhead: 2, aliveAlliesAfter: 2}
 		if got := riskAllies(gs, sc, tr); got != 0 {
 			t.Errorf("riskAllies() = %d, want 0", got)
 		}
@@ -775,7 +775,7 @@ func TestRiskAllies(t *testing.T) {
 		gs := newTestGameState(9, 9)
 		_, kingID, affectedTiles := twoUnitsAveraged(gs, 2)
 		sc := scoreContext{allyIDs: []engine.UnitID{kingID}, allyKingID: kingID}
-		tr := turnResult{turn: 2, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 0}
+		tr := turnResult{turnsAhead: 2, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 0}
 		if got := riskAllies(gs, sc, tr); got != 0 {
 			t.Errorf("riskAllies() = %d, want 0", got)
 		}
@@ -789,7 +789,7 @@ func TestRiskAllies(t *testing.T) {
 			}
 		}
 		sc := scoreContext{allyIDs: unitIDs, allyKingID: kingID}
-		tr := turnResult{turn: 2, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 0}
+		tr := turnResult{turnsAhead: 2, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 0}
 		if got, want := riskAllies(gs, sc, tr), 130; got != want {
 			t.Errorf("riskAllies() = %d, want %d", got, want)
 		}
@@ -808,7 +808,7 @@ func TestRiskAllies(t *testing.T) {
 			gs := newTestGameState(9, 9)
 			unitIDs, kingID, affectedTiles := twoUnitsAveraged(gs, 2)
 			sc := scoreContext{allyIDs: unitIDs, allyKingID: kingID}
-			tr := turnResult{turn: tt.k + 1, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 2}
+			tr := turnResult{turnsAhead: tt.k + 1, opponentAffectedTiles: affectedTiles, aliveAlliesAfter: 2}
 			if got := riskAllies(gs, sc, tr); got != tt.want {
 				t.Errorf("riskAllies() = %d, want %d", got, tt.want)
 			}
@@ -823,7 +823,7 @@ func TestAllyDeathCountedByExactlyOneFactor(t *testing.T) {
 
 	for turn := range maxForecastTurn {
 		tr := turnResult{
-			turn:                   turn,
+			turnsAhead:             turn,
 			diedUnits:              map[engine.UnitID]struct{}{allyKingID: {}},
 			alliesKilledByAllyBomb: map[engine.UnitID]struct{}{allyKingID: {}, allyID: {}},
 			aliveAlliesBefore:      1,
