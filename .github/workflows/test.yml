@@ -57,7 +57,7 @@ jobs:
           args: ./cmd/... ./cpu/... ./engine/... ./room/... ./server/...
 
       - name: Check Go test and error style
-        run: make test-package-lint error-text-lint
+        run: make test-package-lint error-text-lint deps-lint
 
   gen_check:
     name: "Check generated files"
