@@ -29,53 +29,53 @@ func newTokenCookie(roomID string, team engine.Team, value string, maxAge int) *
 	}
 }
 
-func tokenCookies(roomID string, tokens room.HeldTokens) []*http.Cookie {
-	return []*http.Cookie{
-		newTokenCookie(roomID, engine.Team1, tokens[0], 0),
-		newTokenCookie(roomID, engine.Team2, tokens[1], 0),
-	}
+type tokenCookies struct {
+	roomID string
+	tokens room.HeldTokens
+	maxAge int
 }
 
-func expiredTokenCookies(roomID string) []*http.Cookie {
-	return []*http.Cookie{
-		newTokenCookie(roomID, engine.Team1, "", -1),
-		newTokenCookie(roomID, engine.Team2, "", -1),
-	}
+func issuedTokenCookies(roomID string, tokens room.HeldTokens) tokenCookies {
+	return tokenCookies{roomID: roomID, tokens: tokens}
 }
 
-func setCookies(w http.ResponseWriter, cookies []*http.Cookie) {
-	for _, cookie := range cookies {
-		http.SetCookie(w, cookie)
+func expiredTokenCookies(roomID string) tokenCookies {
+	return tokenCookies{roomID: roomID, maxAge: -1}
+}
+
+func (c tokenCookies) set(w http.ResponseWriter) {
+	for i, value := range c.tokens {
+		http.SetCookie(w, newTokenCookie(c.roomID, engine.Team1+engine.Team(i), value, c.maxAge))
 	}
 }
 
 type createMatchWithCookies struct {
 	api.CreateMatchResponseObject
-	cookies []*http.Cookie
+	cookies tokenCookies
 }
 
 func (r createMatchWithCookies) VisitCreateMatchResponse(w http.ResponseWriter) error {
-	setCookies(w, r.cookies)
+	r.cookies.set(w)
 	return r.CreateMatchResponseObject.VisitCreateMatchResponse(w)
 }
 
 type rematchWithCookies struct {
 	api.RematchResponseObject
-	cookies []*http.Cookie
+	cookies tokenCookies
 }
 
 func (r rematchWithCookies) VisitRematchResponse(w http.ResponseWriter) error {
-	setCookies(w, r.cookies)
+	r.cookies.set(w)
 	return r.RematchResponseObject.VisitRematchResponse(w)
 }
 
 type deleteMatchWithCookies struct {
 	api.DeleteMatchResponseObject
-	cookies []*http.Cookie
+	cookies tokenCookies
 }
 
 func (r deleteMatchWithCookies) VisitDeleteMatchResponse(w http.ResponseWriter) error {
-	setCookies(w, r.cookies)
+	r.cookies.set(w)
 	return r.DeleteMatchResponseObject.VisitDeleteMatchResponse(w)
 }
 

@@ -134,7 +134,7 @@ func (h *Handler) CreateMatch(_ context.Context, request api.CreateMatchRequestO
 		return nil, err
 	}
 	h.Logger.Info("match created", "roomID", request.RoomID)
-	return createMatchWithCookies{api.CreateMatch201JSONResponse{Success: true}, tokenCookies(request.RoomID, tokens)}, nil
+	return createMatchWithCookies{api.CreateMatch201JSONResponse{Success: true}, issuedTokenCookies(request.RoomID, tokens)}, nil
 }
 
 func (h *Handler) Rematch(ctx context.Context, request api.RematchRequestObject) (api.RematchResponseObject, error) {
@@ -151,7 +151,7 @@ func (h *Handler) Rematch(ctx context.Context, request api.RematchRequestObject)
 		return nil, err
 	}
 	h.Logger.Info("rematch created", "roomID", request.RoomID)
-	return rematchWithCookies{api.Rematch201JSONResponse{Success: true}, tokenCookies(request.RoomID, renewed)}, nil
+	return rematchWithCookies{api.Rematch201JSONResponse{Success: true}, issuedTokenCookies(request.RoomID, renewed)}, nil
 }
 
 func (h *Handler) DeleteMatch(ctx context.Context, request api.DeleteMatchRequestObject) (api.DeleteMatchResponseObject, error) {
