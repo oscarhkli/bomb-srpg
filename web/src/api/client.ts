@@ -28,7 +28,6 @@ const api = createClient<paths>({
 });
 
 let roomId: string | undefined;
-let token: string | undefined;
 
 export class ApiError extends Error {
   constructor(
@@ -44,28 +43,11 @@ export function initRoom(id: string): void {
   roomId = id;
 }
 
-export function initToken(tok: string | undefined): void {
-  token = tok;
-}
-
 function requireRoomId(): string {
   if (roomId === undefined) {
     throw new Error('Call initRoom() before using room-scoped endpoints');
   }
   return roomId;
-}
-
-function requireToken(): string {
-  if (token === undefined) {
-    throw new Error('Call initToken() before using authenticated endpoints');
-  }
-  return token;
-}
-
-function authHeaders(): HeadersInit {
-  return {
-    Authorization: `Bearer ${requireToken()}`,
-  };
 }
 
 interface Answer<T> {
@@ -107,7 +89,6 @@ export async function rematch(): Promise<CreateMatchResponse> {
   return unwrap(
     await api.POST('/api/match-rooms/{roomID}/rematch', {
       params: { path: { roomID } },
-      headers: authHeaders(),
     })
   );
 }
@@ -117,7 +98,6 @@ export async function deleteMatch(): Promise<void> {
   unwrapVoid(
     await api.DELETE('/api/match-rooms/{roomID}/match', {
       params: { path: { roomID } },
-      headers: authHeaders(),
     })
   );
 }
@@ -134,7 +114,6 @@ export async function consumeCpuTurn(): Promise<CpuTurnResponse> {
   return unwrap(
     await api.POST('/api/match-rooms/{roomID}/match/cpu-turn/consume', {
       params: { path: { roomID } },
-      headers: authHeaders(),
     })
   );
 }
@@ -144,7 +123,6 @@ export async function submitTurnCommand(cmd: TurnCommand): Promise<GameEvent[]> 
   return unwrap(
     await api.POST('/api/match-rooms/{roomID}/match/turn-commands', {
       params: { path: { roomID } },
-      headers: authHeaders(),
       body: cmd,
     })
   );
@@ -155,7 +133,6 @@ export async function resetTurn(): Promise<void> {
   unwrapVoid(
     await api.POST('/api/match-rooms/{roomID}/match/reset', {
       params: { path: { roomID } },
-      headers: authHeaders(),
     })
   );
 }
@@ -165,7 +142,6 @@ export async function resolveTurn(): Promise<ResolveTurnResponse> {
   return unwrap(
     await api.POST('/api/match-rooms/{roomID}/match/resolve', {
       params: { path: { roomID } },
-      headers: authHeaders(),
     })
   );
 }
@@ -175,7 +151,6 @@ export async function surrender(req: SurrenderRequest): Promise<GameEvent[]> {
   return unwrap(
     await api.POST('/api/match-rooms/{roomID}/match/surrender', {
       params: { path: { roomID } },
-      headers: authHeaders(),
       body: req,
     })
   );

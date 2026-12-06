@@ -2,7 +2,6 @@ import { bombID, unitID } from '../test/ids';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   initRoom,
-  initToken,
   ApiError,
   getCatalog,
   createMatchRoom,
@@ -68,25 +67,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch);
   mockFetch.mockReset();
   initRoom('test-room-123');
-  initToken('test-token-abc');
 });
 
-const AUTH = 'Bearer test-token-abc';
 const JSON_TYPE = 'application/json';
 
 describe('api.ts', () => {
-  describe('initToken', () => {
-    it('clears the token when given undefined', async () => {
-      initToken('a');
-      initToken(undefined);
-
-      await expect(rematch()).rejects.toThrow(
-        'Call initToken() before using authenticated endpoints'
-      );
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-  });
-
   describe('getCatalog', () => {
     it('should fetch catalog and return parsed array', async () => {
       const archetypesFixture: Archetype[] = [
@@ -160,20 +145,6 @@ describe('api.ts', () => {
 
       await expect(getCatalog()).rejects.toThrow('Failed to fetch');
     });
-
-    it('should call public routes without a token', async () => {
-      vi.resetModules();
-      const fresh = await import('./client');
-      reply(200, { archetypes: [], stagePresets: [] });
-      reply(201, { id: 'room1' });
-
-      await fresh.getCatalog();
-      await fresh.createMatchRoom();
-
-      for (const [req] of mockFetch.mock.calls as [Request][]) {
-        expect(req.headers.get('Authorization')).toBeNull();
-      }
-    });
   });
 
   describe('createMatchRoom', () => {
@@ -212,8 +183,8 @@ describe('api.ts', () => {
       }),
     };
 
-    it('should POST game config and return player tokens', async () => {
-      const resp = { success: true, playerTokens: ['token1', 'token2'] };
+    it('should POST game config and return success', async () => {
+      const resp = { success: true };
       reply(201, resp);
 
       const result = await createMatch(req);
@@ -240,8 +211,8 @@ describe('api.ts', () => {
   });
 
   describe('rematch', () => {
-    it('should POST game config and return player tokens', async () => {
-      const resp = { success: true, playerTokens: ['token1', 'token2'] };
+    it('should POST game config and return success', async () => {
+      const resp = { success: true };
       reply(201, resp);
 
       const result = await rematch();
@@ -251,7 +222,7 @@ describe('api.ts', () => {
         method: 'POST',
         path: '/api/match-rooms/test-room-123/rematch',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: null,
         body: '',
       });
@@ -277,7 +248,7 @@ describe('api.ts', () => {
         method: 'DELETE',
         path: '/api/match-rooms/test-room-123/match',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: null,
         body: '',
       });
@@ -348,7 +319,7 @@ describe('api.ts', () => {
         method: 'POST',
         path: '/api/match-rooms/test-room-123/match/cpu-turn/consume',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: null,
         body: '',
       });
@@ -379,7 +350,7 @@ describe('api.ts', () => {
         method: 'POST',
         path: '/api/match-rooms/test-room-123/match/turn-commands',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: JSON_TYPE,
         body: JSON.stringify(cmdFixture),
       });
@@ -404,7 +375,7 @@ describe('api.ts', () => {
         method: 'POST',
         path: '/api/match-rooms/test-room-123/match/reset',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: null,
         body: '',
       });
@@ -442,7 +413,7 @@ describe('api.ts', () => {
         method: 'POST',
         path: '/api/match-rooms/test-room-123/match/resolve',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: null,
         body: '',
       });
@@ -471,7 +442,7 @@ describe('api.ts', () => {
         method: 'POST',
         path: '/api/match-rooms/test-room-123/match/surrender',
         query: '',
-        authorization: AUTH,
+        authorization: null,
         contentType: JSON_TYPE,
         body: JSON.stringify(req),
       });

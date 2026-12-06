@@ -28,10 +28,9 @@ export function startMatch(opts: StartMatchOptions): void {
   const matchResult = createMatchRoom()
     .then(({ id }) => {
       initRoom(id);
-      return createMatch({ gameCfg }).then(({ playerTokens }) => ({
+      return createMatch({ gameCfg }).then(() => ({
         ok: true as const,
         roomId: id,
-        playerTokens,
       }));
     })
     .catch((err: unknown) => ({
@@ -49,9 +48,6 @@ export function startMatch(opts: StartMatchOptions): void {
       setTransitioning(false);
       return;
     }
-    scene.scene.start('MatchScene', {
-      roomId: result.roomId,
-      playerTokens: result.playerTokens,
-    } satisfies MatchSceneData);
+    scene.scene.start('MatchScene', { roomId: result.roomId } satisfies MatchSceneData);
   });
 }

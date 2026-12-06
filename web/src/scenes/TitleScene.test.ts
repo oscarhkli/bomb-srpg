@@ -125,9 +125,9 @@ describe('TitleScene — Start Game submenu (AC 1, 2)', () => {
 });
 
 describe('TitleScene — Story Mode (AC 3, 4)', () => {
-  it('creates a match with the Prologue GameCfg and starts MatchScene with roomId + playerTokens (AC 3)', async () => {
+  it('creates a match with the Prologue GameCfg and starts MatchScene with only roomId (AC 3)', async () => {
     vi.mocked(createMatchRoom).mockResolvedValue({ id: 'room-xyz' });
-    vi.mocked(createMatch).mockResolvedValue({ success: true, playerTokens: ['t1', 't2'] });
+    vi.mocked(createMatch).mockResolvedValue({ success: true });
     bootScene();
     openSubmenu();
 
@@ -141,10 +141,7 @@ describe('TitleScene — Story Mode (AC 3, 4)', () => {
     expect(cfg.vsCpu).toBe(true);
     expect(cfg.p1Slots[3]).toEqual({ archetype: 'Cleric', role: 'Normal' });
     expect(cfg.p2Slots).toEqual([{ archetype: 'Prologue', role: 'Boss' }]);
-    expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', {
-      roomId: 'room-xyz',
-      playerTokens: ['t1', 't2'],
-    });
+    expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', { roomId: 'room-xyz' });
   });
 
   it('reports the error and stays on TitleScene when createMatchRoom fails (AC 4)', async () => {

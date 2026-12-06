@@ -32,7 +32,7 @@ test('VS CPU sudden death: hazards are drawn once per turn through the first CPU
 }) => {
   test.setTimeout(70_000);
   await watchBombs(page);
-  const { room, tokens } = await startVsCpuRoom(page, request, 0);
+  const { room } = await startVsCpuRoom(page, 0);
 
   const first = await matchState(request, room);
   expect(first.inSuddenDeath).toBe(true);
@@ -60,9 +60,7 @@ test('VS CPU sudden death: hazards are drawn once per turn through the first CPU
   expect(final.drawn).toBe(last.bombs.length);
   expect(final.containers).toBe(final.drawn);
 
-  const consumed = await request.post(`/api/match-rooms/${room}/match/cpu-turn/consume`, {
-    headers: { Authorization: `Bearer ${tokens[0]}` },
-  });
+  const consumed = await page.request.post(`/api/match-rooms/${room}/match/cpu-turn/consume`);
   expect(consumed.ok()).toBe(true);
   expect(((await consumed.json()) as CpuTurnResponse).turnPhase).toBe('TurnPhaseIdle');
 });
