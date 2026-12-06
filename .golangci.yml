@@ -107,6 +107,15 @@ linters:
           allow:
             - $gostd
             - bomb-srpg/engine
+        modules:
+          list-mode: strict
+          files:
+            - "**/*.go"
+          allow:
+            - $gostd
+            - bomb-srpg
+            - github.com/getkin/kin-openapi
+            - github.com/oapi-codegen/runtime
         server:
           files:
             - "**/server/*.go"
