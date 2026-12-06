@@ -3,7 +3,6 @@ package server
 import (
 	"bomb-srpg/engine"
 	"bomb-srpg/room"
-	"bomb-srpg/server/api"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -16,19 +15,15 @@ import (
 	"testing"
 )
 
-func assertTokenCookies(t *testing.T, rr *httptest.ResponseRecorder, roomID string, secure bool) room.HeldTokens {
+func assertTokenCookies(t *testing.T, rr *httptest.ResponseRecorder, roomID string) room.HeldTokens {
 	t.Helper()
 	tokens := tokensFromCookies(rr.Result().Cookies())
 	if tokens[0] == "" || tokens[1] == "" || tokens[0] == tokens[1] {
 		t.Fatalf("Expected 2 unique non-empty token cookies, got %v", tokens)
 	}
-	secureAttr := ""
-	if secure {
-		secureAttr = "; Secure"
-	}
 	want := []string{
-		fmt.Sprintf("team1-token=%s; Path=/api/match-rooms/%s; HttpOnly%s; SameSite=Strict", tokens[0], roomID, secureAttr),
-		fmt.Sprintf("team2-token=%s; Path=/api/match-rooms/%s; HttpOnly%s; SameSite=Strict", tokens[1], roomID, secureAttr),
+		fmt.Sprintf("team1-token=%s; Path=/api/match-rooms/%s; HttpOnly; Secure; SameSite=Strict", tokens[0], roomID),
+		fmt.Sprintf("team2-token=%s; Path=/api/match-rooms/%s; HttpOnly; Secure; SameSite=Strict", tokens[1], roomID),
 	}
 	if got := rr.Result().Header.Values("Set-Cookie"); !slices.Equal(got, want) {
 		t.Errorf("Set-Cookie = %q, want %q", got, want)
@@ -44,28 +39,6 @@ func assertBodyHoldsNoToken(t *testing.T, rr *httptest.ResponseRecorder) {
 	}
 	if len(body) != 1 || body["success"] != true {
 		t.Errorf("body = %v, want only success=true", body)
-	}
-}
-
-func TestTokenCookies_InsecureOptionDropsSecure(t *testing.T) {
-	s := NewServerStateManager()
-	h := NewHandler(s, WithInsecureCookies())
-	roomID, err := s.createMatchRoom()
-	if err != nil {
-		t.Fatalf("createMatchRoom() error = %v", err)
-	}
-	createBody, err := json.Marshal(api.CreateMatchRequest{GameCfg: validWireGameCfg()})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	created := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(createBody), room.HeldTokens{})
-	tokens := assertTokenCookies(t, created, roomID, false)
-	assertBodyHoldsNoToken(t, created)
-
-	rematched := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/rematch", "", tokens)
-	if got := assertTokenCookies(t, rematched, roomID, false); got != tokens {
-		t.Errorf("Rematch tokens = %v, want %v", got, tokens)
 	}
 }
 
@@ -201,7 +174,7 @@ func TestDeleteMatch_ExpiresBothCookies(t *testing.T) {
 
 func TestCookieJarClientLifecycle(t *testing.T) {
 	s := NewServerStateManager()
-	srv := httptest.NewServer(routedMux(NewHandler(s, WithInsecureCookies())))
+	srv := httptest.NewServer(WithoutSecureCookies(routedMux(NewHandler(s))))
 	t.Cleanup(srv.Close)
 	jar, err := cookiejar.New(nil)
 	if err != nil {

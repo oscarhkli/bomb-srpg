@@ -103,7 +103,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 			t.Errorf("Match was not created in the server state manager: %v", err)
 		}
 
-		assertTokensAuthorize(t, s, roomID, assertTokenCookies(t, rr, roomID, true))
+		assertTokensAuthorize(t, s, roomID, assertTokenCookies(t, rr, roomID))
 	})
 
 	testRouteFailures(t, failureRoute{
@@ -334,7 +334,7 @@ func TestHandleRematch(t *testing.T) {
 			t.Errorf("Match was not created in the server state manager: %v", err)
 		}
 
-		if got := assertTokenCookies(t, rr, roomID, true); got != playerTokens {
+		if got := assertTokenCookies(t, rr, roomID); got != playerTokens {
 			t.Errorf("Expected Rematch to reuse existing tokens, got %v want %v", got, playerTokens)
 		}
 	})

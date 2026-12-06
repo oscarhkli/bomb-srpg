@@ -17,16 +17,8 @@ func tokenCookieName(team engine.Team) string {
 	return fmt.Sprintf("team%d-token", team)
 }
 
-func tokenCookie(roomID string, team engine.Team, value string, secure bool) *http.Cookie {
-	return newTokenCookie(roomID, team, value, secure, 0)
-}
-
-func expiredTokenCookie(roomID string, team engine.Team, secure bool) *http.Cookie {
-	return newTokenCookie(roomID, team, "", secure, -1)
-}
-
-func newTokenCookie(roomID string, team engine.Team, value string, secure bool, maxAge int) *http.Cookie {
-	cookie := &http.Cookie{
+func newTokenCookie(roomID string, team engine.Team, value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
 		Name:     tokenCookieName(team),
 		Value:    value,
 		Path:     roomCookiePath(roomID),
@@ -35,21 +27,19 @@ func newTokenCookie(roomID string, team engine.Team, value string, secure bool, 
 		SameSite: http.SameSiteStrictMode,
 		Secure:   true,
 	}
-	cookie.Secure = secure
-	return cookie
 }
 
-func (h *Handler) tokenCookies(roomID string, tokens room.HeldTokens) []*http.Cookie {
+func tokenCookies(roomID string, tokens room.HeldTokens) []*http.Cookie {
 	return []*http.Cookie{
-		tokenCookie(roomID, engine.Team1, tokens[0], h.secureCookies),
-		tokenCookie(roomID, engine.Team2, tokens[1], h.secureCookies),
+		newTokenCookie(roomID, engine.Team1, tokens[0], 0),
+		newTokenCookie(roomID, engine.Team2, tokens[1], 0),
 	}
 }
 
-func (h *Handler) expiredTokenCookies(roomID string) []*http.Cookie {
+func expiredTokenCookies(roomID string) []*http.Cookie {
 	return []*http.Cookie{
-		expiredTokenCookie(roomID, engine.Team1, h.secureCookies),
-		expiredTokenCookie(roomID, engine.Team2, h.secureCookies),
+		newTokenCookie(roomID, engine.Team1, "", -1),
+		newTokenCookie(roomID, engine.Team2, "", -1),
 	}
 }
 

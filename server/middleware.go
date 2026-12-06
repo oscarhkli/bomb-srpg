@@ -80,3 +80,42 @@ func RecoverPanic(logger *slog.Logger, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+type secureStripper struct {
+	http.ResponseWriter
+	wroteHeader bool
+}
+
+func (s *secureStripper) WriteHeader(code int) {
+	if !s.wroteHeader && code >= http.StatusOK {
+		s.wroteHeader = true
+		header := s.Header()
+		values := header.Values("Set-Cookie")
+		header.Del("Set-Cookie")
+		for _, value := range values {
+			if cookie, err := http.ParseSetCookie(value); err == nil {
+				cookie.Secure = false
+				value = cookie.String()
+			}
+			header.Add("Set-Cookie", value)
+		}
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *secureStripper) Write(b []byte) (int, error) {
+	if !s.wroteHeader {
+		s.WriteHeader(http.StatusOK)
+	}
+	return s.ResponseWriter.Write(b)
+}
+
+func (s *secureStripper) Unwrap() http.ResponseWriter {
+	return s.ResponseWriter
+}
+
+func WithoutSecureCookies(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(&secureStripper{ResponseWriter: w}, r)
+	})
+}

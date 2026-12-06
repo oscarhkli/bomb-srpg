@@ -16,9 +16,8 @@ import (
 )
 
 type Handler struct {
-	Manager       *ServerStateManager
-	Logger        *slog.Logger
-	secureCookies bool
+	Manager *ServerStateManager
+	Logger  *slog.Logger
 }
 
 type HandlerOption func(*Handler)
@@ -29,17 +28,10 @@ func WithHandlerLogger(logger *slog.Logger) HandlerOption {
 	}
 }
 
-func WithInsecureCookies() HandlerOption {
-	return func(h *Handler) {
-		h.secureCookies = false
-	}
-}
-
 func NewHandler(m *ServerStateManager, opts ...HandlerOption) *Handler {
 	h := &Handler{
-		Manager:       m,
-		Logger:        slog.Default(),
-		secureCookies: true,
+		Manager: m,
+		Logger:  slog.Default(),
 	}
 	for _, opt := range opts {
 		opt(h)
@@ -142,7 +134,7 @@ func (h *Handler) CreateMatch(_ context.Context, request api.CreateMatchRequestO
 		return nil, err
 	}
 	h.Logger.Info("match created", "roomID", request.RoomID)
-	return createMatchWithCookies{api.CreateMatch201JSONResponse{Success: true}, h.tokenCookies(request.RoomID, tokens)}, nil
+	return createMatchWithCookies{api.CreateMatch201JSONResponse{Success: true}, tokenCookies(request.RoomID, tokens)}, nil
 }
 
 func (h *Handler) Rematch(ctx context.Context, request api.RematchRequestObject) (api.RematchResponseObject, error) {
@@ -159,7 +151,7 @@ func (h *Handler) Rematch(ctx context.Context, request api.RematchRequestObject)
 		return nil, err
 	}
 	h.Logger.Info("rematch created", "roomID", request.RoomID)
-	return rematchWithCookies{api.Rematch201JSONResponse{Success: true}, h.tokenCookies(request.RoomID, renewed)}, nil
+	return rematchWithCookies{api.Rematch201JSONResponse{Success: true}, tokenCookies(request.RoomID, renewed)}, nil
 }
 
 func (h *Handler) DeleteMatch(ctx context.Context, request api.DeleteMatchRequestObject) (api.DeleteMatchResponseObject, error) {
@@ -175,7 +167,7 @@ func (h *Handler) DeleteMatch(ctx context.Context, request api.DeleteMatchReques
 		return nil, err
 	}
 	h.Logger.Info("match deleted", "roomID", request.RoomID)
-	return deleteMatchWithCookies{api.DeleteMatch204Response{}, h.expiredTokenCookies(request.RoomID)}, nil
+	return deleteMatchWithCookies{api.DeleteMatch204Response{}, expiredTokenCookies(request.RoomID)}, nil
 }
 
 func (h *Handler) GetMatchState(_ context.Context, request api.GetMatchStateRequestObject) (api.GetMatchStateResponseObject, error) {

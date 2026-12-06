@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bomb-srpg/server"
 	"bytes"
 	"context"
 	"encoding/json/v2"
@@ -147,7 +146,7 @@ func TestNewHandlerRejectsDuplicateKeys(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	h := newHandler(ctx, slog.New(slog.DiscardHandler), t.TempDir())
+	h := newHandler(ctx, slog.New(slog.DiscardHandler), t.TempDir(), false)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -189,7 +188,7 @@ func serveLogged(t *testing.T, webDir, panicMessage string, req *http.Request) r
 	jsonHandler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	h := newHandler(ctx, slog.New(panicOn{jsonHandler, panicMessage}), webDir)
+	h := newHandler(ctx, slog.New(panicOn{jsonHandler, panicMessage}), webDir, false)
 
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -282,12 +281,48 @@ func TestInsecureCookies(t *testing.T) {
 	}
 }
 
+func TestNewHandlerTokenCookieSecure(t *testing.T) {
+	tests := []struct {
+		name           string
+		insecureCookie bool
+		want           bool
+	}{
+		{name: "default", want: true},
+		{name: "INSECURE_COOKIES", insecureCookie: true, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			h := newHandler(ctx, slog.New(slog.DiscardHandler), t.TempDir(), tt.insecureCookie)
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/match-rooms", nil))
+			roomPath := rr.Header().Get("Location")
+			body := `{"gameCfg":{"stagePreset":"Plain","maxTurns":10,"p1Slots":[{"archetype":"King","role":"King"},{"archetype":"Fighter","role":"Normal"}],` +
+				`"p2Slots":[{"archetype":"King","role":"King"},{"archetype":"Witch","role":"Normal"}]}}`
+			rr = httptest.NewRecorder()
+
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, roomPath+"/match", strings.NewReader(body)))
+
+			cookies := rr.Result().Cookies()
+			if len(cookies) != 2 {
+				t.Fatalf("got %d cookies, want 2 (status %d, body %q)", len(cookies), rr.Code, rr.Body.String())
+			}
+			for _, c := range cookies {
+				if c.Secure != tt.want {
+					t.Errorf("cookie %s Secure = %v, want %v", c.Name, c.Secure, tt.want)
+				}
+			}
+		})
+	}
+}
+
 func TestNewHandlerCrossOriginProtection(t *testing.T) {
 	const slots = `"p1Slots":[{"archetype":"King","role":"King"},{"archetype":"Fighter","role":"Normal"}],` +
 		`"p2Slots":[{"archetype":"King","role":"King"},{"archetype":"Witch","role":"Normal"}]`
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	h := newHandler(ctx, slog.New(slog.DiscardHandler), t.TempDir(), server.WithInsecureCookies())
+	h := newHandler(ctx, slog.New(slog.DiscardHandler), t.TempDir(), true)
 
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/match-rooms", nil))

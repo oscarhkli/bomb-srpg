@@ -61,11 +61,11 @@ const (
 	healthTimeout   = 2 * time.Second
 )
 
-func newHandler(ctx context.Context, logger *slog.Logger, webDir string, opts ...server.HandlerOption) http.Handler {
+func newHandler(ctx context.Context, logger *slog.Logger, webDir string, insecureCookies bool) http.Handler {
 	server.InstallJSONCodec()
 
 	serverState := server.NewServerStateManager(server.WithLogger(logger))
-	handler := server.NewHandler(serverState, append([]server.HandlerOption{server.WithHandlerLogger(logger)}, opts...)...)
+	handler := server.NewHandler(serverState, server.WithHandlerLogger(logger))
 
 	go serverState.RunCleanupLoop(ctx, server.CleanupInterval, time.Now)
 
@@ -74,7 +74,11 @@ func newHandler(ctx context.Context, logger *slog.Logger, webDir string, opts ..
 
 	server.RegisterRoutes(r, handler)
 
-	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, http.NewCrossOriginProtection().Handler(r))))
+	routes := http.NewCrossOriginProtection().Handler(r)
+	if insecureCookies {
+		routes = server.WithoutSecureCookies(routes)
+	}
+	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, routes)))
 }
 
 func main() {
@@ -96,10 +100,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	var handlerOpts []server.HandlerOption
-	if insecure {
-		handlerOpts = append(handlerOpts, server.WithInsecureCookies())
-	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: logLevelFromEnv(os.Getenv("LOG_LEVEL"))}))
 
@@ -108,7 +108,7 @@ func main() {
 
 	s := &http.Server{
 		Addr:         addr,
-		Handler:      newHandler(ctx, logger, "./web/dist", handlerOpts...),
+		Handler:      newHandler(ctx, logger, "./web/dist", insecure),
 		ReadTimeout:  readTimeout,
 		WriteTimeout: writeTimeout,
 	}
