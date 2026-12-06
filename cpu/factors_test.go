@@ -434,24 +434,24 @@ func TestSuicideAllies(t *testing.T) {
 	}
 }
 
-func TestDecayRatio(t *testing.T) {
+func TestPlateauThenCliff(t *testing.T) {
 	tests := []struct {
-		name string
-		x    int
-		t    int
-		k    float64
-		want float64
+		name      string
+		x         int
+		t         int
+		steepness float64
+		want      float64
 	}{
-		{name: "x=0: full weight", x: 0, t: 5, k: 0.6, want: 1.0},
-		{name: "x=t: fully decayed", x: 5, t: 5, k: 0.6, want: 0.0},
-		{name: "x>t: past the boundary", x: 6, t: 5, k: 0.6, want: 0.0},
-		{name: "interior, turn axis scale", x: 2, t: 5, k: 0.6, want: 0.8784358579},
-		{name: "interior, dist axis scale", x: 3, t: riskFreeDist, k: kDistThreat, want: 0.8807970780},
+		{name: "x=0: full weight", x: 0, t: 5, steepness: 0.6, want: 1.0},
+		{name: "x=t: fully decayed", x: 5, t: 5, steepness: 0.6, want: 0.0},
+		{name: "x>t: past the boundary", x: 6, t: 5, steepness: 0.6, want: 0.0},
+		{name: "interior, turn axis scale", x: 2, t: 5, steepness: 0.6, want: 0.8784358579},
+		{name: "interior, dist axis scale", x: 3, t: riskFreeDist, steepness: kDistThreat, want: 0.8807970780},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := decayRatio(tt.x, tt.t, tt.k); math.Abs(got-tt.want) > 1e-9 {
-				t.Errorf("decayRatio(%d,%d,%v) = %v, want %v", tt.x, tt.t, tt.k, got, tt.want)
+			if got := plateauThenCliff(tt.x, tt.t, tt.steepness); math.Abs(got-tt.want) > 1e-9 {
+				t.Errorf("plateauThenCliff(%d,%d,%v) = %v, want %v", tt.x, tt.t, tt.steepness, got, tt.want)
 			}
 		})
 	}
@@ -747,6 +747,28 @@ func TestThreatOpponents(t *testing.T) {
 				t.Errorf("threatOpponents() = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRiskAllies_OwnBombExcluded(t *testing.T) {
+	gs := newTestGameState(9, 9)
+	unitIDs, kingID, allyTiles := twoUnitsAveraged(gs, 2)
+	sc := scoreContext{allyIDs: unitIDs, allyKingID: kingID}
+	farTile := engine.Coordinate{X: 8, Y: 8}
+	affectedTiles := map[engine.Coordinate]struct{}{farTile: {}}
+	for c := range allyTiles {
+		affectedTiles[c] = struct{}{}
+	}
+
+	tr := turnResult{
+		turnsAhead:            1,
+		aliveAlliesAfter:      2,
+		allyAffectedTiles:     allyTiles,
+		opponentAffectedTiles: map[engine.Coordinate]struct{}{farTile: {}},
+		affectedTiles:         affectedTiles,
+	}
+	if got, want := riskAllies(gs, sc, tr), 0; got != want {
+		t.Errorf("riskAllies() with an ally-owned bomb = %d, want %d", got, want)
 	}
 }
 
