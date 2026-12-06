@@ -89,7 +89,7 @@ func cpuTurnPending(match *engine.Match) error {
 
 type fixture struct {
 	r       *Room
-	tokens  [2]string
+	tokens  HeldTokens
 	clock   *fakeClock
 	held    *heldSpawn
 	decides *int
@@ -172,7 +172,7 @@ func humanFixture(t *testing.T) fixture {
 func planningFixture(t *testing.T) fixture {
 	t.Helper()
 	f := startedFixture(t, vsCPUCfg(), cpuTurnPending)
-	if status, err := f.r.ConsumeCPUTurn(f.tokens[0]); err != nil || status.Phase != TurnPhasePlanning {
+	if status, err := f.r.ConsumeCPUTurn(f.tokens); err != nil || status.Phase != TurnPhasePlanning {
 		t.Fatalf("ConsumeCPUTurn() = %v, %v, want phase Planning", status.Phase, err)
 	}
 	return f
@@ -196,9 +196,9 @@ func cpuTurnFixture(t *testing.T, tweak func(*Deps)) fixture {
 	return startedFixtureWith(t, cpuTurnCfg(), tweak, cpuTurnPending)
 }
 
-func consumeCPUTurnPhase(t *testing.T, r *Room, token string) (CPUTurnPhase, []engine.GameEvent, []engine.GameEvent) {
+func consumeCPUTurnPhase(t *testing.T, r *Room, tokens HeldTokens) (CPUTurnPhase, []engine.GameEvent, []engine.GameEvent) {
 	t.Helper()
-	status, err := r.ConsumeCPUTurn(token)
+	status, err := r.ConsumeCPUTurn(tokens)
 	if err != nil {
 		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
@@ -298,7 +298,7 @@ func findFreeNeighbour(gs *engine.GameState, pos engine.Coordinate) (engine.Coor
 	return engine.Coordinate{}, false
 }
 
-func startedRoom(t *testing.T, arrange ...func(*engine.Match) error) (*Room, [2]string) {
+func startedRoom(t *testing.T, arrange ...func(*engine.Match) error) (*Room, HeldTokens) {
 	t.Helper()
 	f := startedFixture(t, validGameCfg(), arrange...)
 	return f.r, f.tokens
@@ -313,22 +313,22 @@ func mustState(t *testing.T, r *Room) *engine.GameState {
 	return gs
 }
 
-func endAndDelete(t *testing.T, r *Room, token string) {
+func endAndDelete(t *testing.T, r *Room, tokens HeldTokens) {
 	t.Helper()
-	if _, err := r.Surrender(1, token); err != nil {
+	if _, err := r.Surrender(1, tokens); err != nil {
 		t.Fatalf("Surrender() error = %v", err)
 	}
-	if err := r.Delete(token); err != nil {
+	if err := r.Delete(tokens); err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
 }
 
-func assertTokensAuthorize(t *testing.T, r *Room, tokens [2]string) {
+func assertTokensAuthorize(t *testing.T, r *Room, tokens HeldTokens) {
 	t.Helper()
-	if err := r.Reset(tokens[0]); err != nil {
+	if err := r.Reset(onlyTeam(tokens, 1)); err != nil {
 		t.Errorf("Reset() with the team 1 token error = %v", err)
 	}
-	if _, err := r.Surrender(2, tokens[1]); err != nil {
+	if _, err := r.Surrender(2, onlyTeam(tokens, 2)); err != nil {
 		t.Errorf("Surrender() with the team 2 token error = %v", err)
 	}
 }

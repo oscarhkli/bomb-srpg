@@ -19,33 +19,32 @@ func (f fixture) ageAnHour() { f.clock.advance(time.Hour) }
 
 type commandCase struct {
 	name       string
-	call       func(r *Room, token string) error
-	humanIdx   int
-	planIdx    int
+	call       func(r *Room, tokens HeldTokens) error
+	team       int
 	allowedCPU bool
 }
 
 func commandCases() []commandCase {
 	return []commandCase{
 		{
-			name:     "Submit",
-			call:     func(r *Room, token string) error { _, err := r.Submit(humanMove, token); return err },
-			humanIdx: 0, planIdx: 0,
+			name: "Submit",
+			call: func(r *Room, tokens HeldTokens) error { _, err := r.Submit(humanMove, tokens); return err },
+			team: 1,
 		},
 		{
-			name:     "Reset",
-			call:     func(r *Room, token string) error { return r.Reset(token) },
-			humanIdx: 0, planIdx: 1,
+			name: "Reset",
+			call: func(r *Room, tokens HeldTokens) error { return r.Reset(tokens) },
+			team: 1,
 		},
 		{
-			name:     "Resolve",
-			call:     func(r *Room, token string) error { _, _, err := r.Resolve(token); return err },
-			humanIdx: 0, planIdx: 1,
+			name: "Resolve",
+			call: func(r *Room, tokens HeldTokens) error { _, _, err := r.Resolve(tokens); return err },
+			team: 1,
 		},
 		{
-			name:     "Surrender",
-			call:     func(r *Room, token string) error { _, err := r.Surrender(1, token); return err },
-			humanIdx: 0, planIdx: 0, allowedCPU: true,
+			name: "Surrender",
+			call: func(r *Room, tokens HeldTokens) error { _, err := r.Surrender(1, tokens); return err },
+			team: 1, allowedCPU: true,
 		},
 	}
 }
@@ -59,40 +58,40 @@ func TestRoom_Obligations(t *testing.T) {
 			t.Run(c.name, func(t *testing.T) {
 				t.Run("wrong token is rejected", func(t *testing.T) {
 					f := humanFixture(t)
-					if err := c.call(f.r, "x"); !errors.Is(err, ErrInvalidToken) {
+					if err := c.call(f.r, wrongTokens); !errors.Is(err, ErrInvalidToken) {
 						t.Errorf("error = %v, want %v", err, ErrInvalidToken)
 					}
 				})
 				t.Run("wrong token in Planning is reported as an invalid token", func(t *testing.T) {
 					f := planningFixture(t)
-					if err := c.call(f.r, "x"); !errors.Is(err, ErrInvalidToken) {
+					if err := c.call(f.r, wrongTokens); !errors.Is(err, ErrInvalidToken) {
 						t.Errorf("error = %v, want %v", err, ErrInvalidToken)
 					}
 				})
 				t.Run("match missing is reported before the token check", func(t *testing.T) {
 					f := newFixture()
-					if err := c.call(f.r, "x"); !errors.Is(err, ErrMatchNotFound) {
+					if err := c.call(f.r, wrongTokens); !errors.Is(err, ErrMatchNotFound) {
 						t.Errorf("error = %v, want %v", err, ErrMatchNotFound)
 					}
 				})
 				if c.allowedCPU {
 					t.Run("allowed in Planning", func(t *testing.T) {
 						f := planningFixture(t)
-						if err := c.call(f.r, f.tokens[c.planIdx]); err != nil {
+						if err := c.call(f.r, f.tokens); err != nil {
 							t.Errorf("error = %v, want nil", err)
 						}
 					})
 				} else {
 					t.Run("rejected in Planning", func(t *testing.T) {
 						f := planningFixture(t)
-						if err := c.call(f.r, f.tokens[c.planIdx]); !errors.Is(err, ErrCPUTurnInProgress) {
+						if err := c.call(f.r, f.tokens); !errors.Is(err, ErrCPUTurnInProgress) {
 							t.Errorf("error = %v, want %v", err, ErrCPUTurnInProgress)
 						}
 					})
 					t.Run("a Planning rejection leaves activity alone", func(t *testing.T) {
 						f := planningFixture(t)
 						f.ageAnHour()
-						_ = c.call(f.r, f.tokens[c.planIdx])
+						_ = c.call(f.r, f.tokens)
 						if !f.idle() {
 							t.Error("activity was stamped by a rejected call")
 						}
@@ -101,7 +100,7 @@ func TestRoom_Obligations(t *testing.T) {
 				t.Run("success stamps activity", func(t *testing.T) {
 					f := humanFixture(t)
 					f.ageAnHour()
-					if err := c.call(f.r, f.tokens[c.humanIdx]); err != nil {
+					if err := c.call(f.r, f.tokens); err != nil {
 						t.Fatalf("error = %v, want nil", err)
 					}
 					if f.idle() {
@@ -111,7 +110,7 @@ func TestRoom_Obligations(t *testing.T) {
 				t.Run("a wrong token leaves activity alone", func(t *testing.T) {
 					f := humanFixture(t)
 					f.ageAnHour()
-					_ = c.call(f.r, "x")
+					_ = c.call(f.r, wrongTokens)
 					if !f.idle() {
 						t.Error("activity was stamped by a rejected call")
 					}
@@ -123,7 +122,7 @@ func TestRoom_Obligations(t *testing.T) {
 			f := humanFixture(t)
 			f.ageAnHour()
 			farAway := engine.NewMoveCommand(engine.NewUnitID(1, 0), engine.Coordinate{X: 99, Y: 99})
-			if _, err := f.r.Submit(farAway, f.tokens[0]); !errors.Is(err, ErrInvalidTurnCmd) {
+			if _, err := f.r.Submit(farAway, f.tokens); !errors.Is(err, ErrInvalidTurnCmd) {
 				t.Fatalf("error = %v, want %v", err, ErrInvalidTurnCmd)
 			}
 			if !f.idle() {
@@ -132,7 +131,7 @@ func TestRoom_Obligations(t *testing.T) {
 		})
 		t.Run("Surrender team 3 on a never-started room is an invalid config", func(t *testing.T) {
 			f := newFixture()
-			if _, err := f.r.Surrender(3, "x"); !errors.Is(err, ErrInvalidConfig) {
+			if _, err := f.r.Surrender(3, wrongTokens); !errors.Is(err, ErrInvalidConfig) {
 				t.Errorf("error = %v, want %v", err, ErrInvalidConfig)
 			}
 		})
@@ -177,21 +176,21 @@ func TestRoom_Obligations(t *testing.T) {
 		covered["ConsumeCPUTurn"] = true
 		t.Run("wrong token is rejected", func(t *testing.T) {
 			f := humanFixture(t)
-			if _, err := f.r.ConsumeCPUTurn("x"); !errors.Is(err, ErrInvalidToken) {
+			if _, err := f.r.ConsumeCPUTurn(wrongTokens); !errors.Is(err, ErrInvalidToken) {
 				t.Errorf("error = %v, want %v", err, ErrInvalidToken)
 			}
 		})
 		t.Run("either team's token is accepted", func(t *testing.T) {
 			f := humanFixture(t)
-			for i, token := range f.tokens {
-				if _, err := f.r.ConsumeCPUTurn(token); err != nil {
+			for i := range f.tokens {
+				if _, err := f.r.ConsumeCPUTurn(onlyTeam(f.tokens, i+1)); err != nil {
 					t.Errorf("team %d token: error = %v, want nil", i+1, err)
 				}
 			}
 		})
 		t.Run("match missing is reported before the token check", func(t *testing.T) {
 			f := newFixture()
-			if _, err := f.r.ConsumeCPUTurn("x"); !errors.Is(err, ErrMatchNotFound) {
+			if _, err := f.r.ConsumeCPUTurn(wrongTokens); !errors.Is(err, ErrMatchNotFound) {
 				t.Errorf("error = %v, want %v", err, ErrMatchNotFound)
 			}
 		})
@@ -199,38 +198,38 @@ func TestRoom_Obligations(t *testing.T) {
 
 	lifecycle := []struct {
 		name string
-		call func(r *Room, token string) error
+		call func(r *Room, tokens HeldTokens) error
 	}{
-		{"Rematch", func(r *Room, token string) error { _, err := r.Rematch(token); return err }},
-		{"Delete", func(r *Room, token string) error { return r.Delete(token) }},
+		{"Rematch", func(r *Room, tokens HeldTokens) error { _, err := r.Rematch(tokens); return err }},
+		{"Delete", func(r *Room, tokens HeldTokens) error { return r.Delete(tokens) }},
 	}
 	for _, c := range lifecycle {
 		covered[c.name] = true
 		t.Run(c.name, func(t *testing.T) {
 			t.Run("wrong token is rejected", func(t *testing.T) {
 				f := humanFixture(t)
-				if err := c.call(f.r, "x"); !errors.Is(err, ErrInvalidToken) {
+				if err := c.call(f.r, wrongTokens); !errors.Is(err, ErrInvalidToken) {
 					t.Errorf("error = %v, want %v", err, ErrInvalidToken)
 				}
 			})
 			t.Run("either team's token passes the token check", func(t *testing.T) {
 				f := humanFixture(t)
-				for i, token := range f.tokens {
-					if err := c.call(f.r, token); errors.Is(err, ErrInvalidToken) {
+				for i := range f.tokens {
+					if err := c.call(f.r, onlyTeam(f.tokens, i+1)); errors.Is(err, ErrInvalidToken) {
 						t.Errorf("team %d token: error = %v", i+1, err)
 					}
 				}
 			})
 			t.Run("token first on a never-started room", func(t *testing.T) {
 				f := newFixture()
-				if err := c.call(f.r, "x"); !errors.Is(err, ErrInvalidToken) {
+				if err := c.call(f.r, wrongTokens); !errors.Is(err, ErrInvalidToken) {
 					t.Errorf("error = %v, want %v", err, ErrInvalidToken)
 				}
 			})
 			t.Run("a wrong token leaves activity alone", func(t *testing.T) {
 				f := humanFixture(t)
 				f.ageAnHour()
-				_ = c.call(f.r, "x")
+				_ = c.call(f.r, wrongTokens)
 				if !f.idle() {
 					t.Error("activity was stamped by a rejected call")
 				}
@@ -240,7 +239,7 @@ func TestRoom_Obligations(t *testing.T) {
 	t.Run("Rematch success stamps activity", func(t *testing.T) {
 		f := humanFixture(t)
 		f.ageAnHour()
-		if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+		if _, err := f.r.Rematch(f.tokens); err != nil {
 			t.Fatalf("Rematch() error = %v", err)
 		}
 		if f.idle() {

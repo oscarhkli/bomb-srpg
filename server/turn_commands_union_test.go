@@ -55,7 +55,7 @@ func TestTurnCommandWireRows(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			roomID, playerTokens, _, h := createTestRoomWithMatch(t)
-			header := bearerHeader(playerTokens[0])
+			header := cookieHeader(playerTokens)
 			if tt.noToken {
 				header = nil
 			}
@@ -108,7 +108,7 @@ func TestTurnCommandKindsHaveRoundTrip(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			roomID, playerTokens, _, h := createTestRoomWithMatch(t, tt.opts...)
 
-			rr := serveRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, tt.body, bearerHeader(playerTokens[0]))
+			rr := serveRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, tt.body, cookieHeader(playerTokens))
 
 			if rr.Code != http.StatusOK {
 				t.Fatalf("status = %d, want 200, body %q", rr.Code, rr.Body.String())

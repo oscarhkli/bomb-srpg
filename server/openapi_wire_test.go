@@ -267,7 +267,8 @@ func TestOpenAPIValidatorRejects(t *testing.T) {
 type call struct {
 	method    string
 	path      string
-	auth      string
+	cookies   room.HeldTokens
+	bearer    string
 	body      []byte
 	malformed bool
 }
@@ -286,8 +287,9 @@ func (r *openAPIRig) exec(c call, want int) *httptest.ResponseRecorder {
 	if c.body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if c.auth != "" {
-		req.Header.Set("Authorization", c.auth)
+	addTokenCookies(req, c.cookies)
+	if c.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+c.bearer)
 	}
 	rec := httptest.NewRecorder()
 	r.mux.ServeHTTP(rec, req)
@@ -306,6 +308,7 @@ func (r *openAPIRig) validateRequest(c call) {
 	if c.body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	addTokenCookies(req, c.cookies)
 	route, params, err := r.router.FindRoute(req)
 	if err != nil {
 		r.t.Errorf("%s %s: %v", c.method, c.path, err)
@@ -338,8 +341,6 @@ func decodeBody(t *testing.T, raw []byte, v any) {
 	}
 }
 
-func bearer(token string) string { return "Bearer " + token }
-
 func (r *openAPIRig) newRoom() string {
 	r.t.Helper()
 	rec := r.exec(call{method: http.MethodPost, path: "/api/match-rooms"}, http.StatusCreated)
@@ -353,13 +354,11 @@ func (r *openAPIRig) newRoom() string {
 	return "/api/match-rooms/" + res.ID
 }
 
-func (r *openAPIRig) startMatch(room string, cfg api.GameCfg) [2]string {
+func (r *openAPIRig) startMatch(room string, cfg api.GameCfg) room.HeldTokens {
 	r.t.Helper()
 	body := marshalBody(r.t, api.CreateMatchRequest{GameCfg: cfg})
-	raw := r.do(call{method: http.MethodPost, path: room + "/match", body: body}, http.StatusCreated)
-	var res api.CreateMatchResponse
-	decodeBody(r.t, raw, &res)
-	return [2]string(res.PlayerTokens)
+	rec := r.exec(call{method: http.MethodPost, path: room + "/match", body: body}, http.StatusCreated)
+	return tokensFromCookies(rec.Result().Cookies())
 }
 
 type openAPIState struct {
@@ -374,15 +373,14 @@ func (r *openAPIRig) state(room string) openAPIState {
 	return gs
 }
 
-func (r *openAPIRig) resolveActiveTeam(room string, tokens [2]string) {
+func (r *openAPIRig) resolveActiveTeam(room string, tokens room.HeldTokens) {
 	r.t.Helper()
-	token := tokens[r.state(room).ActiveTeam-1]
-	r.do(call{method: http.MethodPost, path: room + "/match/resolve", auth: bearer(token)}, http.StatusOK)
+	r.do(call{method: http.MethodPost, path: room + "/match/resolve", cookies: tokens}, http.StatusOK)
 }
 
-func (r *openAPIRig) submit(room, token string, cmd api.TurnCommand, want int) {
+func (r *openAPIRig) submit(room string, tokens room.HeldTokens, cmd api.TurnCommand, want int) {
 	r.t.Helper()
-	r.do(call{method: http.MethodPost, path: room + "/match/turn-commands", auth: bearer(token), body: marshalBody(r.t, cmd)}, want)
+	r.do(call{method: http.MethodPost, path: room + "/match/turn-commands", cookies: tokens, body: marshalBody(r.t, cmd)}, want)
 }
 
 func (r *openAPIRig) staticCases() {
@@ -411,12 +409,17 @@ func (r *openAPIRig) staticCases() {
 	}
 	for _, tr := range tokenRoutes {
 		path := room + tr.suffix
-		auths := []string{"", bearer("wrong"), "Token abc"}
-		if tr.wrongTeam {
-			auths = append(auths, bearer(tokens[1]))
+		rejected := []call{
+			{},
+			{cookies: wrongTokens},
+			{bearer: tokens[0]},
 		}
-		for _, auth := range auths {
-			r.do(call{method: tr.method, path: path, auth: auth, body: tr.body}, http.StatusUnauthorized)
+		if tr.wrongTeam {
+			rejected = append(rejected, call{cookies: onlyTeam(tokens, 2)})
+		}
+		for _, c := range rejected {
+			c.method, c.path, c.body = tr.method, path, tr.body
+			r.do(c, http.StatusUnauthorized)
 		}
 	}
 
@@ -424,14 +427,14 @@ func (r *openAPIRig) staticCases() {
 	allowedQuery := fmt.Sprintf("?unitId=%d&turnCmdType=move", fighter)
 	notFound := []call{
 		{method: http.MethodPost, path: gone + "/match", body: createBody},
-		{method: http.MethodPost, path: gone + "/rematch", auth: bearer("x")},
-		{method: http.MethodDelete, path: gone + "/match", auth: bearer("x")},
+		{method: http.MethodPost, path: gone + "/rematch", cookies: wrongTokens},
+		{method: http.MethodDelete, path: gone + "/match", cookies: wrongTokens},
 		{method: http.MethodGet, path: gone + "/match/state"},
-		{method: http.MethodPost, path: gone + "/match/turn-commands", auth: bearer("x"), body: move},
-		{method: http.MethodPost, path: gone + "/match/cpu-turn/consume", auth: bearer("x")},
-		{method: http.MethodPost, path: gone + "/match/reset", auth: bearer("x")},
-		{method: http.MethodPost, path: gone + "/match/resolve", auth: bearer("x")},
-		{method: http.MethodPost, path: gone + "/match/surrender", auth: bearer("x"), body: surrender},
+		{method: http.MethodPost, path: gone + "/match/turn-commands", cookies: wrongTokens, body: move},
+		{method: http.MethodPost, path: gone + "/match/cpu-turn/consume", cookies: wrongTokens},
+		{method: http.MethodPost, path: gone + "/match/reset", cookies: wrongTokens},
+		{method: http.MethodPost, path: gone + "/match/resolve", cookies: wrongTokens},
+		{method: http.MethodPost, path: gone + "/match/surrender", cookies: wrongTokens, body: surrender},
 		{method: http.MethodGet, path: gone + "/match/config"},
 		{method: http.MethodGet, path: gone + "/match/allowed-tiles" + allowedQuery},
 	}
@@ -446,11 +449,11 @@ func (r *openAPIRig) staticCases() {
 		{method: http.MethodPost, path: empty + "/match", body: marshalBody(t, api.CreateMatchRequest{GameCfg: unknownArchetype})},
 		{method: http.MethodPost, path: empty + "/match", body: []byte("{"), malformed: true},
 		{method: http.MethodPost, path: empty + "/match", body: marshalBody(t, api.CreateMatchRequest{GameCfg: api.GameCfg{StagePreset: "Nope", P1Slots: []api.TeamSlot{}, P2Slots: []api.TeamSlot{}}})},
-		{method: http.MethodPost, path: room + "/match/turn-commands", auth: bearer(tokens[0]), body: []byte("{"), malformed: true},
-		{method: http.MethodPost, path: room + "/match/turn-commands", auth: bearer(tokens[0]), body: marshalBody(t, wireMoveCmd(0, 2, 8))},
-		{method: http.MethodPost, path: room + "/match/turn-commands", auth: bearer(tokens[0]), body: marshalBody(t, wireMoveCmd(engine.NewUnitID(3, 1), 2, 8))},
-		{method: http.MethodPost, path: room + "/match/surrender", auth: bearer(tokens[0]), body: []byte("{"), malformed: true},
-		{method: http.MethodPost, path: room + "/match/surrender", auth: bearer(tokens[0]), body: []byte(`{"teamId":3}`)},
+		{method: http.MethodPost, path: room + "/match/turn-commands", cookies: tokens, body: []byte("{"), malformed: true},
+		{method: http.MethodPost, path: room + "/match/turn-commands", cookies: tokens, body: marshalBody(t, wireMoveCmd(0, 2, 8))},
+		{method: http.MethodPost, path: room + "/match/turn-commands", cookies: tokens, body: marshalBody(t, wireMoveCmd(engine.NewUnitID(3, 1), 2, 8))},
+		{method: http.MethodPost, path: room + "/match/surrender", cookies: tokens, body: []byte("{"), malformed: true},
+		{method: http.MethodPost, path: room + "/match/surrender", cookies: tokens, body: []byte(`{"teamId":3}`)},
 		{method: http.MethodGet, path: room + "/match/allowed-tiles?turnCmdType=move", malformed: true},
 		{method: http.MethodGet, path: room + "/match/allowed-tiles?unitId=abc&turnCmdType=move", malformed: true},
 	}
@@ -460,8 +463,8 @@ func (r *openAPIRig) staticCases() {
 
 	conflicts := []call{
 		{method: http.MethodPost, path: room + "/match", body: createBody},
-		{method: http.MethodPost, path: room + "/match/turn-commands", auth: bearer(tokens[0]), body: marshalBody(t, wireMoveCmd(fighter, 0, 0))},
-		{method: http.MethodDelete, path: room + "/match", auth: bearer(tokens[0])},
+		{method: http.MethodPost, path: room + "/match/turn-commands", cookies: tokens, body: marshalBody(t, wireMoveCmd(fighter, 0, 0))},
+		{method: http.MethodDelete, path: room + "/match", cookies: tokens},
 		{method: http.MethodGet, path: room + "/match/allowed-tiles?unitId=200&turnCmdType=move"},
 		{method: http.MethodGet, path: room + "/match/allowed-tiles?unitId=17&turnCmdType=nope", malformed: true},
 	}
@@ -486,17 +489,17 @@ func (r *openAPIRig) lifecycle() {
 
 	r.do(call{method: http.MethodGet, path: room + "/match/config"}, http.StatusOK)
 	r.do(call{method: http.MethodGet, path: fmt.Sprintf("%s/match/allowed-tiles?unitId=%d&turnCmdType=move", room, fighter)}, http.StatusOK)
-	r.do(call{method: http.MethodPost, path: room + "/rematch", auth: bearer(tokens[0])}, http.StatusCreated)
+	r.do(call{method: http.MethodPost, path: room + "/rematch", cookies: tokens}, http.StatusCreated)
 
-	r.submit(room, tokens[0], wireMoveCmd(fighter, 2, 8), http.StatusOK)
-	r.submit(room, tokens[0], wireMoveCmd(fighter, 3, 8), http.StatusConflict)
-	r.do(call{method: http.MethodPost, path: room + "/match/reset", auth: bearer(tokens[0])}, http.StatusNoContent)
-	r.submit(room, tokens[0], wireMoveCmd(fighter, 2, 8), http.StatusOK)
+	r.submit(room, tokens, wireMoveCmd(fighter, 2, 8), http.StatusOK)
+	r.submit(room, tokens, wireMoveCmd(fighter, 3, 8), http.StatusConflict)
+	r.do(call{method: http.MethodPost, path: room + "/match/reset", cookies: tokens}, http.StatusNoContent)
+	r.submit(room, tokens, wireMoveCmd(fighter, 2, 8), http.StatusOK)
 	r.resolveActiveTeam(room, tokens)
 	r.resolveActiveTeam(room, tokens)
 
-	r.submit(room, tokens[0], wireMoveCmd(fighter, 2, 6), http.StatusOK)
-	r.submit(room, tokens[0], wirePlaceBombCmd(fighter, 2, 5), http.StatusOK)
+	r.submit(room, tokens, wireMoveCmd(fighter, 2, 6), http.StatusOK)
+	r.submit(room, tokens, wirePlaceBombCmd(fighter, 2, 5), http.StatusOK)
 	if len(r.state(room).Bombs) == 0 {
 		t.Error("bombs is empty after a bomb was placed")
 	}
@@ -504,16 +507,16 @@ func (r *openAPIRig) lifecycle() {
 	for range 3 {
 		r.resolveActiveTeam(room, tokens)
 	}
-	r.do(call{method: http.MethodDelete, path: room + "/match", auth: bearer(tokens[0])}, http.StatusConflict)
+	r.do(call{method: http.MethodDelete, path: room + "/match", cookies: tokens}, http.StatusConflict)
 	r.resolveActiveTeam(room, tokens)
 
-	r.do(call{method: http.MethodPost, path: room + "/match/surrender", auth: bearer(tokens[1]), body: []byte(`{"teamId":2}`)}, http.StatusOK)
-	r.do(call{method: http.MethodDelete, path: room + "/match", auth: bearer(tokens[0])}, http.StatusNoContent)
+	r.do(call{method: http.MethodPost, path: room + "/match/surrender", cookies: onlyTeam(tokens, 2), body: []byte(`{"teamId":2}`)}, http.StatusOK)
+	r.do(call{method: http.MethodDelete, path: room + "/match", cookies: tokens}, http.StatusNoContent)
 	for _, suffix := range []string{"/match/state", "/match/config", fmt.Sprintf("/match/allowed-tiles?unitId=%d&turnCmdType=move", fighter)} {
 		r.do(call{method: http.MethodGet, path: room + suffix}, http.StatusNotFound)
 	}
-	r.do(call{method: http.MethodDelete, path: room + "/match", auth: bearer(tokens[0])}, http.StatusNoContent)
-	r.do(call{method: http.MethodPost, path: room + "/rematch", auth: bearer(tokens[0])}, http.StatusCreated)
+	r.do(call{method: http.MethodDelete, path: room + "/match", cookies: tokens}, http.StatusNoContent)
+	r.do(call{method: http.MethodPost, path: room + "/rematch", cookies: tokens}, http.StatusCreated)
 	r.state(room)
 }
 
@@ -525,12 +528,12 @@ func (r *openAPIRig) pray() {
 	cfg.P1Slots = append(cfg.P1Slots, api.TeamSlot{Archetype: "Cleric", Role: api.Normal})
 	tokens := r.startMatch(room, cfg)
 
-	r.submit(room, tokens[0], wirePlaceBombCmd(engine.NewUnitID(1, 0), 2, 8), http.StatusOK)
+	r.submit(room, tokens, wirePlaceBombCmd(engine.NewUnitID(1, 0), 2, 8), http.StatusOK)
 	var cmd api.TurnCommand
 	if err := cmd.FromPrayCommand(api.PrayCommand{Type: api.PrayCommandTypePray, UnitID: int(engine.NewUnitID(1, 2)), Target: api.Coordinate{X: 2, Y: 8}}); err != nil {
 		t.Fatal(err)
 	}
-	r.submit(room, tokens[0], cmd, http.StatusOK)
+	r.submit(room, tokens, cmd, http.StatusOK)
 }
 
 func (r *openAPIRig) vsCPU() {
@@ -548,9 +551,9 @@ func (r *openAPIRig) vsCPU() {
 	cfg := validWireGameCfg()
 	cfg.VsCPU = true
 	tokens := r.startMatch(room, cfg)
-	r.do(call{method: http.MethodPost, path: room + "/match/resolve", auth: bearer(tokens[0])}, http.StatusOK)
+	r.do(call{method: http.MethodPost, path: room + "/match/resolve", cookies: tokens}, http.StatusOK)
 
-	consume := call{method: http.MethodPost, path: room + "/match/cpu-turn/consume", auth: bearer(tokens[0])}
+	consume := call{method: http.MethodPost, path: room + "/match/cpu-turn/consume", cookies: tokens}
 	var status struct {
 		TurnPhase string `json:"turnPhase"`
 	}
@@ -561,9 +564,9 @@ func (r *openAPIRig) vsCPU() {
 	if got := phase(); got != "TurnPhasePlanning" {
 		t.Errorf("first consume phase = %q, want TurnPhasePlanning", got)
 	}
-	r.submit(room, tokens[1], wireMoveCmd(cpuUnit, 5, 1), http.StatusConflict)
-	r.do(call{method: http.MethodPost, path: room + "/match/reset", auth: bearer(tokens[1])}, http.StatusConflict)
-	r.do(call{method: http.MethodPost, path: room + "/match/resolve", auth: bearer(tokens[1])}, http.StatusConflict)
+	r.submit(room, onlyTeam(tokens, 2), wireMoveCmd(cpuUnit, 5, 1), http.StatusConflict)
+	r.do(call{method: http.MethodPost, path: room + "/match/reset", cookies: onlyTeam(tokens, 2)}, http.StatusConflict)
+	r.do(call{method: http.MethodPost, path: room + "/match/resolve", cookies: onlyTeam(tokens, 2)}, http.StatusConflict)
 
 	hold.runOutsideRoomLock()
 	if got := phase(); got != "TurnPhaseReady" {
@@ -746,14 +749,6 @@ func (r *openAPIRig) assertGuards() {
 	created := post.Responses.Value("201")
 	if created == nil || created.Value.Headers["Location"] == nil || !created.Value.Headers["Location"].Value.Required {
 		t.Error("POST /api/match-rooms 201 must declare the Location header as required")
-	}
-
-	tokens := r.doc.Components.Schemas["CreateMatchResponse"].Value.Properties["playerTokens"].Value
-	if tokens.MinItems != 2 {
-		t.Errorf("CreateMatchResponse.playerTokens minItems = %d, want 2", tokens.MinItems)
-	}
-	if tokens.MaxItems == nil || *tokens.MaxItems != 2 {
-		t.Error("CreateMatchResponse.playerTokens maxItems must be 2")
 	}
 }
 

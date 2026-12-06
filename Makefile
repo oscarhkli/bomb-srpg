@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := test
-.PHONY: fmt vet test test-race bench lint test-package-lint error-text-lint shell-lint pre-push install-hooks coverage build-server run-server web-dev web-format web-typecheck web-test web-lint web-build web-e2e image-smoke web-coverage gen gen-check
+.PHONY: fmt vet test test-race bench lint test-package-lint error-text-lint deps-lint shell-lint pre-push install-hooks coverage build-server run-server web-dev web-format web-typecheck web-test web-lint web-build web-e2e image-smoke web-coverage gen gen-check
 
 fmt:
 	go fmt ./...
@@ -16,7 +16,7 @@ test-race: vet
 bench: vet
 	go test -run '^$$' -bench=. -benchmem -count=3 ./cmd/srpg-web/... ./cpu/... ./engine/... ./room/... ./server/...
 
-lint: test-package-lint error-text-lint
+lint: test-package-lint error-text-lint deps-lint
 	golangci-lint run ./cmd/... ./cpu/... ./engine/... ./room/... ./server/...
 
 test-package-lint:
@@ -24,6 +24,12 @@ test-package-lint:
 
 error-text-lint:
 	@if git grep --untracked -nE '\.Error\(\) *(==|!=)|strings\.Contains\([^)]*\.Error\(\)' -- '*.go' ':!cpu/decisions.go' ':!cpu/decisions_test.go' ':!engine/game_test.go' ':!server/openapi_wire_test.go'; then echo 'match errors with errors.Is or errors.As, not their text'; exit 1; fi
+
+deps-lint:
+	@got=$$({ go mod edit -json | jq -r '[.Tool[]?.Path]|sort|.[]'; jq -r '.dependencies,.devDependencies|keys[]' web/package.json; }); \
+	added=$$(printf '%s\n' "$$got" | grep -vxF -f deps.allow | tr '\n' ' '); \
+	removed=$$(printf '%s\n' "$$got" | grep -vxF -f - deps.allow | tr '\n' ' '); \
+	if [ -n "$$added$$removed" ]; then echo "tools and npm packages differ from deps.allow (added: $$added removed: $$removed): a new dependency needs the human's approval, stdlib first; edit deps.allow for a tool or npm package, or the .golangci.yml depguard modules list for a Go import"; exit 1; fi
 
 shell-lint:
 	shellcheck scripts/*.sh
@@ -41,7 +47,7 @@ build-server: vet
 	go build -o bin/srpg-web ./cmd/srpg-web
 
 run-server: build-server
-	./bin/srpg-web
+	INSECURE_COOKIES=1 ./bin/srpg-web
 
 web/node_modules: web/package-lock.json
 	cd web && npm ci

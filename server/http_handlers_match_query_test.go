@@ -2,6 +2,7 @@ package server
 
 import (
 	"bomb-srpg/engine"
+	"bomb-srpg/room"
 	"bomb-srpg/server/api"
 	"cmp"
 	"encoding/json/jsontext"
@@ -26,7 +27,7 @@ func TestHandleGetMatchState(t *testing.T) {
 		}
 		mustCreateMatch(t, s, roomID, gameCfg)
 
-		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", "")
+		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -69,7 +70,7 @@ func TestHandleGetMatchState(t *testing.T) {
 
 		getState := func() api.GameState {
 			t.Helper()
-			rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", "")
+			rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{})
 			var state api.GameState
 			if err := json.UnmarshalRead(rr.Body, &state); err != nil {
 				t.Fatalf("Failed to decode state: %v", err)
@@ -105,7 +106,7 @@ func TestHandleGetMatchState(t *testing.T) {
 			t.Errorf("second GET turnStartEvents = %+v, want %+v", got, firstEvents)
 		}
 
-		if _, _, err := mustRoom(t, s, roomID).Resolve(tokens[0]); err != nil {
+		if _, _, err := mustRoom(t, s, roomID).Resolve(tokens); err != nil {
 			t.Fatalf("ResolveTurn() error = %v", err)
 		}
 		nextEvents := getState().TurnStartEvents
@@ -130,7 +131,7 @@ func TestHandleGetMatchState(t *testing.T) {
 		roomID, _, _, h := createSuddenDeathRoom(t)
 		turnStartEvents := func() string {
 			t.Helper()
-			rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", "")
+			rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{})
 			var raw struct {
 				TurnStartEvents jsontext.Value `json:"turnStartEvents"`
 			}
@@ -179,7 +180,7 @@ func TestHandleGetMatchConfig(t *testing.T) {
 		}
 		mustCreateMatch(t, s, roomID, gameCfg)
 
-		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/config", "", "")
+		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/config", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -241,7 +242,7 @@ func TestHandleGetAllowedTiles(t *testing.T) {
 		}
 		mustCreateMatch(t, s, roomID, gameCfg)
 
-		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=16&turnCmdType=placeBomb", "", "")
+		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=16&turnCmdType=placeBomb", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -279,7 +280,7 @@ func TestHandleGetAllowedTiles(t *testing.T) {
 		roomID, s, h := newTestRoom(t, arrangedMatch(softBlocksAt(engine.Coordinate{X: 5, Y: 8}, engine.Coordinate{X: 4, Y: 7})))
 		mustCreateMatch(t, s, roomID, validGameCfg())
 
-		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=16&turnCmdType=move", "", "")
+		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=16&turnCmdType=move", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)

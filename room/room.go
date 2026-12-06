@@ -42,7 +42,7 @@ type Room struct {
 	lastActivity time.Time
 	cpu          cpuTurn
 	cpuSeed      uint64
-	tokens       [2]string
+	tokens       HeldTokens
 	log          *slog.Logger
 	deps         Deps
 }
@@ -70,21 +70,23 @@ func randomHex(byteLength int) string {
 
 const tokenBytes = 16
 
-func generatePlayerTokens() [2]string {
-	return [2]string{randomHex(tokenBytes), randomHex(tokenBytes)}
+type HeldTokens [2]string
+
+func generatePlayerTokens() HeldTokens {
+	return HeldTokens{randomHex(tokenBytes), randomHex(tokenBytes)}
 }
 
-func matchToken(a, b string) bool {
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+func matchToken(held, stored string) bool {
+	return held != "" && subtle.ConstantTimeCompare([]byte(held), []byte(stored)) == 1
 }
 
-func (r *Room) validatePlayerTokenLocked(teamID engine.Team, token string) error {
+func (r *Room) validatePlayerTokenLocked(teamID engine.Team, held HeldTokens) error {
 	idx := int(teamID - engine.Team1)
 	if idx < 0 || idx >= len(r.tokens) {
 		return ErrInvalidConfig
 	}
 
-	if !matchToken(r.tokens[idx], token) {
+	if !matchToken(held[idx], r.tokens[idx]) {
 		return ErrInvalidToken
 	}
 	return nil
@@ -97,11 +99,13 @@ func (r *Room) rejectDuringCPUTurnLocked() error {
 	return nil
 }
 
-func (r *Room) validateAnyMatchPlayerTokenLocked(token string) error {
-	if !slices.ContainsFunc(r.tokens[:], func(t string) bool { return matchToken(t, token) }) {
-		return ErrInvalidToken
+func (r *Room) validateAnyMatchPlayerTokenLocked(held HeldTokens) error {
+	for i := range r.tokens {
+		if matchToken(held[i], r.tokens[i]) {
+			return nil
+		}
 	}
-	return nil
+	return ErrInvalidToken
 }
 
 func (r *Room) buildMatchLocked(cfg engine.GameCfg) (*engine.Match, error) {
@@ -127,7 +131,7 @@ func (r *Room) setMatchLocked(match *engine.Match) {
 	}
 }
 
-func (r *Room) Start(cfg engine.GameCfg) ([2]string, error) {
+func (r *Room) Start(cfg engine.GameCfg) (HeldTokens, error) {
 	cfg.P1Slots = slices.Clone(cfg.P1Slots)
 	cfg.P2Slots = slices.Clone(cfg.P2Slots)
 
@@ -136,12 +140,12 @@ func (r *Room) Start(cfg engine.GameCfg) ([2]string, error) {
 
 	if r.match != nil {
 		r.log.Warn("match already exists")
-		return [2]string{}, fmt.Errorf("%w: roomID=%s", ErrMatchExists, r.id)
+		return HeldTokens{}, fmt.Errorf("%w: roomID=%s", ErrMatchExists, r.id)
 	}
 
 	match, err := r.buildMatchLocked(cfg)
 	if err != nil {
-		return [2]string{}, err
+		return HeldTokens{}, err
 	}
 
 	tokens := generatePlayerTokens()
@@ -154,22 +158,17 @@ func (r *Room) Start(cfg engine.GameCfg) ([2]string, error) {
 	return tokens, nil
 }
 
-func (r *Room) Rematch(token string) ([2]string, error) {
+func (r *Room) Rematch(held HeldTokens) (HeldTokens, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if err := r.validateAnyMatchPlayerTokenLocked(token); err != nil {
-		return [2]string{}, err
-	}
-
-	if r.cfg == nil {
-		r.log.Warn("previous match not found")
-		return [2]string{}, fmt.Errorf("%w: roomID=%s", ErrMatchNotFound, r.id)
+	if err := r.validateAnyMatchPlayerTokenLocked(held); err != nil {
+		return HeldTokens{}, err
 	}
 
 	match, err := r.buildMatchLocked(*r.cfg)
 	if err != nil {
-		return [2]string{}, err
+		return HeldTokens{}, err
 	}
 
 	r.setMatchLocked(match)
@@ -178,11 +177,11 @@ func (r *Room) Rematch(token string) ([2]string, error) {
 	return r.tokens, nil
 }
 
-func (r *Room) Delete(token string) error {
+func (r *Room) Delete(held HeldTokens) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if err := r.validateAnyMatchPlayerTokenLocked(token); err != nil {
+	if err := r.validateAnyMatchPlayerTokenLocked(held); err != nil {
 		return err
 	}
 
@@ -225,14 +224,14 @@ const (
 
 func activeTeam(match *engine.Match) engine.Team { return match.WorkingState.ActiveTeam }
 
-func (r *Room) command(token string, teamOf func(*engine.Match) engine.Team, policy cpuPolicy, f func(*engine.Match) error) error {
+func (r *Room) command(held HeldTokens, teamOf func(*engine.Match) engine.Team, policy cpuPolicy, f func(*engine.Match) error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	if r.match == nil {
 		return r.matchNotFound()
 	}
-	if err := r.validatePlayerTokenLocked(teamOf(r.match), token); err != nil {
+	if err := r.validatePlayerTokenLocked(teamOf(r.match), held); err != nil {
 		return err
 	}
 	if policy == rejectInCPUTurn {
@@ -281,10 +280,10 @@ func (r *Room) AllowedTiles(unitID engine.UnitID, turnCmdType engine.TurnCmdType
 	return tiles, err
 }
 
-func (r *Room) Submit(cmd engine.TurnCommand, token string) ([]engine.GameEvent, error) {
+func (r *Room) Submit(cmd engine.TurnCommand, held HeldTokens) ([]engine.GameEvent, error) {
 	teamID, _ := cmd.Actor().Decode()
 	var gameEvents []engine.GameEvent
-	err := r.command(token, func(*engine.Match) engine.Team { return teamID }, rejectInCPUTurn, func(match *engine.Match) error {
+	err := r.command(held, func(*engine.Match) engine.Team { return teamID }, rejectInCPUTurn, func(match *engine.Match) error {
 		events, err := match.ApplyTurnCommand(cmd)
 		if err != nil {
 			r.log.Error("invalid turn command", "turnCommand", cmd, "error", err)
@@ -296,28 +295,28 @@ func (r *Room) Submit(cmd engine.TurnCommand, token string) ([]engine.GameEvent,
 	return gameEvents, err
 }
 
-func (r *Room) Reset(token string) error {
-	return r.command(token, activeTeam, rejectInCPUTurn, func(match *engine.Match) error {
+func (r *Room) Reset(held HeldTokens) error {
+	return r.command(held, activeTeam, rejectInCPUTurn, func(match *engine.Match) error {
 		match.ResetTurn()
 		return nil
 	})
 }
 
-func (r *Room) Resolve(token string) (plan, resolved []engine.GameEvent, err error) {
-	err = r.command(token, activeTeam, rejectInCPUTurn, func(match *engine.Match) error {
+func (r *Room) Resolve(held HeldTokens) (plan, resolved []engine.GameEvent, err error) {
+	err = r.command(held, activeTeam, rejectInCPUTurn, func(match *engine.Match) error {
 		plan, resolved = match.ResolveTurn()
 		return nil
 	})
 	return plan, resolved, err
 }
 
-func (r *Room) Surrender(teamID engine.Team, token string) ([]engine.GameEvent, error) {
+func (r *Room) Surrender(teamID engine.Team, held HeldTokens) ([]engine.GameEvent, error) {
 	if teamID != engine.Team1 && teamID != engine.Team2 {
 		return nil, fmt.Errorf("%w: team must be 1 or 2", ErrInvalidConfig)
 	}
 
 	var gameEvents []engine.GameEvent
-	err := r.command(token, func(*engine.Match) engine.Team { return teamID }, allowInCPUTurn, func(match *engine.Match) error {
+	err := r.command(held, func(*engine.Match) engine.Team { return teamID }, allowInCPUTurn, func(match *engine.Match) error {
 		gameEvents = match.Surrender(teamID)
 		return nil
 	})

@@ -22,7 +22,7 @@ func TestHandleSubmitTurnCommand(t *testing.T) {
 		newPos := engine.Coordinate{X: 4, Y: 7}
 		jsonBody, _ := json.Marshal(wireMoveCmd(unitID, newPos.X, newPos.Y))
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", string(jsonBody), playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", string(jsonBody), playerTokens)
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -60,7 +60,7 @@ func TestHandleSubmitTurnCommand(t *testing.T) {
 		newPos := engine.Coordinate{X: 4, Y: 777}
 		jsonBody, _ := json.Marshal(wireMoveCmd(unitID, newPos.X, newPos.Y))
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", string(jsonBody), playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", string(jsonBody), playerTokens)
 
 		if status := rr.Code; status != http.StatusConflict {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusConflict)
@@ -73,7 +73,7 @@ func TestHandleSubmitTurnCommand(t *testing.T) {
 	t.Run("Failure: invalid JSON format", func(t *testing.T) {
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", "{invalid json", playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", "{invalid json", playerTokens)
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -87,7 +87,7 @@ func TestHandleSubmitTurnCommand(t *testing.T) {
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 
 		body := `{"type":"move","unitId":300,"target":{"x":4,"y":7}}`
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", body, playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/turn-commands", body, playerTokens)
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -113,7 +113,7 @@ func TestHandleSubmitTurnCommand(t *testing.T) {
 			func() *http.Request {
 				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/match/turn-commands", strings.NewReader(string(jsonBody)))
 				req.Header.Set("Content-Type", "application/json")
-				req.Header.Set("Authorization", "Bearer "+playerTokens[0])
+				addTokenCookies(req, playerTokens)
 				return req
 			}, http.StatusOK)
 	})
@@ -160,7 +160,7 @@ func TestSubmitTurnCommandDecoding(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			roomID, playerTokens, _, h := createTestRoomWithMatch(t)
-			header := bearerHeader(playerTokens[0])
+			header := cookieHeader(playerTokens)
 			if tt.noToken {
 				header = nil
 			}
@@ -177,7 +177,7 @@ func TestSubmitTurnCommandDecoding(t *testing.T) {
 	}
 }
 
-func createSuddenDeathRoom(t *testing.T, opts ...Option) (string, [2]string, *ServerStateManager, *Handler) {
+func createSuddenDeathRoom(t *testing.T, opts ...Option) (string, room.HeldTokens, *ServerStateManager, *Handler) {
 	t.Helper()
 	roomID, s, h := newTestRoom(t, opts...)
 	gameCfg := validGameCfg()
@@ -191,17 +191,17 @@ func createSuddenDeathRoom(t *testing.T, opts ...Option) (string, [2]string, *Se
 func TestHandleConsumeCPUTurn(t *testing.T) {
 	cpuUnitID := engine.NewUnitID(2, 0)
 
-	consume := func(t *testing.T, h *Handler, roomID, token string) *httptest.ResponseRecorder {
+	consume := func(t *testing.T, h *Handler, roomID string, token room.HeldTokens) *httptest.ResponseRecorder {
 		t.Helper()
 		return doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/cpu-turn/consume", "", token)
 	}
 
-	readyCPUTurn := func(t *testing.T) (string, [2]string, *Handler) {
+	readyCPUTurn := func(t *testing.T) (string, room.HeldTokens, *Handler) {
 		t.Helper()
 		decider := &recordingDecider{plan: moveThenBombPlan(t, cpuUnitID, engine.Coordinate{X: 4, Y: 1})}
 		held := holdCPUTurn(t)
 		roomID, tokens, _, h := newCPUTurnHandlerRoom(t, WithDecider(decider.decide), WithSpawner(held.spawn))
-		consume(t, h, roomID, tokens[0])
+		consume(t, h, roomID, tokens)
 		held.runOutsideRoomLock()
 		return roomID, tokens, h
 	}
@@ -209,7 +209,7 @@ func TestHandleConsumeCPUTurn(t *testing.T) {
 	t.Run("Success: TurnPhaseReady returns and clears pending events", func(t *testing.T) {
 		roomID, playerTokens, h := readyCPUTurn(t)
 
-		rr := consume(t, h, roomID, playerTokens[0])
+		rr := consume(t, h, roomID, playerTokens)
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -233,7 +233,7 @@ func TestHandleConsumeCPUTurn(t *testing.T) {
 		}
 
 		var again api.CPUTurnResponse
-		if err := json.UnmarshalRead(consume(t, h, roomID, playerTokens[0]).Body, &again); err != nil {
+		if err := json.UnmarshalRead(consume(t, h, roomID, playerTokens).Body, &again); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
 		}
 		if got, want := string(again.TurnPhase), room.TurnPhaseIdle.String(); got != want {
@@ -246,9 +246,9 @@ func TestHandleConsumeCPUTurn(t *testing.T) {
 
 	t.Run("Success: TurnPhasePlanning leaves state untouched", func(t *testing.T) {
 		roomID, playerTokens, _, h := newCPUTurnHandlerRoom(t, WithSpawner(holdCPUTurn(t).spawn))
-		consume(t, h, roomID, playerTokens[0])
+		consume(t, h, roomID, playerTokens)
 
-		rr := consume(t, h, roomID, playerTokens[0])
+		rr := consume(t, h, roomID, playerTokens)
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -285,7 +285,7 @@ func TestHandleConsumeCPUTurn(t *testing.T) {
 	t.Run("Success: either player's token is accepted", func(t *testing.T) {
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 
-		rr := consume(t, h, roomID, playerTokens[1])
+		rr := consume(t, h, roomID, onlyTeam(playerTokens, 2))
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -311,7 +311,7 @@ func TestHandleConsumeCPUTurn(t *testing.T) {
 			func() *http.Request {
 				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/match/cpu-turn/consume", nil)
 				req.Header.Set("Content-Type", "application/json")
-				req.Header.Set("Authorization", "Bearer "+playerTokens[0])
+				addTokenCookies(req, playerTokens)
 				return req
 			}, http.StatusOK)
 	})
@@ -319,11 +319,11 @@ func TestHandleConsumeCPUTurn(t *testing.T) {
 
 func TestHandleResolveTurn_DuringCPUTurn(t *testing.T) {
 	roomID, playerTokens, s, h := newCPUTurnHandlerRoom(t, WithSpawner(holdCPUTurn(t).spawn))
-	if _, err := mustRoom(t, s, roomID).ConsumeCPUTurn(playerTokens[0]); err != nil {
+	if _, err := mustRoom(t, s, roomID).ConsumeCPUTurn(playerTokens); err != nil {
 		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
 
-	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", playerTokens[1])
+	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", onlyTeam(playerTokens, 2))
 
 	if got, want := rr.Code, http.StatusConflict; got != want {
 		t.Errorf("Handler returned wrong status code: got %v want %v", got, want)
@@ -338,7 +338,7 @@ func TestHandleResetTurn(t *testing.T) {
 			t.Fatal("arranged unit has not moved")
 		}
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", playerTokens)
 
 		if got, want := rr.Code, http.StatusNoContent; got != want {
 			t.Errorf("Handler returned wrong status code: got %v want %v", got, want)
@@ -363,7 +363,7 @@ func TestHandleResetTurn(t *testing.T) {
 
 		getState := func() api.GameState {
 			t.Helper()
-			rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", "")
+			rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{})
 			var state api.GameState
 			if err := json.UnmarshalRead(rr.Body, &state); err != nil {
 				t.Fatalf("Failed to decode state: %v", err)
@@ -383,7 +383,7 @@ func TestHandleResetTurn(t *testing.T) {
 		if !mustMatchState(t, s, roomID).Units[unitID].HasMoved {
 			t.Fatal("arranged unit has not moved")
 		}
-		doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", playerTokens[0])
+		doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", playerTokens)
 
 		if mustMatchState(t, s, roomID).Units[unitID].HasMoved {
 			t.Fatal("reset did not discard the planned action")
@@ -409,7 +409,7 @@ func TestHandleResolveTurn(t *testing.T) {
 		unitID := engine.NewUnitID(1, 0)
 		roomID, playerTokens, s, h := createTestRoomWithMatch(t, arrangedMatch(bombAboutToExplode(unitID)))
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", playerTokens)
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -451,7 +451,7 @@ func TestHandleResolveTurn(t *testing.T) {
 			func() *http.Request {
 				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/match/resolve", nil)
 				req.Header.Set("Content-Type", "application/json")
-				req.Header.Set("Authorization", "Bearer "+playerTokens[0])
+				addTokenCookies(req, playerTokens)
 				return req
 			}, http.StatusOK)
 	})
@@ -460,7 +460,7 @@ func TestHandleResolveTurn(t *testing.T) {
 		unitID := engine.NewUnitID(1, 0)
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t, arrangedMatch(unitWithHP(unitID, 2), bombAboutToExplode(unitID)))
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", playerTokens)
 
 		var raw struct {
 			ResolveTurnGameEvents []map[string]any `json:"resolveTurnGameEvents"`
@@ -488,7 +488,7 @@ func TestHandleResolveTurn(t *testing.T) {
 		roomID, s, h := newTestRoom(t, arrangedMatch(bombBesideSoftBlock(engine.Coordinate{X: 0, Y: 5})))
 		tokens := mustCreateMatch(t, s, roomID, dividedGameCfg())
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", tokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", tokens)
 
 		var raw struct {
 			ResolveTurnGameEvents []map[string]any `json:"resolveTurnGameEvents"`
@@ -511,7 +511,7 @@ func TestHandleSurrender(t *testing.T) {
 		roomID, playerTokens, s, h := createTestRoomWithMatch(t)
 
 		jsonBody, _ := json.Marshal(api.SurrenderRequest{TeamID: 1})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", string(jsonBody), playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", string(jsonBody), playerTokens)
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -542,7 +542,7 @@ func TestHandleSurrender(t *testing.T) {
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 
 		jsonBody, _ := json.Marshal(api.SurrenderRequest{TeamID: 3})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", string(jsonBody), playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", string(jsonBody), playerTokens)
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -556,7 +556,7 @@ func TestHandleSurrender(t *testing.T) {
 		h := NewHandler(NewServerStateManager())
 
 		jsonBody, _ := json.Marshal(api.SurrenderRequest{TeamID: 3})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/NONEXISTENT/match/surrender", string(jsonBody), "dummy-token")
+		rr := doRequest(t, h, "POST", "/api/match-rooms/NONEXISTENT/match/surrender", string(jsonBody), wrongTokens)
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -570,7 +570,7 @@ func TestHandleSurrender(t *testing.T) {
 		h := NewHandler(NewServerStateManager())
 
 		jsonBody, _ := json.Marshal(api.SurrenderRequest{TeamID: 3})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/NONEXISTENT/match/surrender", string(jsonBody), "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms/NONEXISTENT/match/surrender", string(jsonBody), room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusUnauthorized {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusUnauthorized)
@@ -583,7 +583,7 @@ func TestHandleSurrender(t *testing.T) {
 	t.Run("Failure: invalid JSON format", func(t *testing.T) {
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", "{invalid json}", playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", "{invalid json}", playerTokens)
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -607,7 +607,7 @@ func TestHandleSurrender(t *testing.T) {
 				jsonBody, _ := json.Marshal(api.SurrenderRequest{TeamID: 1})
 				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/match/surrender", strings.NewReader(string(jsonBody)))
 				req.Header.Set("Content-Type", "application/json")
-				req.Header.Set("Authorization", "Bearer "+playerTokens[0])
+				addTokenCookies(req, playerTokens)
 				return req
 			}, http.StatusOK)
 	})
@@ -619,17 +619,17 @@ func TestSurrenderCheckOrder(t *testing.T) {
 		name       string
 		room       string
 		body       string
-		header     func(tokens [2]string) http.Header
+		header     func(tokens room.HeldTokens) http.Header
 		wantStatus int
 		wantMsg    string
 	}{
-		{"malformed body wins over the token and the room", "", `{`, func(tokens [2]string) http.Header { return bearerHeader(tokens[1]) }, http.StatusBadRequest, "Invalid surrenderRequest format"},
-		{"other team's token", "", `{"teamId":1}`, func(tokens [2]string) http.Header { return bearerHeader(tokens[1]) }, http.StatusUnauthorized, "invalid player token"},
-		{"no token", "", `{"teamId":1}`, func([2]string) http.Header { return nil }, http.StatusUnauthorized, "invalid player token"},
-		{"bad team without Authorization", "", `{"teamId":3}`, func([2]string) http.Header { return nil }, http.StatusUnauthorized, "invalid player token"},
-		{"bad team with a non-Bearer header", "", `{"teamId":3}`, func([2]string) http.Header { return http.Header{"Authorization": {"Token abc"}} }, http.StatusUnauthorized, "invalid player token"},
-		{"bad team with a valid token", "", `{"teamId":3}`, func(tokens [2]string) http.Header { return bearerHeader(tokens[0]) }, http.StatusBadRequest, "team must be 1 or 2"},
-		{"bad team in a nonexistent room", "NONEXISTENT", `{"teamId":3}`, func(tokens [2]string) http.Header { return bearerHeader(tokens[0]) }, http.StatusBadRequest, "team must be 1 or 2"},
+		{"malformed body wins over the token and the room", "", `{`, func(tokens room.HeldTokens) http.Header { return cookieHeader(onlyTeam(tokens, 2)) }, http.StatusBadRequest, "Invalid surrenderRequest format"},
+		{"other team's token", "", `{"teamId":1}`, func(tokens room.HeldTokens) http.Header { return cookieHeader(onlyTeam(tokens, 2)) }, http.StatusUnauthorized, "invalid player token"},
+		{"no token", "", `{"teamId":1}`, func(room.HeldTokens) http.Header { return nil }, http.StatusUnauthorized, "invalid player token"},
+		{"bad team without cookies", "", `{"teamId":3}`, func(room.HeldTokens) http.Header { return nil }, http.StatusUnauthorized, "invalid player token"},
+		{"bad team with a bearer header", "", `{"teamId":3}`, func(room.HeldTokens) http.Header { return http.Header{"Authorization": {"Bearer abc"}} }, http.StatusUnauthorized, "invalid player token"},
+		{"bad team with a valid token", "", `{"teamId":3}`, cookieHeader, http.StatusBadRequest, "team must be 1 or 2"},
+		{"bad team in a nonexistent room", "NONEXISTENT", `{"teamId":3}`, cookieHeader, http.StatusBadRequest, "team must be 1 or 2"},
 	}
 
 	for _, tt := range tests {
@@ -668,7 +668,7 @@ func TestHandleResolveTurn_SuddenDeathMatchEnd(t *testing.T) {
 		t.Fatalf("Expected exactly %d hazards after starting the turn, found %d", want, got)
 	}
 
-	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", tokens[0])
+	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/resolve", "", tokens)
 	if got, want := rr.Code, http.StatusOK; got != want {
 		t.Fatalf("Expected status %v, got %v", want, got)
 	}
@@ -689,7 +689,7 @@ func TestHandleResolveTurn_SuddenDeathMatchEnd(t *testing.T) {
 		}
 	}
 
-	stateRR := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", "")
+	stateRR := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{})
 	var state struct {
 		Turn          int        `json:"turn"`
 		InSuddenDeath bool       `json:"inSuddenDeath"`

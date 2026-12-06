@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"bomb-srpg/engine"
+	"bomb-srpg/room"
 	"bomb-srpg/server/api"
 )
 
@@ -27,7 +28,7 @@ func bombFromAnEarlierTurn(match *engine.Match) error {
 	return nil
 }
 
-func createPrayRoom(t *testing.T, allowReset bool, arrangements ...matchArrangement) (string, [2]string, *ServerStateManager, *Handler) {
+func createPrayRoom(t *testing.T, allowReset bool, arrangements ...matchArrangement) (string, room.HeldTokens, *ServerStateManager, *Handler) {
 	t.Helper()
 	cfg := validGameCfg()
 	cfg.P1Slots[1].Archetype = "Cleric"
@@ -39,7 +40,7 @@ func createPrayRoom(t *testing.T, allowReset bool, arrangements ...matchArrangem
 func TestPrayRoundTrip(t *testing.T) {
 	roomID, tokens, s, h := createPrayRoom(t, false)
 
-	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, prayBody, tokens[0])
+	rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, prayBody, tokens)
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200, body %q", rr.Code, rr.Body.String())
@@ -64,7 +65,7 @@ func TestPrayRoundTrip(t *testing.T) {
 	if got := state.Bombs[state.Grid[prayBombPos.Y][prayBombPos.X].BombID()].Countdown; got != 4 {
 		t.Errorf("Countdown = %d, want 4", got)
 	}
-	got := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", "").Body.String()
+	got := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{}).Body.String()
 	for _, want := range []string{`"countdown":4`, `"hasUsedSkill":true`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("state = %s, want it to contain %s", got, want)
@@ -75,7 +76,7 @@ func TestPrayRoundTrip(t *testing.T) {
 func TestPrayAllowedTiles(t *testing.T) {
 	roomID, _, _, h := createPrayRoom(t, false)
 
-	rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=17&turnCmdType=pray", "", "")
+	rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=17&turnCmdType=pray", "", room.HeldTokens{})
 
 	if got, want := rr.Body.String(), "[{\"x\":3,\"y\":6}]\n"; rr.Code != http.StatusOK || got != want {
 		t.Errorf("status = %d, body = %q, want 200, %q", rr.Code, got, want)
@@ -113,7 +114,7 @@ func TestPrayRefusals(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, string(body), tokens[tt.team])
+			rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+turnCommandsPath, string(body), onlyTeam(tokens, tt.team+1))
 
 			if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), tt.want) {
 				t.Errorf("status = %d, body = %q, want 409 with %q", rr.Code, rr.Body.String(), tt.want)
@@ -132,23 +133,23 @@ func bombNeverExplodes(match *engine.Match) error {
 func TestPrayTwice(t *testing.T) {
 	roomID, tokens, _, h := createPrayRoom(t, true)
 	path := "/api/match-rooms/" + roomID + turnCommandsPath
-	if rr := doRequest(t, h, "POST", path, prayBody, tokens[0]); rr.Code != http.StatusOK {
+	if rr := doRequest(t, h, "POST", path, prayBody, tokens); rr.Code != http.StatusOK {
 		t.Fatalf("first pray status = %d, body %q", rr.Code, rr.Body.String())
 	}
 
-	rr := doRequest(t, h, "POST", path, prayBody, tokens[0])
+	rr := doRequest(t, h, "POST", path, prayBody, tokens)
 
 	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unit already used skill this turn") {
 		t.Errorf("second pray status = %d, body = %q, want 409 with the used-skill error", rr.Code, rr.Body.String())
 	}
-	rr = doRequest(t, h, "POST", path, `{"type":"placeBomb","unitId":17,"target":{"x":3,"y":7}}`, tokens[0])
+	rr = doRequest(t, h, "POST", path, `{"type":"placeBomb","unitId":17,"target":{"x":3,"y":7}}`, tokens)
 	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "unit already used skill this turn") {
 		t.Errorf("bomb after pray status = %d, body = %q, want 409 with the used-skill error", rr.Code, rr.Body.String())
 	}
-	if rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", tokens[0]); rr.Code != http.StatusNoContent {
+	if rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/reset", "", tokens); rr.Code != http.StatusNoContent {
 		t.Fatalf("reset status = %d, body %q", rr.Code, rr.Body.String())
 	}
-	if rr := doRequest(t, h, "POST", path, prayBody, tokens[0]); rr.Code != http.StatusOK {
+	if rr := doRequest(t, h, "POST", path, prayBody, tokens); rr.Code != http.StatusOK {
 		t.Errorf("pray after reset status = %d, want 200, body %q", rr.Code, rr.Body.String())
 	}
 }

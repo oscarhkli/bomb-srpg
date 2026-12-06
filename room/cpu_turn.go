@@ -123,15 +123,15 @@ func applyPlan(match *engine.Match, plan []engine.TurnCommand) error {
 	return nil
 }
 
-func (r *Room) ConsumeCPUTurn(token string) (CPUTurnResult, error) {
-	status, run, err := r.takeCPUTurn(token)
+func (r *Room) ConsumeCPUTurn(held HeldTokens) (CPUTurnResult, error) {
+	status, run, err := r.takeCPUTurn(held)
 	if run != nil {
 		r.deps.Spawn(run)
 	}
 	return status, err
 }
 
-func (r *Room) takeCPUTurn(token string) (CPUTurnResult, func(), error) {
+func (r *Room) takeCPUTurn(held HeldTokens) (CPUTurnResult, func(), error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -140,7 +140,7 @@ func (r *Room) takeCPUTurn(token string) (CPUTurnResult, func(), error) {
 		return CPUTurnResult{}, nil, fmt.Errorf("%w: roomID=%s", ErrMatchNotFound, r.id)
 	}
 
-	if err := r.validateAnyMatchPlayerTokenLocked(token); err != nil {
+	if err := r.validateAnyMatchPlayerTokenLocked(held); err != nil {
 		return CPUTurnResult{}, nil, err
 	}
 

@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import type { MatchSettingsSceneData } from './MatchSettingsScene';
 import {
   initRoom,
-  initToken,
   getMatchState,
   getMatchConfig,
   getAllowedTiles,
@@ -81,13 +80,11 @@ function isShutDown(lifetime: AbortSignal): boolean {
 
 export interface MatchSceneData {
   roomId: string;
-  playerTokens: string[];
   isRematch?: boolean;
 }
 
 export default class MatchScene extends Phaser.Scene {
   private roomId!: string;
-  private playerTokens!: string[];
   private gameState!: GameState;
   private gameCfg: GameCfg | undefined;
   private gameCfgPromise!: Promise<GameCfg>;
@@ -125,7 +122,6 @@ export default class MatchScene extends Phaser.Scene {
 
   create(data: MatchSceneData): void {
     this.roomId = data.roomId;
-    this.playerTokens = data.playerTokens;
     this.victoryActionTaken = false;
     this.hazardsPlayedTurn = 0;
     this.isSubmitting = false;
@@ -220,7 +216,6 @@ export default class MatchScene extends Phaser.Scene {
         return;
       }
       this.gameState = state;
-      initToken(this.playerTokens[state.activeTeam - 1]);
       this.refreshTurnPanelIfReady();
 
       const hazardEvents = this.takeHazardEvents(state);
@@ -854,7 +849,6 @@ export default class MatchScene extends Phaser.Scene {
     this.cameras.main.once('camerafadeoutcomplete', () => {
       this.scene.restart({
         roomId: this.roomId,
-        playerTokens: this.playerTokens,
         isRematch: true,
       } satisfies MatchSceneData);
     });

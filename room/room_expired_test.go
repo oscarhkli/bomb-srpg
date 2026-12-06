@@ -91,11 +91,11 @@ func TestRoom_ExpiredRacesWithReads(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range iterations {
-			if err := r.Reset(tokens[0]); err != nil {
+			if err := r.Reset(tokens); err != nil {
 				t.Errorf("Reset() error = %v", err)
 				return
 			}
-			if _, err := r.Submit(move, tokens[0]); err != nil {
+			if _, err := r.Submit(move, tokens); err != nil {
 				t.Errorf("Submit() error = %v", err)
 				return
 			}
