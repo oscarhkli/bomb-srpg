@@ -26,10 +26,10 @@ error-text-lint:
 	@if git grep --untracked -nE '\.Error\(\) *(==|!=)|strings\.Contains\([^)]*\.Error\(\)' -- '*.go' ':!cpu/decisions.go' ':!cpu/decisions_test.go' ':!engine/game_test.go' ':!server/openapi_wire_test.go'; then echo 'match errors with errors.Is or errors.As, not their text'; exit 1; fi
 
 deps-lint:
-	@got=$$({ go mod edit -json | jq -r '[(.Require[]|select(.Indirect|not)|.Path),(.Tool[]?.Path)]|sort|.[]'; jq -r '.dependencies,.devDependencies|keys[]' web/package.json; }); \
+	@got=$$({ go mod edit -json | jq -r '[.Tool[]?.Path]|sort|.[]'; jq -r '.dependencies,.devDependencies|keys[]' web/package.json; }); \
 	added=$$(printf '%s\n' "$$got" | grep -vxF -f deps.allow | tr '\n' ' '); \
 	removed=$$(printf '%s\n' "$$got" | grep -vxF -f - deps.allow | tr '\n' ' '); \
-	if [ -n "$$added$$removed" ]; then echo "dependencies differ from deps.allow (added: $$added removed: $$removed): a new dependency needs the human's approval, stdlib first"; exit 1; fi
+	if [ -n "$$added$$removed" ]; then echo "tools and npm packages differ from deps.allow (added: $$added removed: $$removed): a new dependency needs the human's approval, stdlib first; edit deps.allow for a tool or npm package, or the .golangci.yml depguard modules list for a Go import"; exit 1; fi
 
 shell-lint:
 	shellcheck scripts/*.sh
