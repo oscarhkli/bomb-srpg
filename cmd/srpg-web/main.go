@@ -74,9 +74,7 @@ func newHandler(ctx context.Context, logger *slog.Logger, webDir string, opts ..
 
 	server.RegisterRoutes(r, handler)
 
-	protection := http.NewCrossOriginProtection()
-
-	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, protection.Handler(r))))
+	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, http.NewCrossOriginProtection().Handler(r))))
 }
 
 func main() {
