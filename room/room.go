@@ -166,11 +166,6 @@ func (r *Room) Rematch(held HeldTokens) (HeldTokens, error) {
 		return HeldTokens{}, err
 	}
 
-	if r.cfg == nil {
-		r.log.Warn("previous match not found")
-		return HeldTokens{}, fmt.Errorf("%w: roomID=%s", ErrMatchNotFound, r.id)
-	}
-
 	match, err := r.buildMatchLocked(*r.cfg)
 	if err != nil {
 		return HeldTokens{}, err

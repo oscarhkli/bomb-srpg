@@ -76,22 +76,6 @@ func TestRoom_Rematch_ReplacesMatchAndKeepsTokens(t *testing.T) {
 	}
 }
 
-func TestRoom_Rematch_WithoutConfig(t *testing.T) {
-	r := New("room", Deps{Logger: slog.New(slog.DiscardHandler), NewMatch: engine.InitGame})
-	tokens, err := r.Start(validGameCfg())
-	if err != nil {
-		t.Fatalf("Start() error = %v", err)
-	}
-	r.mu.Lock()
-	r.cfg = nil
-	r.mu.Unlock()
-
-	_, err = r.Rematch(tokens)
-	if !errors.Is(err, ErrMatchNotFound) {
-		t.Errorf("Rematch() error = %v, want %v", err, ErrMatchNotFound)
-	}
-}
-
 func TestRoom_LogsCarryRoomID(t *testing.T) {
 	var out bytes.Buffer
 	r := New("room-42", Deps{Logger: slog.New(slog.NewTextHandler(&out, nil)), NewMatch: engine.InitGame})
