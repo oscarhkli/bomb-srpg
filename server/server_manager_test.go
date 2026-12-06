@@ -27,24 +27,24 @@ func validWireGameCfg() api.GameCfg {
 	}
 }
 
-func assertTokensAuthorize(t *testing.T, s *ServerStateManager, roomID string, tokens [2]string) {
+func assertTokensAuthorize(t *testing.T, s *ServerStateManager, roomID string, tokens room.HeldTokens) {
 	t.Helper()
-	if err := mustRoom(t, s, roomID).Reset(tokens[0]); err != nil {
+	if err := mustRoom(t, s, roomID).Reset(onlyTeam(tokens, 1)); err != nil {
 		t.Errorf("Reset() with the team 1 token error = %v", err)
 	}
-	if _, err := mustRoom(t, s, roomID).Surrender(2, tokens[1]); err != nil {
+	if _, err := mustRoom(t, s, roomID).Surrender(2, onlyTeam(tokens, 2)); err != nil {
 		t.Errorf("Surrender() with the team 2 token error = %v", err)
 	}
 }
 
-func createTestRoomWithCfg(t *testing.T, gameCfg engine.GameCfg, opts ...Option) (string, [2]string, *ServerStateManager) {
+func createTestRoomWithCfg(t *testing.T, gameCfg engine.GameCfg, opts ...Option) (string, room.HeldTokens, *ServerStateManager) {
 	t.Helper()
 	roomID, s, _ := newTestRoom(t, opts...)
 	tokens := mustCreateMatch(t, s, roomID, gameCfg)
 	return roomID, tokens, s
 }
 
-func createTestRoom(t *testing.T) (string, [2]string, *ServerStateManager) {
+func createTestRoom(t *testing.T) (string, room.HeldTokens, *ServerStateManager) {
 	t.Helper()
 	return createTestRoomWithCfg(t, validGameCfg())
 }
@@ -58,7 +58,7 @@ func mustRoom(t *testing.T, s *ServerStateManager, roomID string) *room.Room {
 	return rm
 }
 
-func mustCreateMatch(t *testing.T, s *ServerStateManager, roomID string, gameCfg engine.GameCfg) [2]string {
+func mustCreateMatch(t *testing.T, s *ServerStateManager, roomID string, gameCfg engine.GameCfg) room.HeldTokens {
 	t.Helper()
 	tokens, err := mustRoom(t, s, roomID).Start(gameCfg)
 	if err != nil {
@@ -150,7 +150,7 @@ func TestMapError_EngineRejections(t *testing.T) {
 				t.Helper()
 				roomID, tokens, s := createTestRoom(t)
 				cmd := engine.NewMoveCommand(engine.NewUnitID(1, 0), engine.Coordinate{X: 4, Y: 7777})
-				_, err := mustRoom(t, s, roomID).Submit(cmd, tokens[0])
+				_, err := mustRoom(t, s, roomID).Submit(cmd, tokens)
 				return err
 			},
 			wantCode: http.StatusConflict,

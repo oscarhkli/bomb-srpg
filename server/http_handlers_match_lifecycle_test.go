@@ -17,7 +17,7 @@ func TestHandleCreateMatchRoom(t *testing.T) {
 	h := NewHandler(s)
 
 	t.Run("Success: called server.CreateMatchRoom", func(t *testing.T) {
-		rr := doRequest(t, h, "POST", "/api/match-rooms", "", "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusCreated {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusCreated)
@@ -63,7 +63,7 @@ func TestHandleCreateMatchRoom(t *testing.T) {
 			s.rooms.Store(id, room.New(id, room.Deps{Logger: discardLogger()}))
 		}
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms", "", "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusInternalServerError {
 			t.Errorf("Expected 500, got %d", status)
@@ -81,7 +81,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 		roomID, s, h := newTestRoom(t)
 
 		jsonBody, _ := json.Marshal(api.CreateMatchRequest{GameCfg: validWireGameCfg()})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(jsonBody), "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(jsonBody), room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusCreated {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusCreated)
@@ -90,6 +90,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 			t.Errorf("Handler returned wrong content type: got %v want %v", contentType, "application/json")
 		}
 
+		assertBodyHoldsNoToken(t, rr)
 		var response api.CreateMatchResponse
 		if err := json.UnmarshalRead(rr.Body, &response); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
@@ -102,10 +103,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 			t.Errorf("Match was not created in the server state manager: %v", err)
 		}
 
-		if len(response.PlayerTokens) != 2 || response.PlayerTokens[0] == "" || response.PlayerTokens[1] == "" || response.PlayerTokens[0] == response.PlayerTokens[1] {
-			t.Fatalf("Expected 2 unique non-empty PlayerToken, got %v", response.PlayerTokens)
-		}
-		assertTokensAuthorize(t, s, roomID, [2]string(response.PlayerTokens))
+		assertTokensAuthorize(t, s, roomID, assertTokenCookies(t, rr, roomID, true))
 	})
 
 	testRouteFailures(t, failureRoute{
@@ -119,7 +117,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 		mustCreateMatch(t, s, roomID, validGameCfg())
 
 		jsonBody, _ := json.Marshal(api.CreateMatchRequest{GameCfg: validWireGameCfg()})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(jsonBody), "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(jsonBody), room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusConflict {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusConflict)
@@ -137,7 +135,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 			MaxTurns:    10,
 		}
 		jsonBody, _ := json.Marshal(api.CreateMatchRequest{GameCfg: gameCfg})
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(jsonBody), "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", string(jsonBody), room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -150,7 +148,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 	t.Run("Failure: invalid JSON format", func(t *testing.T) {
 		roomID, _, h := newTestRoom(t)
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", "{invalid json", "")
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", "{invalid json", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusBadRequest {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
@@ -177,7 +175,7 @@ func TestHandleCreateNewMatch(t *testing.T) {
 			body := `{"gameCfg":{"stagePreset":"Plain","maxTurns":10,` +
 				`"p1Slots":[{"archetype":"King","role":"King"},{"archetype":"Fighter","role":` + tt.role + `}],` +
 				`"p2Slots":[{"archetype":"King","role":"King"},{"archetype":"Witch","role":"Normal"}]}}`
-			rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", body, "")
+			rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match", body, room.HeldTokens{})
 
 			if status := rr.Code; status != tt.wantStatus {
 				t.Errorf("Handler returned wrong status code: got %v want %v", status, tt.wantStatus)
@@ -314,7 +312,7 @@ func TestHandleRematch(t *testing.T) {
 	t.Run("Success: wipes existing Match and creates a new one", func(t *testing.T) {
 		roomID, playerTokens, s, h := createTestRoomWithMatch(t)
 
-		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/rematch", "", playerTokens[0])
+		rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/rematch", "", playerTokens)
 
 		if status := rr.Code; status != http.StatusCreated {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusCreated)
@@ -323,6 +321,7 @@ func TestHandleRematch(t *testing.T) {
 			t.Errorf("Handler returned wrong content type: got %v want %v", contentType, "application/json")
 		}
 
+		assertBodyHoldsNoToken(t, rr)
 		var response api.CreateMatchResponse
 		if err := json.UnmarshalRead(rr.Body, &response); err != nil {
 			t.Fatalf("Failed to decode response JSON payload: %v", err)
@@ -335,13 +334,9 @@ func TestHandleRematch(t *testing.T) {
 			t.Errorf("Match was not created in the server state manager: %v", err)
 		}
 
-		if len(response.PlayerTokens) != 2 || response.PlayerTokens[0] == "" || response.PlayerTokens[1] == "" || response.PlayerTokens[0] == response.PlayerTokens[1] {
-			t.Errorf("Expected 2 unique non-empty PlayerToken, got %v", response.PlayerTokens)
+		if got := assertTokenCookies(t, rr, roomID, true); got != playerTokens {
+			t.Errorf("Expected Rematch to reuse existing tokens, got %v want %v", got, playerTokens)
 		}
-		if !slices.Equal(response.PlayerTokens, playerTokens[:]) {
-			t.Errorf("Expected Rematch to reuse existing PlayerTokens, got %v want %v", response.PlayerTokens, playerTokens)
-		}
-		assertTokensAuthorize(t, s, roomID, [2]string(response.PlayerTokens))
 	})
 
 	testRouteFailures(t, failureRoute{
@@ -355,7 +350,7 @@ func TestHandleRematch(t *testing.T) {
 		testEncodeFailure(t, routedMux(h),
 			func() *http.Request {
 				req, _ := http.NewRequest("POST", "/api/match-rooms/"+roomID+"/rematch", nil)
-				req.Header.Set("Authorization", "Bearer "+playerTokens[0])
+				addTokenCookies(req, playerTokens)
 				return req
 			}, http.StatusCreated)
 	})
@@ -364,11 +359,11 @@ func TestHandleRematch(t *testing.T) {
 func TestHandleDeleteMatch(t *testing.T) {
 	t.Run("Success: deletes an existing concluded Match", func(t *testing.T) {
 		roomID, playerTokens, s, h := createTestRoomWithMatch(t)
-		if _, err := mustRoom(t, s, roomID).Surrender(1, playerTokens[0]); err != nil {
+		if _, err := mustRoom(t, s, roomID).Surrender(1, playerTokens); err != nil {
 			t.Fatalf("Surrender() error = %v", err)
 		}
 
-		rr := doRequest(t, h, "DELETE", "/api/match-rooms/"+roomID+"/match", "", playerTokens[0])
+		rr := doRequest(t, h, "DELETE", "/api/match-rooms/"+roomID+"/match", "", playerTokens)
 
 		if status := rr.Code; status != http.StatusNoContent {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusNoContent)
@@ -380,9 +375,9 @@ func TestHandleDeleteMatch(t *testing.T) {
 
 	t.Run("Success: no-op when Match already cleared", func(t *testing.T) {
 		roomID, playerTokens, s, h := createTestRoomWithMatch(t)
-		mustEndAndDeleteMatch(t, s, roomID, playerTokens[0])
+		mustEndAndDeleteMatch(t, s, roomID, playerTokens)
 
-		rr := doRequest(t, h, "DELETE", "/api/match-rooms/"+roomID+"/match", "", playerTokens[0])
+		rr := doRequest(t, h, "DELETE", "/api/match-rooms/"+roomID+"/match", "", playerTokens)
 
 		if status := rr.Code; status != http.StatusNoContent {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusNoContent)
@@ -392,7 +387,7 @@ func TestHandleDeleteMatch(t *testing.T) {
 	t.Run("Failure: match still in progress", func(t *testing.T) {
 		roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 
-		rr := doRequest(t, h, "DELETE", "/api/match-rooms/"+roomID+"/match", "", playerTokens[0])
+		rr := doRequest(t, h, "DELETE", "/api/match-rooms/"+roomID+"/match", "", playerTokens)
 
 		if status := rr.Code; status != http.StatusConflict {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusConflict)

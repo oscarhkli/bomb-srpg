@@ -20,7 +20,7 @@ func TestRoom_ConsumeCPUTurnRacesTheCPUTurn(t *testing.T) {
 					return
 				default:
 				}
-				status, err := f.r.ConsumeCPUTurn(f.tokens[0])
+				status, err := f.r.ConsumeCPUTurn(f.tokens)
 				if err == nil && status.Phase == TurnPhaseReady {
 					once.Do(func() { close(ready) })
 				}

@@ -6,7 +6,6 @@ import (
 	"bomb-srpg/server/api"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -49,7 +48,7 @@ func testEncodeFailure(t *testing.T, handler http.Handler, setup func() *http.Re
 	}
 }
 
-func createTestRoomWithMatch(t *testing.T, opts ...Option) (string, [2]string, *ServerStateManager, *Handler) {
+func createTestRoomWithMatch(t *testing.T, opts ...Option) (string, room.HeldTokens, *ServerStateManager, *Handler) {
 	t.Helper()
 
 	roomID, s, h := newTestRoom(t, opts...)
@@ -75,17 +74,44 @@ func serveRequest(t *testing.T, h *Handler, method, path, body string, header ht
 	return rr
 }
 
-func bearerHeader(token string) http.Header {
-	return http.Header{"Authorization": {"Bearer " + token}}
+func addTokenCookies(req *http.Request, tokens room.HeldTokens) {
+	for i, token := range tokens {
+		if token != "" {
+			req.Header.Add("Cookie", fmt.Sprintf("team%d-token=%s", i+1, token))
+		}
+	}
 }
 
-func doRequest(t *testing.T, h *Handler, method, path, body, token string) *httptest.ResponseRecorder {
-	t.Helper()
-	var header http.Header
-	if token != "" {
-		header = bearerHeader(token)
+func cookieHeader(tokens room.HeldTokens) http.Header {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	addTokenCookies(req, tokens)
+	return req.Header
+}
+
+var wrongTokens = room.HeldTokens{"x", "x"}
+
+func tokensFromCookies(cookies []*http.Cookie) room.HeldTokens {
+	var tokens room.HeldTokens
+	for _, cookie := range cookies {
+		switch cookie.Name {
+		case "team1-token":
+			tokens[0] = cookie.Value
+		case "team2-token":
+			tokens[1] = cookie.Value
+		}
 	}
-	return serveRequest(t, h, method, path, body, header)
+	return tokens
+}
+
+func onlyTeam(tokens room.HeldTokens, team int) room.HeldTokens {
+	var held room.HeldTokens
+	held[team-1] = tokens[team-1]
+	return held
+}
+
+func doRequest(t *testing.T, h *Handler, method, path, body string, tokens room.HeldTokens) *httptest.ResponseRecorder {
+	t.Helper()
+	return serveRequest(t, h, method, path, body, cookieHeader(tokens))
 }
 
 func wireMoveCmd(unitID engine.UnitID, x, y int) api.TurnCommand {
@@ -210,14 +236,14 @@ func testRouteFailures(t *testing.T, route failureRoute) {
 	}
 	authed := route.cases&(failMissingAuth|failInvalidToken|failWrongTeam) != 0
 
-	callWithBody := func(t *testing.T, h *Handler, roomID, token, reqBody string) *httptest.ResponseRecorder {
+	callWithBody := func(t *testing.T, h *Handler, roomID string, tokens room.HeldTokens, reqBody string) *httptest.ResponseRecorder {
 		t.Helper()
 		path := strings.Replace(routePath, "{roomID}", roomID, 1) + route.query
-		return doRequest(t, h, method, path, reqBody, token)
+		return doRequest(t, h, method, path, reqBody, tokens)
 	}
-	call := func(t *testing.T, h *Handler, roomID, token string) *httptest.ResponseRecorder {
+	call := func(t *testing.T, h *Handler, roomID string, tokens room.HeldTokens) *httptest.ResponseRecorder {
 		t.Helper()
-		return callWithBody(t, h, roomID, token, body)
+		return callWithBody(t, h, roomID, tokens, body)
 	}
 	assertFailure := func(t *testing.T, rr *httptest.ResponseRecorder, wantStatus int, wantMsg string) {
 		t.Helper()
@@ -228,7 +254,7 @@ func testRouteFailures(t *testing.T, route failureRoute) {
 			t.Errorf("Expected error message '%s', got: %s", wantMsg, rr.Body.String())
 		}
 	}
-	assertInvalidToken := func(t *testing.T, token func(tokens [2]string) string) {
+	assertInvalidToken := func(t *testing.T, token func(tokens room.HeldTokens) room.HeldTokens) {
 		t.Helper()
 		roomID, tokens, _, h := createTestRoomWithMatch(t)
 		assertFailure(t, call(t, h, roomID, token(tokens)), http.StatusUnauthorized, "invalid player token")
@@ -236,25 +262,25 @@ func testRouteFailures(t *testing.T, route failureRoute) {
 
 	if route.cases&failRoom != 0 {
 		t.Run("Failure: room not found", func(t *testing.T) {
-			token := ""
+			var token room.HeldTokens
 			if authed {
-				token = "dummy-token"
+				token = room.HeldTokens{"dummy-token", "dummy-token"}
 			}
 			h := NewHandler(NewServerStateManager())
 			assertFailure(t, call(t, h, "NONEXISTENT", token), http.StatusNotFound, "room not found")
 		})
 	}
 	if route.cases&failRoomNoToken != 0 {
-		t.Run("Failure: room not found, missing Authorization header", func(t *testing.T) {
+		t.Run("Failure: room not found, missing token cookies", func(t *testing.T) {
 			h := NewHandler(NewServerStateManager())
-			assertFailure(t, call(t, h, "NONEXISTENT", ""), http.StatusUnauthorized, "invalid player token")
+			assertFailure(t, call(t, h, "NONEXISTENT", room.HeldTokens{}), http.StatusUnauthorized, "invalid player token")
 		})
 	}
 	if route.cases&failRoomBadBody != 0 {
 		t.Run("Failure: room not found, invalid body", func(t *testing.T) {
-			token := ""
+			var token room.HeldTokens
 			if authed {
-				token = "dummy-token"
+				token = room.HeldTokens{"dummy-token", "dummy-token"}
 			}
 			h := NewHandler(NewServerStateManager())
 			assertFailure(t, callWithBody(t, h, "NONEXISTENT", token, "{"), http.StatusBadRequest, "Invalid")
@@ -264,27 +290,27 @@ func testRouteFailures(t *testing.T, route failureRoute) {
 		t.Run("Failure: match not found", func(t *testing.T) {
 			if route.bareRoom {
 				roomID, _, h := newTestRoom(t)
-				assertFailure(t, call(t, h, roomID, ""), http.StatusNotFound, "match not found")
+				assertFailure(t, call(t, h, roomID, room.HeldTokens{}), http.StatusNotFound, "match not found")
 				return
 			}
 			roomID, tokens, s, h := createTestRoomWithMatch(t)
-			mustEndAndDeleteMatch(t, s, roomID, tokens[0])
-			assertFailure(t, call(t, h, roomID, tokens[0]), http.StatusNotFound, "match not found")
+			mustEndAndDeleteMatch(t, s, roomID, tokens)
+			assertFailure(t, call(t, h, roomID, tokens), http.StatusNotFound, "match not found")
 		})
 	}
 	if route.cases&failMissingAuth != 0 {
-		t.Run("Failure: missing Authorization header", func(t *testing.T) {
-			assertInvalidToken(t, func([2]string) string { return "" })
+		t.Run("Failure: missing token cookies", func(t *testing.T) {
+			assertInvalidToken(t, func(room.HeldTokens) room.HeldTokens { return room.HeldTokens{} })
 		})
 	}
 	if route.cases&failInvalidToken != 0 {
 		t.Run("Failure: invalid token", func(t *testing.T) {
-			assertInvalidToken(t, func([2]string) string { return "invalid-token" })
+			assertInvalidToken(t, func(room.HeldTokens) room.HeldTokens { return room.HeldTokens{"invalid-token", "invalid-token"} })
 		})
 	}
 	if route.cases&failWrongTeam != 0 {
 		t.Run("Failure: wrong team token", func(t *testing.T) {
-			assertInvalidToken(t, func(tokens [2]string) string { return tokens[1] })
+			assertInvalidToken(t, func(tokens room.HeldTokens) room.HeldTokens { return onlyTeam(tokens, 2) })
 		})
 	}
 }
@@ -309,7 +335,7 @@ func TestErrorResponseShape(t *testing.T) {
 			roomID, playerTokens, _, h := createTestRoomWithMatch(t)
 			var header http.Header
 			if tt.withToken {
-				header = bearerHeader(playerTokens[0])
+				header = cookieHeader(playerTokens)
 			}
 
 			rr := serveRequest(t, h, tt.method, tt.path(roomID), tt.body, header)
@@ -330,43 +356,11 @@ func TestErrorResponseShape(t *testing.T) {
 	}
 }
 
-func TestHandler_extractBearerToken(t *testing.T) {
-	tests := []struct {
-		name      string
-		authValue string
-		omitAuth  bool
-		wantToken string
-		wantErr   error
-	}{
-		{"Missing header", "", true, "", room.ErrInvalidToken},
-		{"Missing Bearer prefix", "abc123", false, "", room.ErrInvalidToken},
-		{"Valid Bearer token", "Bearer abc123", false, "abc123", nil},
-	}
-
-	h := NewHandler(NewServerStateManager())
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodGet, "/", nil)
-			if !tt.omitAuth {
-				r.Header.Set("Authorization", tt.authValue)
-			}
-
-			token, err := h.extractBearerToken(r)
-			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("extractBearerToken() error = %v, want %v", err, tt.wantErr)
-			}
-			if token != tt.wantToken {
-				t.Errorf("extractBearerToken() token = %q, want %q", token, tt.wantToken)
-			}
-		})
-	}
-}
-
 func TestHandleHealthCheck(t *testing.T) {
 	h := NewHandler(NewServerStateManager())
 
 	t.Run("Success: returns ok status", func(t *testing.T) {
-		rr := doRequest(t, h, "GET", "/api/health", "", "")
+		rr := doRequest(t, h, "GET", "/api/health", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -400,7 +394,7 @@ func TestHandleGetCatalog(t *testing.T) {
 	h := NewHandler(NewServerStateManager())
 
 	t.Run("Success: called engine.GetAllArchetypes and engine.GetAllStagePresets", func(t *testing.T) {
-		rr := doRequest(t, h, "GET", "/api/catalog", "", "")
+		rr := doRequest(t, h, "GET", "/api/catalog", "", room.HeldTokens{})
 
 		if status := rr.Code; status != http.StatusOK {
 			t.Errorf("Handler returned wrong status code: got %v want %v", status, http.StatusOK)
@@ -428,7 +422,7 @@ func TestHandleGetCatalog(t *testing.T) {
 	})
 
 	t.Run("Success: the Cleric is listed with its Pray skill", func(t *testing.T) {
-		rr := doRequest(t, h, "GET", "/api/catalog", "", "")
+		rr := doRequest(t, h, "GET", "/api/catalog", "", room.HeldTokens{})
 
 		const want = `{"bombMaxRange":1,"name":"Cleric","skills":[{"kind":"active","name":"Pray","range":8}],"speed":1}`
 		if got := rr.Body.String(); !strings.Contains(got, want) {

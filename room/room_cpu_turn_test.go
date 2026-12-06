@@ -29,7 +29,6 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		vsCPU          bool
 		maxTurns       int
 		arrange        []func(*engine.Match) error
-		tokenIdx       int
 		plan           func(gs *engine.GameState, call int) []engine.TurnCommand
 		wantCPUTurn    bool
 		wantCalls      int
@@ -37,10 +36,9 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 		validate       func(t *testing.T, planGameEvents []engine.GameEvent, d *recordingDecider)
 	}{
 		{
-			name:     "Plan Applied",
-			vsCPU:    true,
-			arrange:  []func(*engine.Match) error{cpuTurnPending},
-			tokenIdx: 1,
+			name:    "Plan Applied",
+			vsCPU:   true,
+			arrange: []func(*engine.Match) error{cpuTurnPending},
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
 				return legalCPUMove
 			},
@@ -55,10 +53,9 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			},
 		},
 		{
-			name:     "Empty Plan",
-			vsCPU:    true,
-			arrange:  []func(*engine.Match) error{cpuTurnPending},
-			tokenIdx: 1,
+			name:    "Empty Plan",
+			vsCPU:   true,
+			arrange: []func(*engine.Match) error{cpuTurnPending},
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
 				return nil
 			},
@@ -73,10 +70,9 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			},
 		},
 		{
-			name:     "Replan On Rejection",
-			vsCPU:    true,
-			arrange:  []func(*engine.Match) error{cpuTurnPending},
-			tokenIdx: 1,
+			name:    "Replan On Rejection",
+			vsCPU:   true,
+			arrange: []func(*engine.Match) error{cpuTurnPending},
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
 				if call == 0 {
 					return rejectedPlan
@@ -94,10 +90,9 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			},
 		},
 		{
-			name:     "Replan Cap Exhausted",
-			vsCPU:    true,
-			arrange:  []func(*engine.Match) error{cpuTurnPending},
-			tokenIdx: 1,
+			name:    "Replan Cap Exhausted",
+			vsCPU:   true,
+			arrange: []func(*engine.Match) error{cpuTurnPending},
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
 				return rejectedPlan
 			},
@@ -116,7 +111,6 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			vsCPU:    true,
 			maxTurns: 1,
 			arrange:  []func(*engine.Match) error{firstTurnResolved},
-			tokenIdx: 1,
 			plan: func(gs *engine.GameState, call int) []engine.TurnCommand {
 				return nil
 			},
@@ -134,7 +128,6 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			name:           "Match Ended",
 			vsCPU:          true,
 			arrange:        []func(*engine.Match) error{cpuTurnPending, matchEnded},
-			tokenIdx:       1,
 			wantCPUTurn:    false,
 			wantCalls:      0,
 			wantActiveTeam: 2,
@@ -143,7 +136,6 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			name:           "Not VS CPU",
 			vsCPU:          false,
 			arrange:        []func(*engine.Match) error{cpuTurnPending},
-			tokenIdx:       1,
 			wantCPUTurn:    false,
 			wantCalls:      0,
 			wantActiveTeam: 2,
@@ -172,7 +164,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 			if tt.wantCPUTurn {
 				wantPhase, wantHeld = TurnPhasePlanning, 1
 			}
-			phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[tt.tokenIdx])
+			phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens)
 			if phase != wantPhase {
 				t.Errorf("ConsumeCPUTurn() phase = %v, want %v", phase, wantPhase)
 			}
@@ -185,7 +177,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesCPUTurn(t *testing.T) {
 
 			if tt.wantCPUTurn {
 				held.runNext(t)
-				phase, planGameEvents, _ = consumeCPUTurnPhase(t, f.r, f.tokens[tt.tokenIdx])
+				phase, planGameEvents, _ = consumeCPUTurnPhase(t, f.r, f.tokens)
 				if phase != TurnPhaseReady {
 					t.Errorf("ConsumeCPUTurn() after the turn phase = %v, want %v", phase, TurnPhaseReady)
 				}
@@ -217,14 +209,14 @@ func TestRoom_ConsumeCPUTurn_StaleReadyDropped(t *testing.T) {
 	}}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
-	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens)
 	f.held.runNext(t)
 
-	if _, _, err := f.r.Resolve(f.tokens[0]); err != nil {
+	if _, _, err := f.r.Resolve(f.tokens); err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
 
-	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if phase != TurnPhasePlanning {
 		t.Fatalf("launching consume phase = %v, want %v", phase, TurnPhasePlanning)
 	}
@@ -236,7 +228,7 @@ func TestRoom_ConsumeCPUTurn_StaleReadyDropped(t *testing.T) {
 	}
 
 	f.held.runNext(t)
-	phase, planGameEvents, _ = consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, _ = consumeCPUTurnPhase(t, f.r, f.tokens)
 	if phase != TurnPhaseReady {
 		t.Fatalf("phase after the second turn = %v, want %v", phase, TurnPhaseReady)
 	}
@@ -261,10 +253,10 @@ func TestRoom_ConsumeCPUTurn_ClearsResolveEvents(t *testing.T) {
 	decider := &recordingDecider{plan: moveThenBombPlan(t, cpuUnitID, engine.Coordinate{X: 4, Y: 1})}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
-	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens)
 	f.held.runNext(t)
 
-	phase, _, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, _, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if phase != TurnPhaseReady {
 		t.Fatalf("phase after the turn = %v, want %v", phase, TurnPhaseReady)
 	}
@@ -272,7 +264,7 @@ func TestRoom_ConsumeCPUTurn_ClearsResolveEvents(t *testing.T) {
 		t.Fatal("Expected the placed bomb to tick in the resolve events, got none")
 	}
 
-	phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if phase != TurnPhaseIdle {
 		t.Errorf("second consume phase = %v, want %v", phase, TurnPhaseIdle)
 	}
@@ -285,7 +277,7 @@ func TestRoom_ConsumeCPUTurn_InvalidToken(t *testing.T) {
 	decider := &recordingDecider{}
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
-	if _, err := f.r.ConsumeCPUTurn("wrong"); !errors.Is(err, ErrInvalidToken) {
+	if _, err := f.r.ConsumeCPUTurn(wrongTokens); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("ConsumeCPUTurn() error = %v, want %v", err, ErrInvalidToken)
 	}
 
@@ -302,7 +294,7 @@ func TestRoom_ConsumeCPUTurn_LaunchesOnce(t *testing.T) {
 	f := cpuTurnFixture(t, withDecide(decider.decide))
 
 	for range 2 {
-		if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+		if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhasePlanning {
 			t.Fatalf("phase = %v, want %v", phase, TurnPhasePlanning)
 		}
 	}
@@ -327,7 +319,7 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 			name: "Match Replaced",
 			act: func(t *testing.T, f fixture) {
 				t.Helper()
-				if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+				if _, err := f.r.Rematch(f.tokens); err != nil {
 					t.Fatalf("Rematch() error = %v", err)
 				}
 			},
@@ -337,7 +329,7 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 			name: "Match Deleted",
 			act: func(t *testing.T, f fixture) {
 				t.Helper()
-				endAndDelete(t, f.r, f.tokens[0])
+				endAndDelete(t, f.r, f.tokens)
 			},
 			wantErr: ErrMatchNotFound,
 		},
@@ -345,7 +337,7 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 			name: "Match Already Ended",
 			act: func(t *testing.T, f fixture) {
 				t.Helper()
-				if _, err := f.r.Surrender(1, f.tokens[0]); err != nil {
+				if _, err := f.r.Surrender(1, f.tokens); err != nil {
 					t.Fatalf("Surrender() error = %v", err)
 				}
 			},
@@ -366,7 +358,7 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 			}
 			f := startedFixtureWith(t, cpuTurnCfg(), withDecide(decider.decide), firstCPUTurnPending)
 
-			if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+			if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhasePlanning {
 				t.Fatalf("launching consume phase = %v, want %v", phase, TurnPhasePlanning)
 			}
 			tt.act(t, f)
@@ -376,7 +368,7 @@ func TestRoom_CPUTurn_Abandons(t *testing.T) {
 				t.Errorf("Expected the abandoned turn to skip planning, got %d decide calls", got)
 			}
 
-			status, err := f.r.ConsumeCPUTurn(f.tokens[0])
+			status, err := f.r.ConsumeCPUTurn(f.tokens)
 			phase, planGameEvents, resolveTurnGameEvents := status.Phase, status.Plan, status.Resolve
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("ConsumeCPUTurn() error = %v, want %v", err, tt.wantErr)
@@ -405,7 +397,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 		d.Spawn = func(run func()) { go run() }
 	})
 
-	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhasePlanning {
 		t.Fatalf("phase = %v, want %v", phase, TurnPhasePlanning)
 	}
 	select {
@@ -448,7 +440,7 @@ func TestRoom_ReadsDuringCPUTurnDoNotRaceMatch(t *testing.T) {
 	if got, want := activeTeam, engine.Team1; got != want {
 		t.Errorf("active team after the CPU turn = %d, want %d", got, want)
 	}
-	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhaseReady {
 		t.Errorf("Expected phase %v after the CPU turn, got %v", TurnPhaseReady, phase)
 	}
 }
@@ -458,14 +450,14 @@ func TestRoom_CPUTurn_PanicReleasesRoomMutex(t *testing.T) {
 		withDecide(func(*engine.GameState, *rand.Rand) ([]engine.TurnCommand, error) { panic("decide exploded") }),
 		cpuTurnPending, bombPlacedBy(engine.NewUnitID(2, 0)))
 
-	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens)
 	f.held.runNext(t)
 
 	if got, want := mustState(t, f.r).Turn, 3; got != want {
 		t.Errorf("Expected the forfeited turn to still advance to %d, got %d", want, got)
 	}
 
-	turnPhase, _, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	turnPhase, _, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if got, want := turnPhase, TurnPhaseReady; got != want {
 		t.Errorf("Expected %v turnPhase return, got %v", want, got)
 	}
@@ -478,22 +470,22 @@ func TestRoom_ConsumeCPUTurn(t *testing.T) {
 	unitID := engine.NewUnitID(2, 0)
 	tests := []struct {
 		name     string
-		setup    func(t *testing.T) (*Room, string)
-		validate func(t *testing.T, turnPhase CPUTurnPhase, planGameEvents, resolveTurnGameEvents []engine.GameEvent, r *Room, token string)
+		setup    func(t *testing.T) (*Room, HeldTokens)
+		validate func(t *testing.T, turnPhase CPUTurnPhase, planGameEvents, resolveTurnGameEvents []engine.GameEvent, r *Room, tokens HeldTokens)
 	}{
 		{
 			name: "Success - TurnPhaseReady and clear status",
-			setup: func(t *testing.T) (*Room, string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				decider := &recordingDecider{plan: func(*engine.GameState, int) []engine.TurnCommand {
 					return []engine.TurnCommand{engine.NewMoveCommand(unitID, engine.Coordinate{X: 4, Y: 1})}
 				}}
 				f := cpuTurnFixture(t, withDecide(decider.decide))
-				consumeCPUTurnPhase(t, f.r, f.tokens[0])
+				consumeCPUTurnPhase(t, f.r, f.tokens)
 				f.held.runNext(t)
-				return f.r, f.tokens[0]
+				return f.r, f.tokens
 			},
-			validate: func(t *testing.T, turnPhase CPUTurnPhase, planGameEvents, resolveTurnGameEvents []engine.GameEvent, r *Room, token string) {
+			validate: func(t *testing.T, turnPhase CPUTurnPhase, planGameEvents, resolveTurnGameEvents []engine.GameEvent, r *Room, tokens HeldTokens) {
 				t.Helper()
 
 				if got, want := turnPhase, TurnPhaseReady; got != want {
@@ -503,7 +495,7 @@ func TestRoom_ConsumeCPUTurn(t *testing.T) {
 					t.Errorf("Expected the move in planGameEvents, got %#v", planGameEvents)
 				}
 
-				phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, r, token)
+				phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, r, tokens)
 				if got, want := phase, TurnPhaseIdle; got != want {
 					t.Errorf("Expected the second consume to return %v, got %v", want, got)
 				}
@@ -514,12 +506,12 @@ func TestRoom_ConsumeCPUTurn(t *testing.T) {
 		},
 		{
 			name: "Success - non-TurnPhaseReady and do nothing",
-			setup: func(t *testing.T) (*Room, string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				f := cpuTurnFixture(t, nil)
-				return f.r, f.tokens[0]
+				return f.r, f.tokens
 			},
-			validate: func(t *testing.T, turnPhase CPUTurnPhase, planGameEvents, resolveTurnGameEvents []engine.GameEvent, r *Room, token string) {
+			validate: func(t *testing.T, turnPhase CPUTurnPhase, planGameEvents, resolveTurnGameEvents []engine.GameEvent, r *Room, tokens HeldTokens) {
 				t.Helper()
 
 				if got, want := turnPhase, TurnPhasePlanning; got != want {
@@ -529,7 +521,7 @@ func TestRoom_ConsumeCPUTurn(t *testing.T) {
 					t.Errorf("Expected no events while planning, got %#v and %#v", planGameEvents, resolveTurnGameEvents)
 				}
 
-				if phase, _, _ := consumeCPUTurnPhase(t, r, token); phase != TurnPhasePlanning {
+				if phase, _, _ := consumeCPUTurnPhase(t, r, tokens); phase != TurnPhasePlanning {
 					t.Errorf("Expected the second consume to stay at %v, got %v", TurnPhasePlanning, phase)
 				}
 			},
@@ -538,12 +530,12 @@ func TestRoom_ConsumeCPUTurn(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, token := tt.setup(t)
-			status, err := r.ConsumeCPUTurn(token)
+			r, tokens := tt.setup(t)
+			status, err := r.ConsumeCPUTurn(tokens)
 			if err != nil {
 				t.Fatalf("ConsumeCPUTurn() error = %v", err)
 			}
-			tt.validate(t, status.Phase, status.Plan, status.Resolve, r, token)
+			tt.validate(t, status.Phase, status.Plan, status.Resolve, r, tokens)
 		})
 	}
 }
@@ -553,26 +545,26 @@ func TestRoom_CPUTurnGate(t *testing.T) {
 
 	calls := []struct {
 		name     string
-		call     func(r *Room, token string) error
+		call     func(r *Room, tokens HeldTokens) error
 		resolved bool
 	}{
 		{
 			name: "SubmitTurnCommand",
-			call: func(r *Room, token string) error {
-				_, err := r.Submit(cpuMove, token)
+			call: func(r *Room, tokens HeldTokens) error {
+				_, err := r.Submit(cpuMove, tokens)
 				return err
 			},
 		},
 		{
 			name: "ResetTurn",
-			call: func(r *Room, token string) error {
-				return r.Reset(token)
+			call: func(r *Room, tokens HeldTokens) error {
+				return r.Reset(tokens)
 			},
 		},
 		{
 			name: "ResolveTurn",
-			call: func(r *Room, token string) error {
-				_, _, err := r.Resolve(token)
+			call: func(r *Room, tokens HeldTokens) error {
+				_, _, err := r.Resolve(tokens)
 				return err
 			},
 			resolved: true,
@@ -589,20 +581,19 @@ func TestRoom_CPUTurnGate(t *testing.T) {
 			t.Run(c.name+"/"+phase, func(t *testing.T) {
 				f := cpuTurnFixture(t, withDecide((&recordingDecider{}).decide))
 
-				callToken, wantErr := f.tokens[1], error(nil)
+				wantErr := error(nil)
 				turn, team := 2, engine.Team2
 				switch phase {
 				case "Planning":
-					consumeCPUTurnPhase(t, f.r, f.tokens[0])
+					consumeCPUTurnPhase(t, f.r, f.tokens)
 					wantErr = ErrCPUTurnInProgress
 				case "Ready":
-					consumeCPUTurnPhase(t, f.r, f.tokens[0])
+					consumeCPUTurnPhase(t, f.r, f.tokens)
 					f.held.runNext(t)
-					callToken = f.tokens[0]
 					turn, team = 3, 1
 				}
 
-				err := c.call(f.r, callToken)
+				err := c.call(f.r, f.tokens)
 				if !errors.Is(err, wantErr) {
 					t.Fatalf("error = %v, want %v", err, wantErr)
 				}
@@ -625,12 +616,12 @@ func TestRoom_CPUTurnGate(t *testing.T) {
 func TestRoom_CPUTurnGate_NotGated(t *testing.T) {
 	f := cpuTurnFixture(t, nil)
 
-	phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if want := TurnPhasePlanning; phase != want {
 		t.Errorf("ConsumeCPUTurn phase = %v, want %v", phase, want)
 	}
 
-	surrenderEvents, err := f.r.Surrender(1, f.tokens[0])
+	surrenderEvents, err := f.r.Surrender(1, f.tokens)
 	if err != nil {
 		t.Fatalf("Surrender() error = %v", err)
 	}
@@ -642,7 +633,7 @@ func TestRoom_CPUTurnGate_NotGated(t *testing.T) {
 	}
 
 	f.held.runNext(t)
-	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if want := TurnPhaseReady; phase != want {
 		t.Errorf("ConsumeCPUTurn phase after the abandoned turn = %v, want %v", phase, want)
 	}
@@ -682,9 +673,9 @@ func TestRoom_CPUTurn_DecideError(t *testing.T) {
 				d.Logger = slog.New(h)
 			})
 
-			consumeCPUTurnPhase(t, f.r, f.tokens[0])
+			consumeCPUTurnPhase(t, f.r, f.tokens)
 			f.held.runNext(t)
-			phase, planGameEvents, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+			phase, planGameEvents, _ := consumeCPUTurnPhase(t, f.r, f.tokens)
 
 			if got, want := decider.calls, 1; got != want {
 				t.Errorf("decide calls = %d, want %d", got, want)
@@ -742,7 +733,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 		t.Fatal("Expected hazards at creation with MaxTurns 0")
 	}
 
-	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhasePlanning {
 		t.Fatalf("launching consume phase = %v, want %v", phase, TurnPhasePlanning)
 	}
 	f.held.runNext(t)
@@ -760,7 +751,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 		}
 	}
 
-	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	phase, planGameEvents, resolveTurnGameEvents := consumeCPUTurnPhase(t, f.r, f.tokens)
 	if got, want := phase, TurnPhaseReady; got != want {
 		t.Errorf("Expected first consume %v, got %v", want, got)
 	}
@@ -779,7 +770,7 @@ func TestRoom_CPUTurn_EndsMatch(t *testing.T) {
 		}
 	}
 	for consume := 2; consume <= 3; consume++ {
-		phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, f.r, f.tokens[0])
+		phase, planAgain, resolveAgain := consumeCPUTurnPhase(t, f.r, f.tokens)
 		if got, want := phase, TurnPhaseIdle; got != want {
 			t.Errorf("Expected consume %d to be %v, got %v", consume, want, got)
 		}
@@ -798,7 +789,7 @@ func TestRoom_CPUTurn_DecideScribblingOnItsStateLeavesTheMatchAlone(t *testing.T
 		return nil, nil
 	}
 	f := cpuTurnFixture(t, withDecide(scribble))
-	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens)
 	f.held.runAll()
 
 	gs, err := f.r.State()
@@ -816,7 +807,7 @@ func TestRoom_ConsumeCPUTurn_SynchronousSpawnDoesNotDeadlock(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		consumeCPUTurnPhase(t, f.r, f.tokens[0])
+		consumeCPUTurnPhase(t, f.r, f.tokens)
 	}()
 	select {
 	case <-done:
@@ -824,7 +815,7 @@ func TestRoom_ConsumeCPUTurn_SynchronousSpawnDoesNotDeadlock(t *testing.T) {
 		t.Fatal("ConsumeCPUTurn() hung: a Spawn that runs its function before returning deadlocked on the room lock")
 	}
 
-	if phase, _, resolve := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhaseReady || len(resolve) == 0 {
+	if phase, _, resolve := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhaseReady || len(resolve) == 0 {
 		t.Errorf("second ConsumeCPUTurn() = phase %v with %d resolve events, want Ready with events", phase, len(resolve))
 	}
 }
@@ -834,7 +825,7 @@ func TestRoom_ConsumeCPUTurn_SpawnThatDropsRunKeepsPlanning(t *testing.T) {
 	f := cpuTurnFixture(t, func(d *Deps) { d.Spawn = func(func()) { spawns++ } })
 
 	for range 2 {
-		if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+		if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhasePlanning {
 			t.Fatalf("ConsumeCPUTurn() phase = %v, want %v", phase, TurnPhasePlanning)
 		}
 	}
@@ -843,14 +834,14 @@ func TestRoom_ConsumeCPUTurn_SpawnThatDropsRunKeepsPlanning(t *testing.T) {
 	}
 
 	cpuMove := engine.NewMoveCommand(engine.NewUnitID(2, 0), engine.Coordinate{X: 4, Y: 1})
-	if _, err := f.r.Submit(cpuMove, f.tokens[1]); !errors.Is(err, ErrCPUTurnInProgress) {
+	if _, err := f.r.Submit(cpuMove, f.tokens); !errors.Is(err, ErrCPUTurnInProgress) {
 		t.Errorf("Submit() error = %v, want %v", err, ErrCPUTurnInProgress)
 	}
 
-	if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+	if _, err := f.r.Rematch(f.tokens); err != nil {
 		t.Fatalf("Rematch() error = %v", err)
 	}
-	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens[0]); phase != TurnPhasePlanning {
+	if phase, _, _ := consumeCPUTurnPhase(t, f.r, f.tokens); phase != TurnPhasePlanning {
 		t.Fatalf("ConsumeCPUTurn() after Rematch phase = %v, want %v", phase, TurnPhasePlanning)
 	}
 	if spawns != 2 {
@@ -893,9 +884,9 @@ func seededFixture(t *testing.T, d *drawRecorder, out io.Writer) fixture {
 
 func runCPUTurnNow(t *testing.T, f fixture) {
 	t.Helper()
-	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens)
 	f.held.runNext(t)
-	consumeCPUTurnPhase(t, f.r, f.tokens[0])
+	consumeCPUTurnPhase(t, f.r, f.tokens)
 }
 
 func TestRoom_CPUTurn_SameSeedAndTurnDrawTheSame(t *testing.T) {
@@ -914,7 +905,7 @@ func TestRoom_CPUTurn_EachTurnDrawsAnew(t *testing.T) {
 	f := seededFixture(t, d, io.Discard)
 
 	runCPUTurnNow(t, f)
-	if _, _, err := f.r.Resolve(f.tokens[0]); err != nil {
+	if _, _, err := f.r.Resolve(f.tokens); err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
 	runCPUTurnNow(t, f)
@@ -954,7 +945,7 @@ func TestRoom_CPUTurn_DrawsFromTheLoggedSeed(t *testing.T) {
 			name: "Rematch",
 			newMatch: func(t *testing.T, f *fixture) {
 				t.Helper()
-				if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+				if _, err := f.r.Rematch(f.tokens); err != nil {
 					t.Fatalf("Rematch() error = %v", err)
 				}
 			},
@@ -964,7 +955,7 @@ func TestRoom_CPUTurn_DrawsFromTheLoggedSeed(t *testing.T) {
 			name: "Delete then Start",
 			newMatch: func(t *testing.T, f *fixture) {
 				t.Helper()
-				endAndDelete(t, f.r, f.tokens[0])
+				endAndDelete(t, f.r, f.tokens)
 				tokens, err := f.r.Start(cpuTurnCfg())
 				if err != nil {
 					t.Fatalf("Start() error = %v", err)

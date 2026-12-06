@@ -46,6 +46,12 @@ make run-server
 
 Then go to http://localhost:8080.
 
+### Player Cookies and REST Clients
+
+Creating or rematching a match sets one cookie per team, `team1-token` and `team2-token`. Every request that changes a match needs them, so a REST client keeps a cookie jar (`curl -c jar.txt -b jar.txt`).
+
+The cookies are `Secure`, so a browser sends them only over HTTPS. Set `INSECURE_COOKIES=1` (`true` also works) to drop `Secure` when you serve the game over plain HTTP, for example on `http://localhost` in Safari, which does not keep a `Secure` cookie there. `make run-server` sets it.
+
 ---
 
 [Visit oscarhkli.com for more](https://oscarhkli.com/)

@@ -13,12 +13,12 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strings"
 )
 
 type Handler struct {
-	Manager *ServerStateManager
-	Logger  *slog.Logger
+	Manager       *ServerStateManager
+	Logger        *slog.Logger
+	secureCookies bool
 }
 
 type HandlerOption func(*Handler)
@@ -29,27 +29,22 @@ func WithHandlerLogger(logger *slog.Logger) HandlerOption {
 	}
 }
 
+func WithInsecureCookies() HandlerOption {
+	return func(h *Handler) {
+		h.secureCookies = false
+	}
+}
+
 func NewHandler(m *ServerStateManager, opts ...HandlerOption) *Handler {
 	h := &Handler{
-		Manager: m,
-		Logger:  slog.Default(),
+		Manager:       m,
+		Logger:        slog.Default(),
+		secureCookies: true,
 	}
 	for _, opt := range opts {
 		opt(h)
 	}
 	return h
-}
-
-func (h *Handler) extractBearerToken(r *http.Request) (string, error) {
-	auth := r.Header.Get("Authorization")
-	if auth == "" {
-		return "", room.ErrInvalidToken
-	}
-	token := strings.TrimPrefix(auth, "Bearer ")
-	if token == auth {
-		return "", room.ErrInvalidToken
-	}
-	return token, nil
 }
 
 type statusError struct {
@@ -61,28 +56,6 @@ func (e *statusError) Error() string { return e.text }
 
 func badRequest(text string) error {
 	return &statusError{status: http.StatusBadRequest, text: text}
-}
-
-type tokenKey struct{}
-
-type tokenResult struct {
-	token string
-	err   error
-}
-
-func (h *Handler) withToken(next api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
-	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		token, err := h.extractBearerToken(r)
-		return next(context.WithValue(ctx, tokenKey{}, tokenResult{token: token, err: err}), w, r, request)
-	}
-}
-
-func tokenFromContext(ctx context.Context) (string, error) {
-	res, ok := ctx.Value(tokenKey{}).(tokenResult)
-	if !ok {
-		return "", room.ErrInvalidToken
-	}
-	return res.token, res.err
 }
 
 func (h *Handler) responseError(w http.ResponseWriter, r *http.Request, err error) {
@@ -169,11 +142,11 @@ func (h *Handler) CreateMatch(_ context.Context, request api.CreateMatchRequestO
 		return nil, err
 	}
 	h.Logger.Info("match created", "roomID", request.RoomID)
-	return api.CreateMatch201JSONResponse(wireMatchCreated(tokens)), nil
+	return createMatchWithCookies{api.CreateMatch201JSONResponse{Success: true}, h.tokenCookies(request.RoomID, tokens)}, nil
 }
 
 func (h *Handler) Rematch(ctx context.Context, request api.RematchRequestObject) (api.RematchResponseObject, error) {
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -181,16 +154,16 @@ func (h *Handler) Rematch(ctx context.Context, request api.RematchRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := rm.Rematch(token)
+	renewed, err := rm.Rematch(tokens)
 	if err != nil {
 		return nil, err
 	}
 	h.Logger.Info("rematch created", "roomID", request.RoomID)
-	return api.Rematch201JSONResponse(wireMatchCreated(tokens)), nil
+	return rematchWithCookies{api.Rematch201JSONResponse{Success: true}, h.tokenCookies(request.RoomID, renewed)}, nil
 }
 
 func (h *Handler) DeleteMatch(ctx context.Context, request api.DeleteMatchRequestObject) (api.DeleteMatchResponseObject, error) {
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -198,11 +171,11 @@ func (h *Handler) DeleteMatch(ctx context.Context, request api.DeleteMatchReques
 	if err != nil {
 		return nil, err
 	}
-	if err := rm.Delete(token); err != nil {
+	if err := rm.Delete(tokens); err != nil {
 		return nil, err
 	}
 	h.Logger.Info("match deleted", "roomID", request.RoomID)
-	return api.DeleteMatch204Response{}, nil
+	return deleteMatchWithCookies{api.DeleteMatch204Response{}, h.expiredTokenCookies(request.RoomID)}, nil
 }
 
 func (h *Handler) GetMatchState(_ context.Context, request api.GetMatchStateRequestObject) (api.GetMatchStateResponseObject, error) {
@@ -222,7 +195,7 @@ func (h *Handler) SubmitTurnCommand(ctx context.Context, request api.SubmitTurnC
 	if err != nil {
 		return nil, err
 	}
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +203,7 @@ func (h *Handler) SubmitTurnCommand(ctx context.Context, request api.SubmitTurnC
 	if err != nil {
 		return nil, err
 	}
-	gameEvents, err := rm.Submit(cmd, token)
+	gameEvents, err := rm.Submit(cmd, tokens)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +211,7 @@ func (h *Handler) SubmitTurnCommand(ctx context.Context, request api.SubmitTurnC
 }
 
 func (h *Handler) ConsumeCPUTurn(ctx context.Context, request api.ConsumeCPUTurnRequestObject) (api.ConsumeCPUTurnResponseObject, error) {
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +219,7 @@ func (h *Handler) ConsumeCPUTurn(ctx context.Context, request api.ConsumeCPUTurn
 	if err != nil {
 		return nil, err
 	}
-	status, err := rm.ConsumeCPUTurn(token)
+	status, err := rm.ConsumeCPUTurn(tokens)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +232,7 @@ func (h *Handler) ConsumeCPUTurn(ctx context.Context, request api.ConsumeCPUTurn
 }
 
 func (h *Handler) ResetTurn(ctx context.Context, request api.ResetTurnRequestObject) (api.ResetTurnResponseObject, error) {
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -267,14 +240,14 @@ func (h *Handler) ResetTurn(ctx context.Context, request api.ResetTurnRequestObj
 	if err != nil {
 		return nil, err
 	}
-	if err := rm.Reset(token); err != nil {
+	if err := rm.Reset(tokens); err != nil {
 		return nil, err
 	}
 	return api.ResetTurn204Response{}, nil
 }
 
 func (h *Handler) ResolveTurn(ctx context.Context, request api.ResolveTurnRequestObject) (api.ResolveTurnResponseObject, error) {
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +255,7 @@ func (h *Handler) ResolveTurn(ctx context.Context, request api.ResolveTurnReques
 	if err != nil {
 		return nil, err
 	}
-	planGameEvents, resolveTurnGameEvents, err := rm.Resolve(token)
+	planGameEvents, resolveTurnGameEvents, err := rm.Resolve(tokens)
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +267,7 @@ func (h *Handler) ResolveTurn(ctx context.Context, request api.ResolveTurnReques
 }
 
 func (h *Handler) Surrender(ctx context.Context, request api.SurrenderRequestObject) (api.SurrenderResponseObject, error) {
-	token, err := tokenFromContext(ctx)
+	tokens, err := heldTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +279,7 @@ func (h *Handler) Surrender(ctx context.Context, request api.SurrenderRequestObj
 	if err != nil {
 		return nil, err
 	}
-	gameEvents, err := rm.Surrender(teamID, token)
+	gameEvents, err := rm.Surrender(teamID, tokens)
 	if err != nil {
 		return nil, err
 	}
@@ -545,10 +518,6 @@ func wireCatalog(archetypes []engine.Archetype, stagePresets []engine.StagePrese
 			return api.StagePreset{Name: p.Name, Description: p.Description, Width: p.Width, Height: p.Height, MaxTurns: p.MaxTurns}
 		}),
 	}
-}
-
-func wireMatchCreated(tokens [2]string) api.CreateMatchResponse {
-	return api.CreateMatchResponse{Success: true, PlayerTokens: tokens[:]}
 }
 
 func engineTurnCommand(cmd api.TurnCommand) (engine.TurnCommand, error) {

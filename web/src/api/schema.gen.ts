@@ -505,7 +505,6 @@ export interface components {
         };
         CreateMatchResponse: {
             success: boolean;
-            playerTokens: string[];
         };
         CpuTurnResponse: {
             turnPhase: components["schemas"]["CPUTurnPhase"];

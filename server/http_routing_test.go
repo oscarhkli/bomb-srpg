@@ -349,7 +349,7 @@ func TestHTTPRouting(t *testing.T) {
 				strings.Contains(tt.name, "cpu-turn") ||
 				strings.Contains(tt.name, "surrender") || strings.Contains(tt.name, "rematch") ||
 				(tt.method == http.MethodDelete && strings.HasSuffix(tt.path, "/match")) {
-				req.Header.Set("Authorization", "Bearer dummy-token")
+				addTokenCookies(req, wrongTokens)
 			}
 
 			resp, err := http.DefaultClient.Do(req)
@@ -413,7 +413,7 @@ func TestStartTurnRouteRemoved(t *testing.T) {
 	RegisterRoutes(mux, NewHandler(s))
 
 	req := httptest.NewRequest(http.MethodPost, "/api/match-rooms/"+roomID+"/match/start-turn", nil)
-	req.Header.Set("Authorization", "Bearer "+tokens[0])
+	addTokenCookies(req, tokens)
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
 
@@ -428,7 +428,7 @@ func TestOldCPUConsumeRouteRemoved(t *testing.T) {
 	RegisterRoutes(mux, NewHandler(s))
 
 	req := httptest.NewRequest(http.MethodPost, "/api/match-rooms/"+roomID+"/match/cpu-status/consume", nil)
-	req.Header.Set("Authorization", "Bearer "+tokens[0])
+	addTokenCookies(req, tokens)
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
 

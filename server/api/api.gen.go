@@ -470,8 +470,7 @@ type CreateMatchRequest struct {
 
 // CreateMatchResponse defines model for CreateMatchResponse.
 type CreateMatchResponse struct {
-	PlayerTokens []string `json:"playerTokens"`
-	Success      bool     `json:"success"`
+	Success bool `json:"success"`
 }
 
 // CreateMatchRoomResponse defines model for CreateMatchRoomResponse.

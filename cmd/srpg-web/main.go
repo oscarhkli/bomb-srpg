@@ -42,6 +42,18 @@ func listenAddr(getenv func(string) string) (string, error) {
 	return ":" + strconv.Itoa(n), nil
 }
 
+func insecureCookies(getenv func(string) string) (bool, error) {
+	value := getenv("INSECURE_COOKIES")
+	if value == "" {
+		return false, nil
+	}
+	insecure, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("invalid INSECURE_COOKIES %q: want a boolean", value)
+	}
+	return insecure, nil
+}
+
 const (
 	readTimeout     = 5 * time.Second
 	writeTimeout    = 5 * time.Second
@@ -49,11 +61,11 @@ const (
 	healthTimeout   = 2 * time.Second
 )
 
-func newHandler(ctx context.Context, logger *slog.Logger, webDir string) http.Handler {
+func newHandler(ctx context.Context, logger *slog.Logger, webDir string, opts ...server.HandlerOption) http.Handler {
 	server.InstallJSONCodec()
 
 	serverState := server.NewServerStateManager(server.WithLogger(logger))
-	handler := server.NewHandler(serverState, server.WithHandlerLogger(logger))
+	handler := server.NewHandler(serverState, append([]server.HandlerOption{server.WithHandlerLogger(logger)}, opts...)...)
 
 	go serverState.RunCleanupLoop(ctx, server.CleanupInterval, time.Now)
 
@@ -62,7 +74,9 @@ func newHandler(ctx context.Context, logger *slog.Logger, webDir string) http.Ha
 
 	server.RegisterRoutes(r, handler)
 
-	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, r)))
+	protection := http.NewCrossOriginProtection()
+
+	return server.SecurityHeaders(server.AccessLog(logger, server.RecoverPanic(logger, protection.Handler(r))))
 }
 
 func main() {
@@ -79,6 +93,16 @@ func main() {
 		os.Exit(code)
 	}
 
+	insecure, err := insecureCookies(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	var handlerOpts []server.HandlerOption
+	if insecure {
+		handlerOpts = append(handlerOpts, server.WithInsecureCookies())
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: logLevelFromEnv(os.Getenv("LOG_LEVEL"))}))
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -86,7 +110,7 @@ func main() {
 
 	s := &http.Server{
 		Addr:         addr,
-		Handler:      newHandler(ctx, logger, "./web/dist"),
+		Handler:      newHandler(ctx, logger, "./web/dist", handlerOpts...),
 		ReadTimeout:  readTimeout,
 		WriteTimeout: writeTimeout,
 	}

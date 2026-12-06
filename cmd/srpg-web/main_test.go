@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bomb-srpg/server"
 	"bytes"
 	"context"
 	"encoding/json/v2"
@@ -246,5 +247,90 @@ func TestNewHandlerAccessLogsPanic(t *testing.T) {
 
 	if want := (requestLine{"request", "ERROR", "POST /api/match-rooms", 500}); got != want {
 		t.Errorf("line = %+v, want %+v", got, want)
+	}
+}
+
+func TestInsecureCookies(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		want    bool
+		wantErr bool
+	}{
+		{name: "unset is false", value: "", want: false},
+		{name: "1", value: "1", want: true},
+		{name: "true", value: "true", want: true},
+		{name: "0", value: "0", want: false},
+		{name: "false", value: "false", want: false},
+		{name: "unrecognized", value: "maybe", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := insecureCookies(func(key string) string {
+				if key != "INSECURE_COOKIES" {
+					t.Errorf("getenv(%q), want INSECURE_COOKIES", key)
+				}
+				return tt.value
+			})
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("insecureCookies(%q) error = %v, wantErr %v", tt.value, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("insecureCookies(%q) = %v, want %v", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewHandlerCrossOriginProtection(t *testing.T) {
+	const slots = `"p1Slots":[{"archetype":"King","role":"King"},{"archetype":"Fighter","role":"Normal"}],` +
+		`"p2Slots":[{"archetype":"King","role":"King"},{"archetype":"Witch","role":"Normal"}]`
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := newHandler(ctx, slog.New(slog.DiscardHandler), t.TempDir(), server.WithInsecureCookies())
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/match-rooms", nil))
+	room := rr.Header().Get("Location")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, room+"/match", strings.NewReader(`{"gameCfg":{"stagePreset":"Plain","maxTurns":10,`+slots+`}}`)))
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create match status = %d, body %q", rr.Code, rr.Body.String())
+	}
+	cookies := rr.Result().Cookies()
+
+	tests := []struct {
+		name    string
+		method  string
+		path    string
+		headers map[string]string
+		cookies bool
+		want    int
+	}{
+		{name: "no Sec-Fetch-Site and no cookie", method: http.MethodPost, path: room + "/match/reset", want: http.StatusUnauthorized},
+		{name: "same-origin without a cookie", method: http.MethodPost, path: room + "/match/reset", headers: map[string]string{"Sec-Fetch-Site": "same-origin"}, want: http.StatusUnauthorized},
+		{name: "same-origin with cookies", method: http.MethodPost, path: room + "/match/reset", headers: map[string]string{"Sec-Fetch-Site": "same-origin"}, cookies: true, want: http.StatusNoContent},
+		{name: "same-site with cookies", method: http.MethodPost, path: room + "/match/reset", headers: map[string]string{"Sec-Fetch-Site": "same-site"}, cookies: true, want: http.StatusForbidden},
+		{name: "cross-site with cookies", method: http.MethodPost, path: room + "/match/reset", headers: map[string]string{"Sec-Fetch-Site": "cross-site"}, cookies: true, want: http.StatusForbidden},
+		{name: "foreign Origin with cookies", method: http.MethodPost, path: room + "/match/reset", headers: map[string]string{"Origin": "http://evil.example"}, cookies: true, want: http.StatusForbidden},
+		{name: "cross-site GET", method: http.MethodGet, path: room + "/match/state", headers: map[string]string{"Sec-Fetch-Site": "cross-site"}, want: http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			for k, v := range tt.headers {
+				req.Header.Set(k, v)
+			}
+			if tt.cookies {
+				for _, c := range cookies {
+					req.AddCookie(c)
+				}
+			}
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, req)
+			if rr.Code != tt.want {
+				t.Errorf("status = %d, want %d, body %q", rr.Code, tt.want, rr.Body.String())
+			}
+		})
 	}
 }

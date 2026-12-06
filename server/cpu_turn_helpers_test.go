@@ -81,13 +81,13 @@ func moveThenBombPlan(t *testing.T, unitID engine.UnitID, dest engine.Coordinate
 	}
 }
 
-func newCPUTurnHandlerRoom(t *testing.T, opts ...Option) (string, [2]string, *ServerStateManager, *Handler) {
+func newCPUTurnHandlerRoom(t *testing.T, opts ...Option) (string, room.HeldTokens, *ServerStateManager, *Handler) {
 	t.Helper()
 	roomID, tokens, s := newCPUTurnRoom(t, opts...)
 	return roomID, tokens, s, NewHandler(s)
 }
 
-func consumeCPUTurnPhase(t *testing.T, s *ServerStateManager, roomID, token string) (room.CPUTurnPhase, []engine.GameEvent) {
+func consumeCPUTurnPhase(t *testing.T, s *ServerStateManager, roomID string, token room.HeldTokens) (room.CPUTurnPhase, []engine.GameEvent) {
 	t.Helper()
 	status, err := mustRoom(t, s, roomID).ConsumeCPUTurn(token)
 	if err != nil {
@@ -96,7 +96,7 @@ func consumeCPUTurnPhase(t *testing.T, s *ServerStateManager, roomID, token stri
 	return status.Phase, status.Plan
 }
 
-func newCPUTurnRoom(t *testing.T, opts ...Option) (string, [2]string, *ServerStateManager) {
+func newCPUTurnRoom(t *testing.T, opts ...Option) (string, room.HeldTokens, *ServerStateManager) {
 	t.Helper()
 	roomID, tokens, s := createTestRoomWithCfg(t, vsCPUGameCfg(), append([]Option{arrangedMatch(cpuTurnPending)}, opts...)...)
 	return roomID, tokens, s

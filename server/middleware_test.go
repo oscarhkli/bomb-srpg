@@ -103,7 +103,7 @@ func accessLines(t *testing.T, h func(*slog.Logger) http.Handler, req *http.Requ
 
 func TestAccessLog_Fields(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/rooms/AB12?token=sekret-query", nil)
-	req.Header.Set("Authorization", "Bearer sekret-header")
+	req.Header.Set("Cookie", "team1-token=sekret-header")
 
 	line := accessLines(t, func(logger *slog.Logger) http.Handler {
 		mux := http.NewServeMux()

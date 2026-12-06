@@ -132,7 +132,7 @@ func TestServerStateManager_cleanupInactiveRooms(t *testing.T) {
 		t.Fatalf("createMatchRoom() error = %v", err)
 	}
 	endedTokens := mustCreateMatch(t, s, endedID, validGameCfg())
-	if _, err := mustRoom(t, s, endedID).Surrender(1, endedTokens[0]); err != nil {
+	if _, err := mustRoom(t, s, endedID).Surrender(1, endedTokens); err != nil {
 		t.Fatalf("Surrender() error = %v", err)
 	}
 

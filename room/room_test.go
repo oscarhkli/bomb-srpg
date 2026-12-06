@@ -35,7 +35,7 @@ func TestRoom_Rematch_KeepsMatchWhenBuildFails(t *testing.T) {
 	}
 	wantSeed := r.cpuSeed
 
-	_, err = r.Rematch(tokens[0])
+	_, err = r.Rematch(tokens)
 	if !errors.Is(err, ErrInvalidConfig) {
 		t.Fatalf("Rematch() error = %v, want %v", err, ErrInvalidConfig)
 	}
@@ -60,7 +60,7 @@ func TestRoom_Rematch_ReplacesMatchAndKeepsTokens(t *testing.T) {
 	}
 	first := r.match
 
-	got, err := r.Rematch(tokens[0])
+	got, err := r.Rematch(tokens)
 	if err != nil {
 		t.Fatalf("Rematch() error = %v", err)
 	}
@@ -86,7 +86,7 @@ func TestRoom_Rematch_WithoutConfig(t *testing.T) {
 	r.cfg = nil
 	r.mu.Unlock()
 
-	_, err = r.Rematch(tokens[0])
+	_, err = r.Rematch(tokens)
 	if !errors.Is(err, ErrMatchNotFound) {
 		t.Errorf("Rematch() error = %v, want %v", err, ErrMatchNotFound)
 	}
@@ -120,7 +120,7 @@ func TestRoom_NewMatch_ReceivesAFreshHazardSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
-	if _, err := r.Rematch(tokens[0]); err != nil {
+	if _, err := r.Rematch(tokens); err != nil {
 		t.Fatalf("Rematch() error = %v", err)
 	}
 
