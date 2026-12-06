@@ -29,7 +29,6 @@ import {
 } from '../test/fixtures';
 import {
   initRoom,
-  initToken,
   getMatchState,
   getMatchConfig,
   getAllowedTiles,
@@ -89,7 +88,7 @@ function queueMatchStates(...states: GameState[]): void {
 
 async function bootScene(overrides: Partial<MatchSceneData> = {}): Promise<MatchScene> {
   const scene = new MatchScene();
-  scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], ...overrides });
+  scene.create({ roomId: 'room-abc', ...overrides });
   await flush();
   return scene;
 }
@@ -187,11 +186,11 @@ describe('MatchScene', () => {
     expect(getMatchState).toHaveBeenCalledTimes(2);
   });
 
-  it('never logs roomId or playerTokens to the console', async () => {
+  it('never logs roomId to the console', async () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     queueMatchStates(makeState({ grid: [[plainTile()]] }));
 
-    await bootScene({ roomId: 'room-xyz', playerTokens: ['tok1', 'tok2'] });
+    await bootScene({ roomId: 'room-xyz' });
 
     expect(consoleSpy).not.toHaveBeenCalledWith(
       expect.stringContaining('roomId'),
@@ -223,33 +222,28 @@ describe('MatchScene', () => {
     expect(mockScene.cameras.main.centerOn).not.toHaveBeenCalled();
   });
 
-  it('calls initToken exactly once at turn start (beginTurn), not on unit click', async () => {
+  it('opens the TurnCommandPanel when clicking a unit of the active team', async () => {
     const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
     queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] }));
 
-    await bootScene({ playerTokens: ['team1-token', 'team2-token'] });
-    expect(initToken).toHaveBeenCalledWith('team1-token');
-    expect(initToken).toHaveBeenCalledOnce();
+    await bootScene();
 
     const containersBefore = mockScene.add.container.mock.calls.length;
     pointerDownOf(occupantSprite(0))();
 
     expect(mockScene.add.container.mock.calls.length).toBe(containersBefore + 4);
-    expect(initToken).toHaveBeenCalledOnce();
   });
 
-  it('does not open TurnCommandPanel or call initToken again when clicking a unit off the active team', async () => {
+  it('does not open TurnCommandPanel when clicking a unit off the active team', async () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const unit = makeUnit({ id: unitID(7), team: 2, position: { x: 0, y: 0 } });
     queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] }));
 
     await bootScene();
-    expect(initToken).toHaveBeenCalledOnce();
 
     const graphicsBefore = mockScene.add.graphics.mock.calls.length;
     pointerDownOf(occupantSprite(0))();
 
-    expect(initToken).toHaveBeenCalledOnce();
     expect(consoleSpy).toHaveBeenCalledWith('Unit 7 is clicked', unit);
     expect(mockScene.add.graphics.mock.calls.length).toBe(graphicsBefore);
     consoleSpy.mockRestore();
@@ -843,7 +837,7 @@ describe('MatchScene', () => {
   async function setUpEmptyBoardAndClickResolve(activeTeam = 1): Promise<void> {
     queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam }));
 
-    await bootScene({ playerTokens: ['team1-token', 'team2-token'] });
+    await bootScene();
 
     clickSummaryPanelButton('resolve');
   }
@@ -912,9 +906,8 @@ describe('MatchScene', () => {
     );
   });
 
-  it('on confirmed resolve: inits the active team token, calls resolveTurn, hands resolveTurnGameEvents to the player, then loops back into beginTurn for the next turn', async () => {
+  it('on confirmed resolve: calls resolveTurn, hands resolveTurnGameEvents to the player, then loops back into beginTurn for the next turn', async () => {
     await setUpEmptyBoardAndClickResolve(2);
-    expect(initToken).toHaveBeenCalledWith('team2-token');
     vi.mocked(getMatchState).mockResolvedValue(makeState({ grid: [[plainTile()]], activeTeam: 1 }));
     const resolveTurnGameEvents: GameEvent[] = [
       { type: 'bombCountdownUpdated', bombId: bombID(1), position: { x: 0, y: 0 }, countdown: 2 },
@@ -932,7 +925,6 @@ describe('MatchScene', () => {
     expect(deps.gameStateSnapshot.activeTeam).toBe(2);
 
     expect(turnBannerPlay).toHaveBeenCalledTimes(2);
-    expect(initToken).toHaveBeenCalledWith('team1-token');
   });
 
   it('discards planGameEvents from the resolve response instead of replaying them', async () => {
@@ -980,7 +972,7 @@ describe('MatchScene', () => {
     );
     vi.mocked(resolveTurn).mockResolvedValue({ planGameEvents: [], resolveTurnGameEvents: [] });
 
-    await bootScene({ playerTokens: ['team1-token', 'team2-token'] });
+    await bootScene();
 
     const unitGraphics = occupantSprite(0);
 
@@ -1030,7 +1022,7 @@ describe('MatchScene', () => {
   });
 
   describe('turn start sequence', () => {
-    it('calls getMatchState -> initToken -> TurnBanner.play in order for a normal turn', async () => {
+    it('calls getMatchState -> TurnBanner.play in order for a normal turn', async () => {
       queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1 }));
 
       await bootScene();
@@ -1038,10 +1030,8 @@ describe('MatchScene', () => {
       expect(suddenDeathCutscenePlay).not.toHaveBeenCalled();
       expect(turnBannerPlay).toHaveBeenCalledWith(1);
       const stateOrder = vi.mocked(getMatchState).mock.invocationCallOrder[1]!;
-      const initTokenOrder = vi.mocked(initToken).mock.invocationCallOrder[0]!;
       const bannerOrder = turnBannerPlay.mock.invocationCallOrder[0]!;
-      expect(stateOrder).toBeLessThan(initTokenOrder);
-      expect(initTokenOrder).toBeLessThan(bannerOrder);
+      expect(stateOrder).toBeLessThan(bannerOrder);
     });
 
     it('plays the SuddenDeathCutscene with only the bombPlaced-typed gameEvents, then the TurnBanner, when inSuddenDeath is true', async () => {
@@ -1216,7 +1206,7 @@ describe('MatchScene', () => {
       );
 
       const scene = new MatchScene();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
 
       const containersBefore = mockScene.add.container.mock.calls.length;
@@ -1243,7 +1233,7 @@ describe('MatchScene', () => {
         );
 
       const scene = new MatchScene();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
 
       fireShutdown();
@@ -1305,7 +1295,7 @@ describe('MatchScene', () => {
       queueMatchStates(hazardState());
       suddenDeathCutscenePlay.mockReturnValue(new Promise<void>(() => undefined));
       vi.mocked(resetTurn).mockResolvedValue(undefined);
-      const scene = await bootScene({ playerTokens: ['team1-token', 'team2-token'] });
+      const scene = await bootScene();
       const graphicsBefore = mockScene.add.graphics.mock.calls.length;
 
       pointerDownOf(matchSummaryButtonGraphics())();
@@ -1437,7 +1427,7 @@ describe('MatchScene', () => {
           drawnAtPlay.push(drawnBombs(scene));
           return Promise.resolve();
         });
-        scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+        scene.create({ roomId: 'room-abc' });
         await flush();
 
         fireCameraFadeOutComplete();
@@ -1456,7 +1446,7 @@ describe('MatchScene', () => {
         const scene = await bootScene();
         fireShutdown();
 
-        scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+        scene.create({ roomId: 'room-abc' });
         await flush();
 
         expect(suddenDeathCutscenePlay).toHaveBeenCalledTimes(2);
@@ -2234,7 +2224,7 @@ describe('MatchScene', () => {
 
       fireShutdown();
       pendingConfig();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
       oldConfig.resolve(makeCfg({ vsCpu: true }));
       await flush();
@@ -2314,7 +2304,7 @@ describe('MatchScene', () => {
       expect(mockScene.add.graphics.mock.calls.length).toBe(graphicsBefore);
     });
 
-    it('rematch: fades out, then restarts the scene with the same roomId/playerTokens and isRematch=true', async () => {
+    it('rematch: fades out, then restarts the scene with the same roomId and isRematch=true', async () => {
       await resolveWithMatchEnded(1);
 
       const onRematch = victoryCutscenePlay.mock.calls[0]![2].onRematch;
@@ -2327,14 +2317,13 @@ describe('MatchScene', () => {
 
       expect(mockScene.scene.restart).toHaveBeenCalledWith({
         roomId: 'room-abc',
-        playerTokens: ['team1-token', 'team2-token'],
         isRematch: true,
       });
     });
 
     it('create() calls rematch() before getMatchState() and fades back in when isRematch is true', async () => {
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
-      vi.mocked(rematch).mockResolvedValue({ success: true, playerTokens: ['t1', 't2'] });
+      vi.mocked(rematch).mockResolvedValue({ success: true });
 
       await bootScene({ isRematch: true });
 
@@ -2435,7 +2424,7 @@ describe('MatchScene', () => {
 
     it('accepts Rematch again in the next match', async () => {
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
-      vi.mocked(rematch).mockResolvedValue({ success: true, playerTokens: ['t1', 't2'] });
+      vi.mocked(rematch).mockResolvedValue({ success: true });
       vi.mocked(surrender).mockResolvedValue([{ type: 'matchEnded', winnerTeamId: 2 }]);
       const scene = await bootScene();
       for (const visit of [0, 1]) {
@@ -2443,7 +2432,7 @@ describe('MatchScene', () => {
           fireShutdown();
           mockScene.add.graphics.mockClear();
           mockScene.cameras.main.once.mockClear();
-          scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], isRematch: true });
+          scene.create({ roomId: 'room-abc', isRematch: true });
           await flush();
         }
         clickSummaryPanelButton('surrender');
@@ -2479,12 +2468,12 @@ describe('MatchScene', () => {
       );
 
       const scene = new MatchScene();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
 
       fireShutdown();
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], isRematch: true });
+      scene.create({ roomId: 'room-abc', isRematch: true });
       await flush();
 
       const centerOnCallsBeforeStaleResolve = mockScene.cameras.main.centerOn.mock.calls.length;
@@ -2501,7 +2490,7 @@ describe('MatchScene', () => {
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
 
       const scene = new MatchScene();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
 
       expect(mockScene.add.image).toHaveBeenLastCalledWith(
@@ -2520,7 +2509,7 @@ describe('MatchScene', () => {
         })
       );
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], isRematch: true });
+      scene.create({ roomId: 'room-abc', isRematch: true });
       await flush();
 
       expect(mockScene.add.image.mock.calls.length).toBe(imageCallsBeforeRematch);
@@ -2541,7 +2530,7 @@ describe('MatchScene', () => {
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
 
       const scene = new MatchScene();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
 
       const imageCallsBeforeRematch = mockScene.add.image.mock.calls.length;
@@ -2555,7 +2544,7 @@ describe('MatchScene', () => {
         })
       );
       vi.mocked(getMatchConfig).mockResolvedValueOnce(makeCfg({ stagePreset: 'Divided' }));
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], isRematch: true });
+      scene.create({ roomId: 'room-abc', isRematch: true });
       await flush();
 
       expect(mockScene.add.image.mock.calls.length).toBe(imageCallsBeforeRematch);
@@ -2576,7 +2565,7 @@ describe('MatchScene', () => {
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
 
       const scene = new MatchScene();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
 
       fireShutdown();
@@ -2588,7 +2577,7 @@ describe('MatchScene', () => {
       );
       queueMatchStates(makeState({ grid: [[plainTile()]] }));
       const textCallsBeforeRematch = mockScene.add.text.mock.calls.length;
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'], isRematch: true });
+      scene.create({ roomId: 'room-abc', isRematch: true });
       await flush();
 
       const textCallsDuringRematch = mockScene.add.text.mock.calls.slice(textCallsBeforeRematch);
@@ -2617,7 +2606,7 @@ describe('MatchScene', () => {
       queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] }));
       vi.mocked(resetTurn).mockResolvedValue(undefined);
 
-      await bootScene({ playerTokens: ['team1-token', 'team2-token'] });
+      await bootScene();
       mockScene.cameras.main.fadeIn.mockClear();
 
       const unitGraphics = occupantSprite(0);
@@ -2822,7 +2811,7 @@ describe('MatchScene', () => {
       fireShutdown();
       vi.mocked(getMatchConfig).mockReturnValueOnce(new Promise<GameCfg>(() => undefined));
       mockScene.add.graphics.mockClear();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
       const graphicsBefore = mockScene.add.graphics.mock.calls.length;
       const showError = vi.spyOn(ErrorPanel.prototype, 'show');
@@ -2873,7 +2862,7 @@ describe('MatchScene', () => {
       clickLastSpriteThenMove();
 
       fireShutdown();
-      scene.create({ roomId: 'room-abc', playerTokens: ['t1', 't2'] });
+      scene.create({ roomId: 'room-abc' });
       await flush();
       return resolveTiles;
     }

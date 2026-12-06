@@ -103,7 +103,7 @@ func accessLines(t *testing.T, h func(*slog.Logger) http.Handler, req *http.Requ
 
 func TestAccessLog_Fields(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/rooms/AB12?token=sekret-query", nil)
-	req.Header.Set("Authorization", "Bearer sekret-header")
+	req.Header.Set("Cookie", "team1-token=sekret-header")
 
 	line := accessLines(t, func(logger *slog.Logger) http.Handler {
 		mux := http.NewServeMux()
@@ -258,6 +258,66 @@ func TestAccessLog_Panic(t *testing.T) {
 func TestAccessLog_KeepsResponseController(t *testing.T) {
 	var err error
 	h := AccessLog(discardLogger(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		err = http.NewResponseController(w).Flush()
+	}))
+
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if err != nil {
+		t.Errorf("Flush() = %v, want nil", err)
+	}
+}
+
+func TestWithoutSecureCookies(t *testing.T) {
+	tests := []struct {
+		name  string
+		serve http.HandlerFunc
+	}{
+		{"implicit header on write", func(w http.ResponseWriter, _ *http.Request) {
+			http.SetCookie(w, &http.Cookie{Name: "a", Value: "1", Path: "/x", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+			_, _ = w.Write([]byte("body"))
+		}},
+		{"explicit header", func(w http.ResponseWriter, _ *http.Request) {
+			http.SetCookie(w, &http.Cookie{Name: "a", Value: "1", Path: "/x", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+			w.WriteHeader(http.StatusNoContent)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+
+			WithoutSecureCookies(tt.serve).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+			want := []string{"a=1; Path=/x; HttpOnly; SameSite=Strict"}
+			if got := rec.Result().Header.Values("Set-Cookie"); !slices.Equal(got, want) {
+				t.Errorf("Set-Cookie = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestWithoutSecureCookies_KeepsExpiryAndOtherHeaders(t *testing.T) {
+	h := WithoutSecureCookies(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "a", Path: "/x", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+		w.Header().Set("X-Other", "kept")
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	rec := httptest.NewRecorder()
+
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	want := []string{"a=; Path=/x; Max-Age=0; HttpOnly; SameSite=Strict"}
+	if got := rec.Result().Header.Values("Set-Cookie"); !slices.Equal(got, want) {
+		t.Errorf("Set-Cookie = %q, want %q", got, want)
+	}
+	if rec.Code != http.StatusAccepted || rec.Header().Get("X-Other") != "kept" {
+		t.Errorf("status = %d, X-Other = %q, want 202 and kept", rec.Code, rec.Header().Get("X-Other"))
+	}
+}
+
+func TestWithoutSecureCookies_KeepsResponseController(t *testing.T) {
+	var err error
+	h := WithoutSecureCookies(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		err = http.NewResponseController(w).Flush()
 	}))
 

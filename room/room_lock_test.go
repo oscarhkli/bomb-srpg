@@ -33,16 +33,16 @@ func TestRoom_WriteMethodsHoldExclusiveLock(t *testing.T) {
 
 	const cycles = 300
 	for range cycles {
-		_, _ = r.Submit(humanMove, tokens[0])
-		_ = r.Reset(tokens[0])
-		_, _, _ = r.Resolve(tokens[0])
-		_, _ = r.Surrender(1, tokens[0])
-		_ = r.Delete(tokens[0])
+		_, _ = r.Submit(humanMove, tokens)
+		_ = r.Reset(tokens)
+		_, _, _ = r.Resolve(tokens)
+		_, _ = r.Surrender(1, tokens)
+		_ = r.Delete(tokens)
 		tokens, err = r.Start(humanTurnCfg())
 		if err != nil {
 			t.Fatalf("Start() error = %v", err)
 		}
-		tokens, err = r.Rematch(tokens[0])
+		tokens, err = r.Rematch(tokens)
 		if err != nil {
 			t.Fatalf("Rematch() error = %v", err)
 		}

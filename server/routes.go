@@ -19,7 +19,7 @@ func (strictJSONCodec) Unmarshal(data []byte, v any) error { return json.Unmarsh
 func InstallJSONCodec() { runtime.SetJSONCodec(strictJSONCodec{}) }
 
 func RegisterRoutes(mux *http.ServeMux, h *Handler) {
-	strict := api.NewStrictHandlerWithOptions(h, []api.StrictMiddlewareFunc{h.withToken}, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(h, []api.StrictMiddlewareFunc{h.withTokens}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  h.requestError,
 		ResponseErrorHandlerFunc: h.responseError,
 	})

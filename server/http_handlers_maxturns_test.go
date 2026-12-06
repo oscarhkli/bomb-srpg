@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bomb-srpg/room"
 	"bomb-srpg/server/api"
 	"encoding/json/v2"
 	"net/http"
@@ -30,7 +31,7 @@ func TestHandleCreateMatch_MaxTurnsBound(t *testing.T) {
 				t.Fatalf("Failed to encode request: %v", err)
 			}
 
-			rr := doRequest(t, h, http.MethodPost, "/api/match-rooms/"+roomID+"/match", string(body), "")
+			rr := doRequest(t, h, http.MethodPost, "/api/match-rooms/"+roomID+"/match", string(body), room.HeldTokens{})
 
 			if rr.Code != tt.want {
 				t.Errorf("got status %d, want %d (body %q)", rr.Code, tt.want, rr.Body.String())

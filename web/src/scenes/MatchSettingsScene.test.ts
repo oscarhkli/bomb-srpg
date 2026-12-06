@@ -379,7 +379,7 @@ describe('MatchSettingsScene — StartMatchButton', () => {
     return currentPageGraphics()[currentPageGraphics().length - 1]!;
   }
 
-  it('creates the room and match, then transitions to MatchScene with roomId + playerTokens (AC 1)', async () => {
+  it('creates the room and match, then transitions to MatchScene with only roomId (AC 1)', async () => {
     mockCatalog();
     const gameCfg = makeCfg({
       p1Slots: serializeTeams(['King', 'Fighter']),
@@ -387,10 +387,7 @@ describe('MatchSettingsScene — StartMatchButton', () => {
     });
     await bootAndAdvanceToStagePage(gameCfg);
     vi.mocked(createMatchRoom).mockResolvedValue({ id: 'room-xyz' });
-    vi.mocked(createMatch).mockResolvedValue({
-      success: true,
-      playerTokens: ['t1', 't2'],
-    });
+    vi.mocked(createMatch).mockResolvedValue({ success: true });
 
     clickPointerdown(startMatchButtonGraphics());
     expect(mockScene.cameras.main.fadeOut).toHaveBeenCalledWith(200, 0, 0, 0);
@@ -402,10 +399,7 @@ describe('MatchSettingsScene — StartMatchButton', () => {
     expect(createMatchRoom).toHaveBeenCalled();
     expect(initRoom).toHaveBeenCalledWith('room-xyz');
     expect(createMatch).toHaveBeenCalledWith({ gameCfg });
-    expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', {
-      roomId: 'room-xyz',
-      playerTokens: ['t1', 't2'],
-    });
+    expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', { roomId: 'room-xyz' });
   });
 
   it('shows an error and fades back in (without transitioning) when createMatch fails', async () => {
@@ -435,10 +429,7 @@ describe('MatchSettingsScene — StartMatchButton', () => {
     });
     await bootAndAdvanceToStagePage(gameCfg);
     vi.mocked(createMatchRoom).mockResolvedValue({ id: 'room-xyz' });
-    vi.mocked(createMatch).mockResolvedValue({
-      success: true,
-      playerTokens: ['t1', 't2'],
-    });
+    vi.mocked(createMatch).mockResolvedValue({ success: true });
 
     clickPointerdown(startMatchButtonGraphics());
     clickPointerdown(startMatchButtonGraphics());

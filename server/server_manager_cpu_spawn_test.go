@@ -17,7 +17,7 @@ func TestServerStateManager_ConsumeCPUTurn_DefaultSpawn(t *testing.T) {
 	}
 	roomID, tokens, s := newCPUTurnRoom(t, WithDecider(decider.decide))
 
-	if phase, _ := consumeCPUTurnPhase(t, s, roomID, tokens[0]); phase != room.TurnPhasePlanning {
+	if phase, _ := consumeCPUTurnPhase(t, s, roomID, tokens); phase != room.TurnPhasePlanning {
 		t.Fatalf("phase = %v, want %v", phase, room.TurnPhasePlanning)
 	}
 	select {
@@ -30,7 +30,7 @@ func TestServerStateManager_ConsumeCPUTurn_DefaultSpawn(t *testing.T) {
 		t.Errorf("active team after the turn = %d, want %d", got, want)
 	}
 
-	phase, planGameEvents := consumeCPUTurnPhase(t, s, roomID, tokens[0])
+	phase, planGameEvents := consumeCPUTurnPhase(t, s, roomID, tokens)
 	if phase != room.TurnPhaseReady {
 		t.Errorf("phase after the turn = %v, want %v", phase, room.TurnPhaseReady)
 	}
@@ -42,10 +42,10 @@ func TestServerStateManager_ConsumeCPUTurn_DefaultSpawn(t *testing.T) {
 func TestServerStateManager_ConsumeCPUTurn_DefaultDecidePlansForTeam2(t *testing.T) {
 	held := holdCPUTurn(t)
 	roomID, tokens, s := newCPUTurnRoom(t, WithSpawner(held.spawn))
-	consumeCPUTurnPhase(t, s, roomID, tokens[0])
+	consumeCPUTurnPhase(t, s, roomID, tokens)
 	held.runOutsideRoomLock()
 
-	phase, plan := consumeCPUTurnPhase(t, s, roomID, tokens[0])
+	phase, plan := consumeCPUTurnPhase(t, s, roomID, tokens)
 
 	if phase != room.TurnPhaseReady || len(plan) == 0 {
 		t.Fatalf("phase = %v, plan = %#v, want %v with events", phase, plan, room.TurnPhaseReady)

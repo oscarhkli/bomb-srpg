@@ -121,7 +121,7 @@ func TestRoom_CPUTurnAbandons_NotCPUsTurn(t *testing.T) {
 	if got := *f.decides; got != 0 {
 		t.Errorf("Decide calls = %d, want 0", got)
 	}
-	status, err := f.r.ConsumeCPUTurn(f.tokens[0])
+	status, err := f.r.ConsumeCPUTurn(f.tokens)
 	if err != nil {
 		t.Fatalf("ConsumeCPUTurn() error = %v", err)
 	}
@@ -164,7 +164,7 @@ func TestRoom_CPUStateReset(t *testing.T) {
 			name: "Rematch",
 			act: func(t *testing.T, f fixture) {
 				t.Helper()
-				if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+				if _, err := f.r.Rematch(f.tokens); err != nil {
 					t.Fatalf("Rematch() error = %v", err)
 				}
 			},
@@ -174,7 +174,7 @@ func TestRoom_CPUStateReset(t *testing.T) {
 			name: "Delete",
 			act: func(t *testing.T, f fixture) {
 				t.Helper()
-				endAndDelete(t, f.r, f.tokens[0])
+				endAndDelete(t, f.r, f.tokens)
 			},
 			wantReset: true,
 		},
@@ -182,10 +182,10 @@ func TestRoom_CPUStateReset(t *testing.T) {
 			name: "Surrender then Rematch",
 			act: func(t *testing.T, f fixture) {
 				t.Helper()
-				if _, err := f.r.Surrender(1, f.tokens[0]); err != nil {
+				if _, err := f.r.Surrender(1, f.tokens); err != nil {
 					t.Fatalf("Surrender() error = %v", err)
 				}
-				if _, err := f.r.Rematch(f.tokens[0]); err != nil {
+				if _, err := f.r.Rematch(f.tokens); err != nil {
 					t.Fatalf("Rematch() error = %v", err)
 				}
 			},

@@ -47,7 +47,7 @@ build-server: vet
 	go build -o bin/srpg-web ./cmd/srpg-web
 
 run-server: build-server
-	./bin/srpg-web
+	INSECURE_COOKIES=1 ./bin/srpg-web
 
 web/node_modules: web/package-lock.json
 	cd web && npm ci

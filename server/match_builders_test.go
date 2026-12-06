@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"bomb-srpg/engine"
+	"bomb-srpg/room"
 )
 
 type matchArrangement func(*engine.Match) error
@@ -131,7 +132,7 @@ func softBlocksAt(positions ...engine.Coordinate) matchArrangement {
 	}
 }
 
-func mustEndAndDeleteMatch(t *testing.T, s *ServerStateManager, roomID, token string) {
+func mustEndAndDeleteMatch(t *testing.T, s *ServerStateManager, roomID string, token room.HeldTokens) {
 	t.Helper()
 	if _, err := mustRoom(t, s, roomID).Surrender(1, token); err != nil {
 		t.Fatalf("Surrender() error = %v", err)

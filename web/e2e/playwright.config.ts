@@ -36,7 +36,7 @@ export default defineConfig({
     command: './bin/srpg-web',
     cwd: '../..',
     url: `http://localhost:${port}/api/health`,
-    env: { ...process.env, PORT: port },
+    env: { ...process.env, PORT: port, INSECURE_COOKIES: '1' },
     reuseExistingServer: false,
   },
 });

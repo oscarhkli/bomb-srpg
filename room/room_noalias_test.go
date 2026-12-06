@@ -98,7 +98,7 @@ func TestRoom_NoAlias(t *testing.T) {
 	t.Run("Submit", func(t *testing.T) {
 		covered["Submit"] = true
 		f := humanFixture(t)
-		gameEvents, err := f.r.Submit(humanMove, f.tokens[0])
+		gameEvents, err := f.r.Submit(humanMove, f.tokens)
 		if err != nil {
 			t.Fatalf("Submit() error = %v", err)
 		}
@@ -114,7 +114,7 @@ func TestRoom_NoAlias(t *testing.T) {
 	t.Run("ConsumeCPUTurn", func(t *testing.T) {
 		covered["ConsumeCPUTurn"] = true
 		f := cpuReadyFixture(t)
-		status, err := f.r.ConsumeCPUTurn(f.tokens[0])
+		status, err := f.r.ConsumeCPUTurn(f.tokens)
 		if err != nil {
 			t.Fatalf("ConsumeCPUTurn() error = %v", err)
 		}
@@ -188,7 +188,7 @@ func TestRoom_NewMatch_RoomKeepsNoPointerTheFactoryHolds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
-	if _, err := r.Rematch(tokens[0]); err != nil {
+	if _, err := r.Rematch(tokens); err != nil {
 		t.Fatalf("Rematch() error = %v", err)
 	}
 	want, err := r.State()
@@ -212,10 +212,10 @@ func TestRoom_NewMatch_RoomKeepsNoPointerTheFactoryHolds(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("State() turn = %d, active team = %d after the factory edited its matches, want %d and %d", got.Turn, got.ActiveTeam, want.Turn, want.ActiveTeam)
 	}
-	if err := r.Delete(tokens[0]); !errors.Is(err, ErrMatchInProgress) {
+	if err := r.Delete(tokens); !errors.Is(err, ErrMatchInProgress) {
 		t.Errorf("Delete() error = %v, want %v: the factory's winner edit reached the room", err, ErrMatchInProgress)
 	}
-	if _, err := r.Rematch(tokens[0]); err != nil {
+	if _, err := r.Rematch(tokens); err != nil {
 		t.Fatalf("Rematch() error = %v", err)
 	}
 	if got, want := received[len(received)-1], validGameCfg(); !reflect.DeepEqual(got, want) {

@@ -73,7 +73,8 @@ paths:
       operationId: deleteMatch
       summary: Delete a finished match
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       responses:
@@ -90,7 +91,8 @@ paths:
       operationId: rematch
       summary: Replace the match with a fresh one from the same config
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       responses:
@@ -124,7 +126,8 @@ paths:
       operationId: submitTurnCommand
       summary: Plan one command for the active team
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       requestBody:
@@ -160,7 +163,8 @@ paths:
         The call that finds the phase Ready returns the events and resets the
         phase to Idle.
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       responses:
@@ -179,7 +183,8 @@ paths:
       operationId: resetTurn
       summary: Discard the planned commands of the turn
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       responses:
@@ -196,7 +201,8 @@ paths:
       operationId: resolveTurn
       summary: Resolve the turn
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       responses:
@@ -217,7 +223,8 @@ paths:
       operationId: surrender
       summary: Surrender for a team
       security:
-        - playerToken: []
+        - team1Token: []
+        - team2Token: []
       parameters:
         - $ref: '#/components/parameters/RoomID'
       requestBody:
@@ -291,9 +298,14 @@ paths:
           $ref: '#/components/responses/Error'
 components:
   securitySchemes:
-    playerToken:
-      type: http
-      scheme: bearer
+    team1Token:
+      type: apiKey
+      in: cookie
+      name: team1-token
+    team2Token:
+      type: apiKey
+      in: cookie
+      name: team2-token
   parameters:
     RoomID:
       name: roomID
@@ -797,13 +809,7 @@ components:
       properties:
         success:
           type: boolean
-        playerTokens:
-          type: array
-          minItems: 2
-          maxItems: 2
-          items:
-            type: string
-      required: [success, playerTokens]
+      required: [success]
     CpuTurnResponse:
       type: object
       additionalProperties: false

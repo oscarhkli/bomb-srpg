@@ -53,47 +53,39 @@ func TestRoom_Start(t *testing.T) {
 func TestRoom_Rematch(t *testing.T) {
 	tests := []struct {
 		name    string
-		setup   func(t *testing.T) (*Room, [2]string)
+		setup   func(t *testing.T) (*Room, HeldTokens)
 		wantErr error
 	}{
 		{
 			name: "Success - Match not exist but with previous gameCfg",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				r, tokens := startedRoom(t)
-				endAndDelete(t, r, tokens[0])
+				endAndDelete(t, r, tokens)
 				return r, tokens
 			},
 		},
 		{
 			name: "Success - Wipe existing Match",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				return startedRoom(t)
 			},
 		},
 		{
 			name: "Invalid token",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				r, _ := startedRoom(t)
-				return r, [2]string{"INVALID_TOKEN", ""}
+				return r, HeldTokens{"INVALID_TOKEN", ""}
 			},
 			wantErr: ErrInvalidToken,
-		},
-		{
-			name: "Failure - No previous match",
-			setup: func(t *testing.T) (*Room, [2]string) {
-				t.Helper()
-				return newFixture().r, [2]string{}
-			},
-			wantErr: ErrMatchNotFound,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r, tokens := tt.setup(t)
-			newTokens, err := r.Rematch(tokens[0])
+			newTokens, err := r.Rematch(tokens)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Rematch() error = %v, want %v", err, tt.wantErr)
 			}
@@ -118,24 +110,24 @@ func TestRoom_Rematch(t *testing.T) {
 func TestRoom_Delete(t *testing.T) {
 	tests := []struct {
 		name    string
-		setup   func(t *testing.T) (*Room, [2]string)
+		setup   func(t *testing.T) (*Room, HeldTokens)
 		wantErr error
 	}{
 		{
 			name: "Success - Without existing Match",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				r, tokens := startedRoom(t)
-				endAndDelete(t, r, tokens[0])
+				endAndDelete(t, r, tokens)
 				return r, tokens
 			},
 		},
 		{
 			name: "Success - Existing Match",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				r, tokens := startedRoom(t)
-				if _, err := r.Surrender(1, tokens[0]); err != nil {
+				if _, err := r.Surrender(1, tokens); err != nil {
 					t.Fatalf("Surrender() error = %v", err)
 				}
 				return r, tokens
@@ -143,7 +135,7 @@ func TestRoom_Delete(t *testing.T) {
 		},
 		{
 			name: "Failure - Match still in progress",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				return startedRoom(t)
 			},
@@ -151,10 +143,10 @@ func TestRoom_Delete(t *testing.T) {
 		},
 		{
 			name: "Invalid token",
-			setup: func(t *testing.T) (*Room, [2]string) {
+			setup: func(t *testing.T) (*Room, HeldTokens) {
 				t.Helper()
 				r, _ := startedRoom(t)
-				return r, [2]string{"INVALID_TOKEN", ""}
+				return r, HeldTokens{"INVALID_TOKEN", ""}
 			},
 			wantErr: ErrInvalidToken,
 		},
@@ -162,7 +154,7 @@ func TestRoom_Delete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r, tokens := tt.setup(t)
-			err := r.Delete(tokens[0])
+			err := r.Delete(tokens)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Delete() error = %v, want %v", err, tt.wantErr)
 			}
@@ -220,7 +212,7 @@ func TestRoom_Submit(t *testing.T) {
 
 	t.Run("Success", func(t *testing.T) {
 		r, tokens := startedRoom(t)
-		gameEvents, err := r.Submit(engine.NewMoveCommand(unitID, newPos), tokens[0])
+		gameEvents, err := r.Submit(engine.NewMoveCommand(unitID, newPos), tokens)
 		if err != nil {
 			t.Fatalf("Submit() error = %v", err)
 		}
@@ -239,7 +231,7 @@ func TestRoom_Submit(t *testing.T) {
 
 	t.Run("Invalid TurnCommand (out of range)", func(t *testing.T) {
 		r, tokens := startedRoom(t)
-		gameEvents, err := r.Submit(engine.NewMoveCommand(unitID, engine.Coordinate{X: 4, Y: 7777}), tokens[0])
+		gameEvents, err := r.Submit(engine.NewMoveCommand(unitID, engine.Coordinate{X: 4, Y: 7777}), tokens)
 		if !errors.Is(err, ErrInvalidTurnCmd) {
 			t.Fatalf("Submit() error = %v, want %v", err, ErrInvalidTurnCmd)
 		}
@@ -253,14 +245,14 @@ func TestRoom_Submit(t *testing.T) {
 
 	t.Run("Invalid TeamID (out of range)", func(t *testing.T) {
 		r, _ := startedRoom(t)
-		_, err := r.Submit(engine.NewMoveCommand(engine.NewUnitID(3, 0), newPos), "dummy-token")
+		_, err := r.Submit(engine.NewMoveCommand(engine.NewUnitID(3, 0), newPos), wrongTokens)
 		if !errors.Is(err, ErrInvalidConfig) {
 			t.Errorf("Submit() error = %v, want %v", err, ErrInvalidConfig)
 		}
 	})
 
 	t.Run("Match Not Found", func(t *testing.T) {
-		_, err := newFixture().r.Submit(engine.NewMoveCommand(unitID, newPos), "dummy-token")
+		_, err := newFixture().r.Submit(engine.NewMoveCommand(unitID, newPos), wrongTokens)
 		if !errors.Is(err, ErrMatchNotFound) {
 			t.Errorf("Submit() error = %v, want %v", err, ErrMatchNotFound)
 		}
@@ -285,7 +277,7 @@ func TestRoom_SubmitTeamFromUnitID(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r, tokens := startedRoom(t)
 			cmd := engine.NewMoveCommand(engine.NewUnitID(tt.team, 0), engine.Coordinate{X: 4, Y: 7})
-			_, err := r.Submit(cmd, tokens[tt.tokenTeam-1])
+			_, err := r.Submit(cmd, onlyTeam(tokens, tt.tokenTeam))
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("Submit() error = %v, want %v", err, tt.wantErr)
 			}
@@ -299,7 +291,7 @@ func TestRoom_Reset(t *testing.T) {
 		if !mustState(t, r).Units[16].HasMoved {
 			t.Fatal("arranged unit has not moved")
 		}
-		if err := r.Reset(tokens[0]); err != nil {
+		if err := r.Reset(tokens); err != nil {
 			t.Fatalf("Reset() error = %v", err)
 		}
 		if mustState(t, r).Units[16].HasMoved {
@@ -308,7 +300,7 @@ func TestRoom_Reset(t *testing.T) {
 	})
 
 	t.Run("Match Not Found", func(t *testing.T) {
-		if err := newFixture().r.Reset("dummy-token"); !errors.Is(err, ErrMatchNotFound) {
+		if err := newFixture().r.Reset(wrongTokens); !errors.Is(err, ErrMatchNotFound) {
 			t.Errorf("Reset() error = %v, want %v", err, ErrMatchNotFound)
 		}
 	})
@@ -317,7 +309,7 @@ func TestRoom_Reset(t *testing.T) {
 func TestRoom_Resolve(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		r, tokens := startedRoom(t, bombAboutToExplode(16))
-		planGameEvents, resolveTurnGameEvents, err := r.Resolve(tokens[0])
+		planGameEvents, resolveTurnGameEvents, err := r.Resolve(tokens)
 		if err != nil {
 			t.Fatalf("Resolve() error = %v", err)
 		}
@@ -345,7 +337,7 @@ func TestRoom_Resolve(t *testing.T) {
 	})
 
 	t.Run("Match Not Found", func(t *testing.T) {
-		planGameEvents, resolveTurnGameEvents, err := newFixture().r.Resolve("dummy-token")
+		planGameEvents, resolveTurnGameEvents, err := newFixture().r.Resolve(wrongTokens)
 		if !errors.Is(err, ErrMatchNotFound) {
 			t.Errorf("Resolve() error = %v, want %v", err, ErrMatchNotFound)
 		}
@@ -358,7 +350,7 @@ func TestRoom_Resolve(t *testing.T) {
 func TestRoom_Surrender(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		r, tokens := startedRoom(t)
-		gameEvents, err := r.Surrender(1, tokens[0])
+		gameEvents, err := r.Surrender(1, tokens)
 		if err != nil {
 			t.Fatalf("Surrender() error = %v", err)
 		}
@@ -372,20 +364,20 @@ func TestRoom_Surrender(t *testing.T) {
 
 	t.Run("Invalid team", func(t *testing.T) {
 		r, tokens := startedRoom(t)
-		gameEvents, err := r.Surrender(3, "dummy-token")
+		gameEvents, err := r.Surrender(3, wrongTokens)
 		if !errors.Is(err, ErrInvalidConfig) {
 			t.Fatalf("Surrender() error = %v, want %v", err, ErrInvalidConfig)
 		}
 		if len(gameEvents) != 0 {
 			t.Errorf("Expected gameEvents to be empty, got %#v", gameEvents)
 		}
-		if err := r.Delete(tokens[0]); !errors.Is(err, ErrMatchInProgress) {
+		if err := r.Delete(tokens); !errors.Is(err, ErrMatchInProgress) {
 			t.Errorf("Delete() error = %v, want %v", err, ErrMatchInProgress)
 		}
 	})
 
 	t.Run("Match Not Found", func(t *testing.T) {
-		gameEvents, err := newFixture().r.Surrender(1, "dummy")
+		gameEvents, err := newFixture().r.Surrender(1, wrongTokens)
 		if !errors.Is(err, ErrMatchNotFound) {
 			t.Errorf("Surrender() error = %v, want %v", err, ErrMatchNotFound)
 		}

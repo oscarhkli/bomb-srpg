@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { activeSceneKey, clickConfirmYes, clickText, textVisible, waitForInput } from './canvas';
 import { MATCH_SUMMARY_BUTTON_LABEL, MAX_TURNS_ARROW_RIGHT_LABEL } from '../src/constants';
 
@@ -61,13 +61,9 @@ export async function endTurn(page: Page): Promise<void> {
   await clickConfirmYes(page);
 }
 
-export async function startVsCpuRoom(
-  page: Page,
-  request: APIRequestContext,
-  maxTurns: number
-): Promise<{ room: string; tokens: string[] }> {
+export async function startVsCpuRoom(page: Page, maxTurns: number): Promise<{ room: string }> {
   await openTitle(page);
-  const created = await request.post('/api/match-rooms');
+  const created = await page.request.post('/api/match-rooms');
   expect(created.status()).toBe(201);
   const { id: room } = (await created.json()) as { id: string };
 
@@ -75,7 +71,7 @@ export async function startVsCpuRoom(
     { archetype: 'King', role: 'King' },
     { archetype: 'Fighter', role: 'Normal' },
   ];
-  const started = await request.post(`/api/match-rooms/${room}/match`, {
+  const started = await page.request.post(`/api/match-rooms/${room}/match`, {
     data: {
       gameCfg: {
         vsCpu: true,
@@ -88,20 +84,16 @@ export async function startVsCpuRoom(
     },
   });
   expect(started.status()).toBe(201);
-  const { playerTokens: tokens } = (await started.json()) as { playerTokens: string[] };
 
-  await page.evaluate(
-    ([roomId, playerTokens]) => {
-      const game = window.__game;
-      if (!game) {
-        throw new Error('game is not running');
-      }
-      game.scene.stop('TitleScene');
-      game.scene.start('MatchScene', { roomId, playerTokens });
-    },
-    [room, tokens] as const
-  );
+  await page.evaluate(roomId => {
+    const game = window.__game;
+    if (!game) {
+      throw new Error('game is not running');
+    }
+    game.scene.stop('TitleScene');
+    game.scene.start('MatchScene', { roomId });
+  }, room);
   await expect.poll(() => activeSceneKey(page)).toBe('MatchScene');
   await waitForInput(page);
-  return { room, tokens };
+  return { room };
 }

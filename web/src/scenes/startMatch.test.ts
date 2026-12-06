@@ -30,9 +30,9 @@ function callStartMatch(overrides: { isTransitioning?: boolean; lifetime?: Abort
 }
 
 describe('startMatch — success path', () => {
-  it('creates the room and match, then starts MatchScene with roomId + playerTokens', async () => {
+  it('creates the room and match, then starts MatchScene with only roomId', async () => {
     vi.mocked(createMatchRoom).mockResolvedValue({ id: 'room-xyz' });
-    vi.mocked(createMatch).mockResolvedValue({ success: true, playerTokens: ['t1', 't2'] });
+    vi.mocked(createMatch).mockResolvedValue({ success: true });
 
     callStartMatch();
     expect(mockScene.cameras.main.fadeOut).toHaveBeenCalledWith(200, 0, 0, 0);
@@ -43,10 +43,7 @@ describe('startMatch — success path', () => {
 
     expect(createMatchRoom).toHaveBeenCalled();
     expect(initRoom).toHaveBeenCalledWith('room-xyz');
-    expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', {
-      roomId: 'room-xyz',
-      playerTokens: ['t1', 't2'],
-    });
+    expect(mockScene.scene.start).toHaveBeenCalledWith('MatchScene', { roomId: 'room-xyz' });
   });
 });
 
@@ -81,7 +78,7 @@ describe('startMatch — scene shutdown', () => {
       let reply: () => void = () => undefined;
       vi.mocked(createMatch).mockReturnValue(
         new Promise(resolve => {
-          reply = () => resolve({ success: true, playerTokens: ['t1', 't2'] });
+          reply = () => resolve({ success: true });
         })
       );
       const controller = new AbortController();

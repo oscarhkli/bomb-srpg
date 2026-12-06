@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"bomb-srpg/room"
 	"bomb-srpg/server/api"
 )
 
@@ -50,7 +51,7 @@ func TestSurrenderRequestDecoding(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			roomID, playerTokens, _, h := createTestRoomWithMatch(t)
-			rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", tt.body, playerTokens[0])
+			rr := doRequest(t, h, "POST", "/api/match-rooms/"+roomID+"/match/surrender", tt.body, playerTokens)
 
 			if rr.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d, body %q", rr.Code, tt.wantStatus, rr.Body.String())
@@ -98,9 +99,9 @@ func TestRequestBodyContentTypeIgnored(t *testing.T) {
 				roomID, _, h = newTestRoom(t)
 				header = http.Header{}
 			} else {
-				var tokens [2]string
+				var tokens room.HeldTokens
 				roomID, tokens, _, h = createTestRoomWithMatch(t)
-				header = bearerHeader(tokens[0])
+				header = cookieHeader(tokens)
 			}
 			header.Set("Content-Type", "text/plain")
 
