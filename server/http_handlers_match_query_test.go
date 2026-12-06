@@ -19,12 +19,7 @@ func TestHandleGetMatchState(t *testing.T) {
 	t.Run("Success: get match state in an existing room", func(t *testing.T) {
 		roomID, s, h := newTestRoom(t)
 
-		gameCfg := engine.GameCfg{
-			StagePreset: "Divided",
-			P1Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Fighter", Role: engine.RoleNormal}},
-			P2Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Witch", Role: engine.RoleNormal}},
-			MaxTurns:    10,
-		}
+		gameCfg := dividedGameCfg()
 		mustCreateMatch(t, s, roomID, gameCfg)
 
 		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/state", "", room.HeldTokens{})
@@ -172,12 +167,7 @@ func TestHandleGetMatchConfig(t *testing.T) {
 	t.Run("Success: get the gameConfig in an existing room", func(t *testing.T) {
 		roomID, s, h := newTestRoom(t)
 
-		gameCfg := engine.GameCfg{
-			StagePreset: "Divided",
-			P1Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Fighter", Role: engine.RoleNormal}},
-			P2Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Witch", Role: engine.RoleNormal}},
-			MaxTurns:    10,
-		}
+		gameCfg := dividedGameCfg()
 		mustCreateMatch(t, s, roomID, gameCfg)
 
 		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/config", "", room.HeldTokens{})
@@ -234,12 +224,7 @@ func TestHandleGetAllowedTiles(t *testing.T) {
 	t.Run("Success: get the allowedTiles in an existing room", func(t *testing.T) {
 		roomID, s, h := newTestRoom(t)
 
-		gameCfg := engine.GameCfg{
-			StagePreset: "Divided",
-			P1Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Fighter", Role: engine.RoleNormal}},
-			P2Slots:     []engine.TeamSlot{{Archetype: "King", Role: engine.RoleKing}, {Archetype: "Witch", Role: engine.RoleNormal}},
-			MaxTurns:    10,
-		}
+		gameCfg := dividedGameCfg()
 		mustCreateMatch(t, s, roomID, gameCfg)
 
 		rr := doRequest(t, h, "GET", "/api/match-rooms/"+roomID+"/match/allowed-tiles?unitId=16&turnCmdType=placeBomb", "", room.HeldTokens{})

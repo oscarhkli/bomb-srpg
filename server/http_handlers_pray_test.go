@@ -45,12 +45,12 @@ func TestPrayRoundTrip(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200, body %q", rr.Code, rr.Body.String())
 	}
-	var events []api.GameEvent
-	if err := json.UnmarshalRead(rr.Body, &events); err != nil {
+	var gameEvents []api.GameEvent
+	if err := json.UnmarshalRead(rr.Body, &gameEvents); err != nil {
 		t.Fatalf("decode events: %v", err)
 	}
 	var kinds []string
-	for _, evt := range events {
+	for _, evt := range gameEvents {
 		kind, err := evt.Discriminator()
 		if err != nil {
 			t.Fatalf("Discriminator() error = %v", err)
