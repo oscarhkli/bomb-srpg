@@ -90,8 +90,7 @@ describe('establishBoardLayout', () => {
 
 describe('renderStageBackground', () => {
   it('renders the texture key matching the stage preset name', () => {
-    establishBoardLayout([[plainTile()]]);
-    renderStageBackground(ctx(), [[plainTile()]], 'Standard');
+    renderStageBackground(ctx(), establishBoardLayout([[plainTile()]]), 'Standard');
 
     expect(mockScene.add.image).toHaveBeenLastCalledWith(
       expect.any(Number),
@@ -103,18 +102,11 @@ describe('renderStageBackground', () => {
 
   it('centers on the grid regardless of grid size, using boardOffset', () => {
     const c = ctx();
-    establishBoardLayout([
+    const layout = establishBoardLayout([
       [plainTile(), plainTile(), plainTile()],
       [plainTile(), plainTile(), plainTile()],
     ]);
-    renderStageBackground(
-      c,
-      [
-        [plainTile(), plainTile(), plainTile()],
-        [plainTile(), plainTile(), plainTile()],
-      ],
-      'Plain'
-    );
+    renderStageBackground(c, layout, 'Plain');
 
     const cx = 192 + (3 * TILE_SIZE) / 2;
     const cy = 148 + (2 * TILE_SIZE) / 2;
@@ -122,7 +114,7 @@ describe('renderStageBackground', () => {
   });
 
   it('sets origin to the frame center and depth DEPTH_STAGE_BACKGROUND when the trim is symmetric', () => {
-    renderStageBackground(ctx(), [[plainTile()]], 'Plain');
+    renderStageBackground(ctx(), establishBoardLayout([[plainTile()]]), 'Plain');
 
     const bg = stageBackgroundImage();
     expect(bg.setOrigin).toHaveBeenCalledWith(0.5, 0.5);
@@ -139,7 +131,7 @@ describe('renderStageBackground', () => {
       realHeight: 640,
     });
 
-    renderStageBackground(ctx(), [[plainTile()]], 'Plain');
+    renderStageBackground(ctx(), establishBoardLayout([[plainTile()]]), 'Plain');
 
     const bg = stageBackgroundImage();
     expect(bg.setOrigin).toHaveBeenCalledWith(0.35, 0.35);
@@ -147,7 +139,7 @@ describe('renderStageBackground', () => {
 
   it('tracks the background image in terrainObjects, not occupantObjects', () => {
     const c = ctx();
-    renderStageBackground(c, [[plainTile()]], 'Plain');
+    renderStageBackground(c, establishBoardLayout([[plainTile()]]), 'Plain');
 
     expect(c.terrainObjects).toHaveLength(1);
     expect(c.terrainObjects[0]).toBe(stageBackgroundImage());
@@ -156,10 +148,10 @@ describe('renderStageBackground', () => {
 
   it('destroys the prior background on a repeat entry so re-running create() does not stack', () => {
     const c = ctx();
-    renderStageBackground(c, [[plainTile()]], 'Plain');
+    renderStageBackground(c, establishBoardLayout([[plainTile()]]), 'Plain');
     const firstBg = stageBackgroundImage();
 
-    renderStageBackground(c, [[plainTile()]], 'Plain');
+    renderStageBackground(c, establishBoardLayout([[plainTile()]]), 'Plain');
 
     expect(firstBg.destroy).toHaveBeenCalled();
     expect(c.terrainObjects).toHaveLength(1);
@@ -169,7 +161,7 @@ describe('renderStageBackground', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const c = ctx();
 
-    renderStageBackground(c, [[plainTile()]], 'Nonexistent');
+    renderStageBackground(c, establishBoardLayout([[plainTile()]]), 'Nonexistent');
 
     expect(mockScene.add.image).not.toHaveBeenCalled();
     expect(c.terrainObjects).toHaveLength(0);
@@ -376,7 +368,7 @@ describe('renderOccupants — teardown', () => {
 
   it('leaves the terrain layer untouched on an occupant swap', () => {
     const c = ctx();
-    renderStageBackground(c, [[plainTile()]], 'Plain');
+    renderStageBackground(c, establishBoardLayout([[plainTile()]]), 'Plain');
     const bg = stageBackgroundImage();
     renderOccupants(c, state([[plainTile()]], { units: [unit({ id: unitID(7) })] }));
 
