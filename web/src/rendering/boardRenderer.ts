@@ -61,20 +61,18 @@ function trimmedContentOrigin(scene: Phaser.Scene, key: string, frame: string): 
 
 export function renderStageBackground(
   ctx: BoardRenderContext,
-  grid: Tile[][],
+  layout: { cols: number; rows: number },
   stagePresetName: string
 ): void {
   destroyAll(ctx.terrainObjects);
-  const cols = grid[0]?.length ?? 0;
-  const rows = grid.length;
   const key = STAGE_TEXTURE_KEYS[stagePresetName];
   if (!key) {
     console.warn(`No Stage background texture for preset "${stagePresetName}"`);
     return;
   }
   const frame = firstNonBaseFrame(ctx.scene, key);
-  const cx = boardOffset.x + (cols * TILE_SIZE) / 2;
-  const cy = boardOffset.y + (rows * TILE_SIZE) / 2;
+  const cx = boardOffset.x + (layout.cols * TILE_SIZE) / 2;
+  const cy = boardOffset.y + (layout.rows * TILE_SIZE) / 2;
   const bg = ctx.scene.add.image(cx, cy, key, frame);
   bg.setOrigin(...trimmedContentOrigin(ctx.scene, key, frame));
   bg.setDepth(DEPTH_STAGE_BACKGROUND);

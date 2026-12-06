@@ -89,6 +89,7 @@ export default class MatchScene extends Phaser.Scene {
   private gameCfg: GameCfg | undefined;
   private gameCfgPromise!: Promise<GameCfg>;
   private gameStateLoaded = false;
+  private boardLayout: { cols: number; rows: number } | undefined;
   private terrainObjects: Phaser.GameObjects.GameObject[] = [];
   private occupantObjects: Phaser.GameObjects.GameObject[] = [];
   private unitSpritesById = new Map<UnitID, Phaser.GameObjects.Sprite>();
@@ -130,6 +131,7 @@ export default class MatchScene extends Phaser.Scene {
     this.lifecycleConfirmOpen = false;
     this.gameStateLoaded = false;
     this.gameCfg = undefined;
+    this.boardLayout = undefined;
     this.lifetime = sceneLifetime(this);
     const lifetime = this.lifetime;
     initRoom(data.roomId);
@@ -165,7 +167,7 @@ export default class MatchScene extends Phaser.Scene {
         if (isShutDown(lifetime)) {
           return;
         }
-        establishBoardLayout(state.grid);
+        this.boardLayout = establishBoardLayout(state.grid);
         this.renderBoard(state);
         this.tryRenderStageBackground();
         this.matchSummaryPanel.renderButton();
@@ -898,10 +900,10 @@ export default class MatchScene extends Phaser.Scene {
   }
 
   private tryRenderStageBackground(): void {
-    if (!this.gameStateLoaded || !this.gameCfg) {
+    if (!this.boardLayout || !this.gameCfg) {
       return;
     }
-    renderStageBackground(this.boardCtx(), this.gameState.grid, this.gameCfg.stagePreset);
+    renderStageBackground(this.boardCtx(), this.boardLayout, this.gameCfg.stagePreset);
   }
 
   private boardCtx(): BoardRenderContext {
