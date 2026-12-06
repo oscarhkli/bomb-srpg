@@ -64,7 +64,6 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	// Stable headers pinned by value: a silent removal or typo is a security regression.
 	want := map[string]string{
 		"X-Content-Type-Options":    "nosniff",
 		"X-Frame-Options":           "DENY",
