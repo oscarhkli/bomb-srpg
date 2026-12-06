@@ -2,6 +2,8 @@ package cpu
 
 import "bomb-srpg/engine"
 
+const stepOntoTarget = 1
+
 // reachDistToUnit returns the walking distance from fromPos to target's tile, or -1 if unreachable.
 func reachDistToUnit(gs *engine.GameState, unit *engine.Unit, fromPos engine.Coordinate, target *engine.Unit) int {
 	rule := unit.NewMovementRule()
@@ -21,7 +23,7 @@ func reachDistToUnit(gs *engine.GameState, unit *engine.Unit, fromPos engine.Coo
 	if best == -1 {
 		return -1
 	}
-	return best + 1
+	return best + stepOntoTarget
 }
 
 func nearestAffectedDist(gs *engine.GameState, unit *engine.Unit, affectedTiles map[engine.Coordinate]struct{}) int {

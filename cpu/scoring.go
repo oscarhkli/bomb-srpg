@@ -20,7 +20,7 @@ type scoreContext struct {
 
 // turnResult holds one simulated turn's outcome.
 type turnResult struct {
-	turn                   int
+	turnsAhead             int
 	affectedTiles          map[engine.Coordinate]struct{}
 	allyAffectedTiles      map[engine.Coordinate]struct{}
 	opponentAffectedTiles  map[engine.Coordinate]struct{}
@@ -95,7 +95,7 @@ func evaluate(sc scoreContext, gs *engine.GameState, cmds []engine.TurnCommand) 
 		opponentKing := scratch.Units[sc.opponentKingID]
 
 		tr := turnResult{
-			turn:                   t,
+			turnsAhead:             t,
 			affectedTiles:          make(map[engine.Coordinate]struct{}),
 			allyAffectedTiles:      make(map[engine.Coordinate]struct{}),
 			opponentAffectedTiles:  make(map[engine.Coordinate]struct{}),

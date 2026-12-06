@@ -802,20 +802,25 @@ func TestDecide_HighestScoringAllyActsFirst(t *testing.T) {
 	}
 }
 
-func TestBuildRoster_PositionsFromInput(t *testing.T) {
+func TestBuildRoster_OneContextPerLivingAlly(t *testing.T) {
 	gs := newTestGameState(9, 9)
-	origin := engine.Coordinate{X: 0, Y: 0}
-	king := addKing(gs, engine.NewUnitID(2, 1), origin)
-	addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 8, Y: 8})
-	sandbox := gs.DeepCopy()
-	if err := applyCandidate(sandbox, candidate{turnCommands: []engine.TurnCommand{engine.NewMoveCommand(king.ID, engine.Coordinate{X: 1, Y: 0})}}); err != nil {
-		t.Fatalf("applyCandidate() unexpected err = %v", err)
+	deadAlly := addFighter(gs, engine.NewUnitID(2, 1), engine.Coordinate{X: 0, Y: 0})
+	deadAlly.HP = 0
+	ally := addFighter(gs, engine.NewUnitID(2, 2), engine.Coordinate{X: 1, Y: 0})
+	allyKing := addKing(gs, engine.NewUnitID(2, 3), engine.Coordinate{X: 2, Y: 0})
+	opponentKing := addKing(gs, engine.NewUnitID(1, 1), engine.Coordinate{X: 8, Y: 8})
+	opponent := addFighter(gs, engine.NewUnitID(1, 2), engine.Coordinate{X: 7, Y: 8})
+	allyIDs := []engine.UnitID{ally.ID, allyKing.ID}
+	opponentIDs := []engine.UnitID{opponentKing.ID, opponent.ID}
+
+	got, err := buildRoster(gs)
+
+	want := []scoreContext{
+		{actorID: ally.ID, actorOrigin: ally.Position, allyIDs: allyIDs, opponentIDs: opponentIDs, allyKingID: allyKing.ID, opponentKingID: opponentKing.ID},
+		{actorID: allyKing.ID, actorOrigin: allyKing.Position, allyIDs: allyIDs, opponentIDs: opponentIDs, allyKingID: allyKing.ID, opponentKingID: opponentKing.ID},
 	}
-
-	allies, _, err := buildRoster(gs)
-
-	if err != nil || len(allies) != 1 || allies[0].Position != origin {
-		t.Errorf("buildRoster() = %+v, %v, want the ally King at %+v", allies, err, origin)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("buildRoster() = %+v, %v, want %+v", got, err, want)
 	}
 }
 
