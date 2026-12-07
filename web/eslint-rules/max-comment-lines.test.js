@@ -85,7 +85,7 @@ const ts = { parser }
 ruleTester.run('max-comment-lines declarationMax', rule, {
   valid: [
     { code: '// a\n\nconst a = 1', options: onDeclaration },
-    { code: 'function f() {\n  // a\n  return 1\n}', options: onDeclaration },
+    { code: 'function f() {\n  // a\n  const a = 1\n}', options: onDeclaration },
     { code: '// a\nf()', options: onDeclaration },
     { code: 'const a = 1 // a\nconst b = 2', options: onDeclaration },
     { code: '// a\n// b\nconst a = 1', options: max2 }

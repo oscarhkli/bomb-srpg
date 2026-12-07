@@ -33,7 +33,7 @@ function documentsDeclaration(sourceCode, lastComment) {
     return false
   }
   let node = sourceCode.getNodeByRangeIndex(token.range[0])
-  while (node.parent && node.parent.type !== 'Program' && node.parent.range[0] === token.range[0]) {
+  while (node.parent && node.parent.range[0] === token.range[0]) {
     node = node.parent
   }
   return MEMBER.has(node.type) || (node.parent?.type === 'Program' && TOP_LEVEL.has(node.type))
