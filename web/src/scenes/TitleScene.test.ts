@@ -38,7 +38,7 @@ describe('TitleScene — static content', () => {
     expect(textCalls().some(c => c[2] === content)).toBe(true);
   });
 
-  it('preloads the self-hosted game font before first paint', () => {
+  it('preloads the self-hosted game font before first paint, because canvas text never fetches a stylesheet font', () => {
     new TitleScene().preload();
 
     expect(mockScene.load.font).toHaveBeenCalledWith('Roboto', 'fonts/roboto-400.woff2', 'woff2');

@@ -3,8 +3,7 @@ export const FADE_MS = 200;
 
 export const TILE_SIZE = 32;
 
-// Bottom-padding band every sprite's untrimmed 64x64 canvas reserves below the tile edge.
-export const SPRITE_GROUND_MARGIN = 16;
+export const SPRITE_CANVAS_BOTTOM_PADDING = 16;
 
 export const GAME_BOARD_REGION_WIDTH = 480;
 export const GAME_BOARD_REGION_HEIGHT = 360;
@@ -152,7 +151,6 @@ export const SETTINGS_CORNER_RADIUS = 4;
 
 export const BACK_BUTTON_SIZE = 32;
 export const BACK_BUTTON_COLOR = 0x4c4c4c;
-// U+2B90 is a symbol, not an emoji, so it can render as tofu on fonts with sparse coverage.
 export const BACK_BUTTON_GLYPH = '⮐';
 export const BACK_BUTTON_GLYPH_FONT_SIZE = 32;
 
@@ -167,7 +165,6 @@ export const UNIT_SLOT_SIZE = 48;
 export const UNIT_SLOT_SPACING = 6;
 export const UNIT_SLOT_ORDER_LABEL_INSET = 2;
 export const UNIT_SLOT_ORDER_LABEL_FONT_SIZE = 20;
-// Renders above the slot's unit sprite, which stays at Phaser's default depth (0).
 export const DEPTH_UNIT_SLOT_LABEL = 1;
 
 export const UNIT_CARD_WIDTH = 90;

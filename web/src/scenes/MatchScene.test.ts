@@ -449,7 +449,7 @@ describe('MatchScene', () => {
     expect(unitGraphics.destroy).not.toHaveBeenCalled();
   });
 
-  it('disables the Bomb button on a second click after a successful bomb placement, even without an occupant rebuild', async () => {
+  it('disables the Bomb button on a second click after a successful bomb placement, even without an occupant rebuild, because a click reads the live unit by id', async () => {
     const unit = makeUnit({
       id: unitID(7),
       team: 1,

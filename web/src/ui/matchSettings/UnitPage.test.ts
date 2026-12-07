@@ -5,6 +5,7 @@ import {
   allTexts,
   allSprites,
   textCalls,
+  textByContent,
   clickPointerdown,
   pointerDownOf,
 } from '../../test/sceneHelpers';
@@ -179,6 +180,17 @@ describe('UnitPage — UnitSlot sprites', () => {
 
     const sprite = allSprites()[0]!;
     expect(sprite.setOrigin).toHaveBeenCalledWith(0.5, 1);
+  });
+
+  it('draws each slot order label above its occupant sprite', () => {
+    const p = page(1, makeCfg({ p1Slots: serializeTeams(['King', 'Fighter']) }));
+    p.renderBody(mockScene as never, bodyBounds());
+
+    const label = textByContent('1');
+    expect(label.setDepth.mock.calls[0]![0]).toBeGreaterThan(0);
+    for (const sprite of allSprites()) {
+      expect(sprite.setDepth).not.toHaveBeenCalled();
+    }
   });
 });
 

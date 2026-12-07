@@ -2,8 +2,6 @@ import type Phaser from 'phaser';
 
 const resolvedFrameCache = new Map<string, string>();
 
-// Atlases auto-register a '__BASE' frame; the real frame name is not derivable
-// from the texture key (e.g. "Fighter #Blue.aseprite").
 export function firstNonBaseFrame(scene: Phaser.Scene, textureKey: string): string {
   const cached = resolvedFrameCache.get(textureKey);
   if (cached) {

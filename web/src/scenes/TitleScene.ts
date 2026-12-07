@@ -44,8 +44,6 @@ export default class TitleScene extends Phaser.Scene {
     super('TitleScene');
   }
 
-  // Registers the game font browser-wide before any Text rasterizes; canvas text never
-  // triggers a lazy stylesheet font fetch, so it must be loaded explicitly.
   preload(): void {
     this.load.font('Roboto', 'fonts/roboto-400.woff2', 'woff2');
   }

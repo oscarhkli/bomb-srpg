@@ -50,7 +50,7 @@ describe('settledOrShutdown', () => {
     expect(await settledAfter(done => done())).toBe(true);
   });
 
-  it('resolves when the lifetime aborts', async () => {
+  it('resolves when the lifetime aborts, because Phaser drops pending timers and camera effects on shutdown', async () => {
     expect(await settledAfter((_done, abort) => abort())).toBe(true);
   });
 
