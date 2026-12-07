@@ -104,7 +104,6 @@ func (m *Match) addSoftBlock(id int, pos Coordinate) {
 	}
 }
 
-// teamFormation describes one team's roster; a nil King selects a Boss-type team built from BossesAlive.
 type teamFormation struct {
 	King               *bool
 	BossesAlive        []bool

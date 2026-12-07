@@ -162,7 +162,7 @@ func TestServerStateManager_cleanupInactiveRooms(t *testing.T) {
 	}
 }
 
-func TestServerStateManager_RunCleanupLoop(t *testing.T) {
+func TestServerStateManager_RunCleanupLoop_returnsAfterCancel(t *testing.T) {
 	s := NewServerStateManager()
 
 	ctx, cancel := context.WithCancel(context.Background())

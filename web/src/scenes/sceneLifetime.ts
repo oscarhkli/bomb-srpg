@@ -6,7 +6,6 @@ export function sceneLifetime(scene: Phaser.Scene): AbortSignal {
   return controller.signal;
 }
 
-/** Phaser drops pending timers and camera effects on scene shutdown, so their callbacks never fire; this also resolves on abort. */
 export function settledOrShutdown(
   lifetime: AbortSignal,
   start: (done: () => void) => void

@@ -116,7 +116,6 @@ func (m *Match) CommandPlaceBomb(unitID UnitID, target Coordinate) ([]GameEvent,
 	return []GameEvent{gameEvent}, nil
 }
 
-// PlaceBomb skips validation for SystemUnitID.
 func (gs *GameState) PlaceBomb(unitID UnitID, target Coordinate) (BombPlaced, error) {
 	if unitID == SystemUnitID {
 		return gs.dropBomb(unitID, target, bombDefaultPower), nil
@@ -231,7 +230,6 @@ func (gs *GameState) IsLandingLegal(target Coordinate, _ OccupantType) error {
 	return nil
 }
 
-// beginTurn runs once per turn, with PendingEvents empty.
 func (m *Match) beginTurn() {
 	m.WorkingState.TurnStartEvents = nil
 
@@ -481,7 +479,6 @@ func (t *teamStatus) wiped() bool {
 	return (t.hasBoss && !t.bossAlive) || (!t.hasBoss && !t.kingAlive && !t.ordinaryAlive)
 }
 
-// evaluateVictoryConditions counts any team other than Team1 as Team2.
 func (m *Match) evaluateVictoryConditions() Team {
 	var p1, p2 teamStatus
 

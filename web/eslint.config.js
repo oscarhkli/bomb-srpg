@@ -64,7 +64,7 @@ export default [
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'sonarjs/cognitive-complexity': ['error', 15],
       'no-inline-comments': 'error',
-      'local/max-comment-lines': ['error', { max: 2 }]
+      'local/max-comment-lines': ['error', { max: 2, declarationMax: 0 }]
     }
   },
   { files: JS, ...tsPlugin.configs['flat/disable-type-checked'] },
@@ -73,7 +73,7 @@ export default [
     plugins: { sonarjs, local: { rules: { 'max-comment-lines': maxCommentLines } } },
     rules: {
       'sonarjs/cognitive-complexity': ['error', 15],
-      'local/max-comment-lines': ['error', { max: 2 }],
+      'local/max-comment-lines': ['error', { max: 2, declarationMax: 0 }],
       'no-inline-comments': 'error'
     }
   },

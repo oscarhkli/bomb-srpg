@@ -918,7 +918,6 @@ export default class MatchScene extends Phaser.Scene {
     };
   }
 
-  // `clickedUnit` may be a stale snapshot, so resolve the live copy by id.
   private onUnitClicked(clickedUnit: Unit): void {
     if (this.isLocked()) {
       return;

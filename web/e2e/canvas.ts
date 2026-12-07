@@ -9,7 +9,7 @@ import {
   BUTTON_LABEL_YES,
   DEPTH_ALLOWED_TILE_OVERLAY,
   DEPTH_SUDDEN_DEATH_OVERLAY,
-  SPRITE_GROUND_MARGIN,
+  SPRITE_CANVAS_BOTTOM_PADDING,
   TILE_SIZE,
 } from '../src/constants';
 
@@ -29,13 +29,13 @@ type Target =
 interface TargetConstants {
   overlayDepth: number;
   tileSize: number;
-  groundMargin: number;
+  canvasBottomPadding: number;
 }
 
 const TARGET_CONSTANTS: TargetConstants = {
   overlayDepth: DEPTH_ALLOWED_TILE_OVERLAY,
   tileSize: TILE_SIZE,
-  groundMargin: SPRITE_GROUND_MARGIN,
+  canvasBottomPadding: SPRITE_CANVAS_BOTTOM_PADDING,
 };
 
 export async function activeSceneKey(page: Page): Promise<string | undefined> {
@@ -102,7 +102,7 @@ async function targetCenter(page: Page, target: Target): Promise<Point | undefin
       } else if (wanted.kind === 'unit') {
         const sprite = (scene as unknown as MatchSceneInternals).unitSpritesById?.get(wanted.id);
         if (sprite) {
-          center = { x: sprite.x, y: sprite.y - k.groundMargin - k.tileSize / 2 };
+          center = { x: sprite.x, y: sprite.y - k.canvasBottomPadding - k.tileSize / 2 };
         }
       } else {
         const tile = (scene.children.list as unknown as Partial<OverlayLike>[]).filter(

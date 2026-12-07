@@ -221,7 +221,6 @@ const (
 	kTurn        = 1.0 / riskFreeTurn
 )
 
-// exposureIndex returns a unit's exposure to the nearest tile in affectedTiles, as a 0..1 ratio.
 func exposureIndex(gs *engine.GameState, unitID engine.UnitID, affectedTiles map[engine.Coordinate]struct{}, tr turnResult, lastTurnBeforeVictimActs int, distSteepness float64) float64 {
 	if len(affectedTiles) == 0 {
 		return 0

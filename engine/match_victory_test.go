@@ -224,7 +224,7 @@ func TestMatch_Resolve_VictoryCondition_Suite(t *testing.T) {
 			expectedWinningTeam: 2,
 		},
 		{
-			name: "Team 3 ordinary unit plus team 2 King",
+			name: "Team 3 ordinary unit counts as Team 2",
 			p1:   teamFormation{King: new(true)},
 			p2:   teamFormation{King: new(true)},
 			setup: func(m *Match) {

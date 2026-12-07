@@ -26,7 +26,6 @@ func terrainToken() map[rune]TerrainType {
 	}
 }
 
-// InitGame returns a Match with turn 1 already begun.
 func InitGame(gameCfg GameCfg, hazards rand.PCG) (*Match, error) {
 	gameState, err := initGameState(gameCfg)
 	if err != nil {
@@ -222,7 +221,6 @@ func applyGlobalOverride(orig, newVal int) int {
 	return orig
 }
 
-// DeepCopy returns a copy of gs that shares no memory with it.
 func (gs *GameState) DeepCopy() *GameState {
 	if gs == nil {
 		return nil

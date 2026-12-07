@@ -6,7 +6,7 @@ import { boardOffset, setBoardOffset } from './boardOffset';
 import type { BombGraphics } from './resolveTurnPlayer';
 import {
   TILE_SIZE,
-  SPRITE_GROUND_MARGIN,
+  SPRITE_CANVAS_BOTTOM_PADDING,
   DEPTH_STAGE_BACKGROUND,
   DEPTH_OCCUPANT,
 } from '../constants';
@@ -105,7 +105,7 @@ export function renderOccupants(ctx: BoardRenderContext, state: GameState): void
 }
 
 function groundY(position: Coordinate): number {
-  return (position.y + 1) * TILE_SIZE + SPRITE_GROUND_MARGIN + boardOffset.y;
+  return (position.y + 1) * TILE_SIZE + SPRITE_CANVAS_BOTTOM_PADDING + boardOffset.y;
 }
 
 export function occupantDepth(position: Coordinate): number {
@@ -164,7 +164,12 @@ export function renderBomb(ctx: BoardRenderContext, bomb: Bomb): void {
   const { cx, cy } = tileCenter(bomb.position);
   const frame = firstNonBaseFrame(ctx.scene, 'bomb');
   // The container sits at tile center, so reach down to the tile's bottom edge first.
-  const glyph = ctx.scene.add.sprite(0, TILE_SIZE / 2 + SPRITE_GROUND_MARGIN, 'bomb', frame);
+  const glyph = ctx.scene.add.sprite(
+    0,
+    TILE_SIZE / 2 + SPRITE_CANVAS_BOTTOM_PADDING,
+    'bomb',
+    frame
+  );
   glyph.setOrigin(0.5, 1);
   const text = ctx.scene.add.text(0, 0, String(bomb.countdown), {
     color: colorToCss(BOMB_COUNTDOWN_TEXT_COLOR),
@@ -210,10 +215,9 @@ function attachClickLogger(
   sprite.on('pointerdown', () => console.log(`${label} is clicked`, details));
 }
 
-// Clickable over just the tile footprint. Hit areas are in the sprite's local space.
 function setTileHitArea(sprite: Phaser.GameObjects.Sprite): void {
   const localX = sprite.width / 2 - TILE_SIZE / 2;
-  const localY = sprite.height - SPRITE_GROUND_MARGIN - TILE_SIZE;
+  const localY = sprite.height - SPRITE_CANVAS_BOTTOM_PADDING - TILE_SIZE;
   const hitArea = new Phaser.Geom.Rectangle(localX, localY, TILE_SIZE, TILE_SIZE);
   sprite.setInteractive(hitArea, (shape: Phaser.Geom.Rectangle, x: number, y: number) =>
     Phaser.Geom.Rectangle.Contains(shape, x, y)

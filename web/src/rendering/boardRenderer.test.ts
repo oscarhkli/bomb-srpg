@@ -9,7 +9,7 @@ import {
   makeBomb as bomb,
   makeBombPlacedEvent,
 } from '../test/fixtures';
-import { TILE_SIZE, SPRITE_GROUND_MARGIN, DEPTH_STAGE_BACKGROUND } from '../constants';
+import { TILE_SIZE, SPRITE_CANVAS_BOTTOM_PADDING, DEPTH_STAGE_BACKGROUND } from '../constants';
 import {
   SYSTEM_OWNER_ID,
   type BombID,
@@ -73,7 +73,7 @@ function renderAll(c: BoardRenderContext, s: GameState): void {
 }
 
 describe('tileCenter', () => {
-  it('returns the pixel center of a tile', () => {
+  it('puts (0,0) at the top-left and returns the pixel center of a tile', () => {
     expect(tileCenter({ x: 1, y: 0 })).toEqual({ cx: 48, cy: 16 });
   });
 });
@@ -178,7 +178,7 @@ describe('renderOccupants — units', () => {
 
     const sprite = occupantSprite(0);
     expect(sprite.x).toBe(1 * TILE_SIZE + TILE_SIZE / 2 + 208);
-    expect(sprite.y).toBe((0 + 1) * TILE_SIZE + SPRITE_GROUND_MARGIN + 164);
+    expect(sprite.y).toBe((0 + 1) * TILE_SIZE + SPRITE_CANVAS_BOTTOM_PADDING + 164);
     expect(sprite.setOrigin).toHaveBeenCalledWith(0.5, 1);
   });
 
@@ -272,7 +272,7 @@ describe('renderOccupants — softBlocks & bombs', () => {
     const sprite = occupantSprite(0);
     expect(mockScene.add.sprite).toHaveBeenCalledWith(
       1 * TILE_SIZE + TILE_SIZE / 2 + 208,
-      (0 + 1) * TILE_SIZE + SPRITE_GROUND_MARGIN + 164,
+      (0 + 1) * TILE_SIZE + SPRITE_CANVAS_BOTTOM_PADDING + 164,
       'soft_block',
       'soft_block-frame'
     );
@@ -300,7 +300,7 @@ describe('renderOccupants — softBlocks & bombs', () => {
 
     expect(mockScene.add.sprite).toHaveBeenCalledWith(
       0,
-      TILE_SIZE / 2 + SPRITE_GROUND_MARGIN,
+      TILE_SIZE / 2 + SPRITE_CANVAS_BOTTOM_PADDING,
       'bomb',
       'bomb-frame'
     );
@@ -321,7 +321,7 @@ describe('renderBomb', () => {
     expect(mockScene.add.graphics).not.toHaveBeenCalled();
     expect(mockScene.add.sprite).toHaveBeenCalledWith(
       0,
-      TILE_SIZE / 2 + SPRITE_GROUND_MARGIN,
+      TILE_SIZE / 2 + SPRITE_CANVAS_BOTTOM_PADDING,
       'bomb',
       'bomb-frame'
     );
