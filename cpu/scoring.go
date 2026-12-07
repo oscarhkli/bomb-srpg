@@ -18,7 +18,6 @@ type scoreContext struct {
 	actorOrigin    engine.Coordinate
 }
 
-// turnResult holds one simulated turn's outcome.
 type turnResult struct {
 	turnsAhead             int
 	affectedTiles          map[engine.Coordinate]struct{}

@@ -10,7 +10,6 @@ func (gs *GameState) FindReachableTiles(start Coordinate, rule MovementRule) map
 	return gs.findReachableTiles(start, rule, gs.Grid)
 }
 
-// findReachableTilesOnSnapshot searches a frozen grid, which lets overlapping explosions evaluate line-of-sight blocks correctly.
 func (gs *GameState) findReachableTilesOnSnapshot(start Coordinate, snapshot Grid, rule MovementRule) map[Coordinate]int {
 	return gs.findReachableTiles(start, rule, snapshot)
 }
@@ -50,7 +49,6 @@ func (gs *GameState) findReachableTiles(startPos Coordinate, rule MovementRule, 
 	return steps
 }
 
-// The queue visits tiles by ascending step, so the first count recorded for a tile is its shortest.
 func (gs *GameState) expandNode(queue []pathNode, node pathNode, rule MovementRule, grid Grid, steps map[Coordinate]int) []pathNode {
 	dirs := [4]Coordinate{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}
 	nextStep := node.Step + 1

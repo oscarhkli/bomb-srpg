@@ -191,7 +191,6 @@ func randomHex(byteLength int) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// RunCleanupLoop blocks until ctx is cancelled.
 func (s *ServerStateManager) RunCleanupLoop(ctx context.Context, interval time.Duration, now func() time.Time) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

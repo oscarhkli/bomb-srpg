@@ -768,6 +768,19 @@ func TestGameState_ProcessChain_Edges(t *testing.T) {
 			wantItems:    map[int]bool{5: true},
 		},
 		{
+			name: "a bomb cleared earlier in the chain still blocks a later blast",
+			setup: func(m *Match) queued {
+				addOwner(m, 2)
+				m.addBomb(1, owner, Coordinate{2, 1}, 1, 0)
+				m.addBomb(2, owner, Coordinate{3, 1}, 3, 3)
+				m.addUnit(2, 0, Archetype{}, RoleNormal, Coordinate{0, 1}, 1)
+				return fresh(bombA)
+			},
+			wantExploded: []BombID{bombA, bombB},
+			wantIgnited:  map[BombID]bool{bombA: true, bombB: true},
+			wantBombUsed: 0,
+		},
+		{
 			name: "blast reaches a second bomb",
 			setup: func(m *Match) queued {
 				addOwner(m, 2)
@@ -889,7 +902,7 @@ func TestGameState_PlaceBomb_ErrorOrder(t *testing.T) {
 	}
 }
 
-func TestGameState_PlaceBomb_SystemUnit(t *testing.T) {
+func TestGameState_PlaceBomb_SystemUnitSkipsValidation(t *testing.T) {
 	bystander := NewUnitID(1, 0)
 	tests := []struct {
 		name   string

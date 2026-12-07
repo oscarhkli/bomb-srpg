@@ -144,6 +144,13 @@ linters:
         - 'bomb-srpg/engine\.(GameEvent|TurnCommand)$'
     gochecksumtype:
       default-signifies-exhaustive: false
+    godoclint:
+      default: none
+      enable:
+        - max-len
+      options:
+        max-len:
+          length: 0
     errcheck:
       exclude-functions:
         - fmt.Fprint

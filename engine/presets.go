@@ -4,7 +4,6 @@ const bombDefaultCountDown int = 5
 
 const bombDefaultPower int = 2
 
-// SuddenDeathBombs is the maximum number of bombs dropped per Sudden Death turn.
 const SuddenDeathBombs int = 2
 
 func archetypesRegistry() []Archetype {

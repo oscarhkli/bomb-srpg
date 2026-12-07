@@ -34,7 +34,6 @@ func (t TerrainType) String() string {
 	}
 }
 
-// Coordinate is a grid position; (0,0) is the top-left tile.
 type Coordinate struct {
 	X int
 	Y int
@@ -82,12 +81,10 @@ type Tile struct {
 	OccupantID   int64
 }
 
-// unitID returns OccupantID as a UnitID, wrapping values wider than the type.
 func (t Tile) unitID() UnitID {
 	return UnitID(t.OccupantID & int64(math.MaxUint8))
 }
 
-// BombID returns OccupantID as a BombID, wrapping values wider than the type.
 func (t Tile) BombID() BombID {
 	return BombID(t.OccupantID & int64(math.MaxUint32))
 }

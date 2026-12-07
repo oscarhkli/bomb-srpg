@@ -521,7 +521,7 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 	u3 := NewUnitID(1, 1)
 	u4 := NewUnitID(2, 1)
 
-	t.Run("stage has many available tiles", func(t *testing.T) {
+	t.Run("stage with many empty tiles drops SuddenDeathBombs bombs per turn", func(t *testing.T) {
 		m := newTestMatch(4, 3)
 		m.trueState.Turn = 101
 
@@ -555,7 +555,7 @@ func TestMatch_BeginTurn_SuddenDeath(t *testing.T) {
 		}
 	})
 
-	t.Run("stage has many 1 available tile", func(t *testing.T) {
+	t.Run("stage with 1 empty tile drops 1 bomb, under the SuddenDeathBombs cap", func(t *testing.T) {
 		m := newTestMatch(1, 9)
 		m.trueState.Turn = 101
 		bombID := NewBombID(100, 1, u1)
@@ -793,7 +793,7 @@ func TestMatch_BeginTurn(t *testing.T) {
 		wantEnded     bool
 	}{
 		{
-			name:          "InitGame with MaxTurns 0 drops hazards",
+			name:          "InitGame begins turn 1, so MaxTurns 0 drops hazards",
 			build:         initGame(0),
 			wantBombs:     SuddenDeathBombs,
 			wantSuddenDth: true,

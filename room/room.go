@@ -246,7 +246,6 @@ func (r *Room) command(held HeldTokens, teamOf func(*engine.Match) engine.Team, 
 	return nil
 }
 
-// State returns a copy of the WorkingState, safe to marshal after the lock is released.
 func (r *Room) State() (*engine.GameState, error) {
 	var gs *engine.GameState
 	err := r.read(func(match *engine.Match) error {
