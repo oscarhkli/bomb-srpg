@@ -23,7 +23,7 @@ export default defineConfig({
     {
       name: 'firefox',
       outputDir: './test-results/firefox',
-      use: { ...devices['Desktop Firefox'] },
+      use: { ...devices['Desktop Firefox'], headless: process.platform !== 'linux' },
     },
     {
       name: 'webkit',

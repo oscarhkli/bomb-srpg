@@ -71,7 +71,7 @@ web-build: web/node_modules web-format web-typecheck
 	cd web && npm run build
 
 web-e2e: build-server web/node_modules
-	cd web && npm run build:e2e && E2E_PORT=$$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})") npm run e2e -- $(if $(E2E_BROWSER),--project $(E2E_BROWSER))
+	cd web && npm run build:e2e && E2E_PORT=$$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})") $$(if [ "$$(uname)" = Linux ] && [ -z "$$DISPLAY" ]; then echo xvfb-run -a; fi) npm run e2e -- $(if $(E2E_BROWSER),--project $(E2E_BROWSER))
 
 image-smoke:
 	./scripts/image-smoke.sh
