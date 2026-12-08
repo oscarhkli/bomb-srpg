@@ -43,6 +43,8 @@ describe('startGame', () => {
       computeZoom(window.innerWidth, window.innerHeight)
     );
     game.destroy();
+    window.dispatchEvent(new Event('resize'));
+    expect(game.scale.setZoom).toHaveBeenCalledTimes(1);
   });
 
   it('shows the WebGL message when the game cannot start', () => {
