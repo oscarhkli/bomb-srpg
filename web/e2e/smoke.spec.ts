@@ -6,6 +6,7 @@ import { openTitle, startTwoPlayerMatch } from './flows';
 test('two-player local match reaches the board', async ({ page }) => {
   await startTwoPlayerMatch(page);
   await waitForText(page, 'Turn');
+  await expect(page.locator('#webgl-required')).toBeHidden();
 });
 
 test('the page refuses a string assigned to innerHTML', async ({ page, cspViolations }) => {
