@@ -8,7 +8,6 @@ body {
   inset: 0;
   align-items: center;
   justify-content: center;
-  padding: 16px;
   font-size: 24px;
   text-align: center;
   background: #000;
@@ -17,6 +16,10 @@ body {
 
 #rotate-prompt {
   display: none;
+}
+
+#webgl-required {
+  padding: 16px;
 }
 
 #webgl-required[hidden] {
