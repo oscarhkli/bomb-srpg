@@ -41,34 +41,45 @@ func NewHandler(m *ServerStateManager, opts ...HandlerOption) *Handler {
 
 type statusError struct {
 	status int
+	code   api.ErrorCode
 	text   string
 }
 
 func (e *statusError) Error() string { return e.text }
 
-func badRequest(text string) error {
-	return &statusError{status: http.StatusBadRequest, text: text}
+func badRequest(code api.ErrorCode, text string) error {
+	return &statusError{status: http.StatusBadRequest, code: code, text: text}
+}
+
+func writeError(w http.ResponseWriter, status int, code api.ErrorCode, message string) {
+	body, err := json.Marshal(api.ErrorBody{Code: code, Message: message})
+	if err != nil {
+		body, _ = json.Marshal(api.ErrorBody{Code: api.Internal, Message: "internal error"})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(append(body, '\n'))
 }
 
 func (h *Handler) responseError(w http.ResponseWriter, r *http.Request, err error) {
-	status, text := mapError(err)
+	status, code, text := mapError(err)
 	if statusErr, ok := errors.AsType[*statusError](err); ok {
-		status, text = statusErr.status, statusErr.text
+		status, code, text = statusErr.status, statusErr.code, statusErr.text
 	}
 	h.Logger.Warn("request failed", "method", r.Method, "pattern", r.Pattern, "status", status, "error", err)
-	http.Error(w, text, status)
+	writeError(w, status, code, text)
 }
 
 func (h *Handler) requestError(w http.ResponseWriter, r *http.Request, err error) {
 	switch r.Pattern {
 	case "POST /api/match-rooms/{roomID}/match":
-		h.responseError(w, r, badRequest(invalidConfigText))
+		h.responseError(w, r, badRequest(api.InvalidConfigFormat, invalidConfigText))
 	case "POST /api/match-rooms/{roomID}/match/turn-commands":
-		h.responseError(w, r, badRequest(invalidTurnCmdText))
+		h.responseError(w, r, badRequest(api.InvalidTurnCommandFormat, invalidTurnCmdText))
 	case "POST /api/match-rooms/{roomID}/match/surrender":
-		h.responseError(w, r, badRequest(invalidSurrenderText))
+		h.responseError(w, r, badRequest(api.InvalidSurrenderFormat, invalidSurrenderText))
 	default:
-		h.responseError(w, r, badRequest(err.Error()))
+		h.responseError(w, r, badRequest(api.BadRequest, err.Error()))
 	}
 }
 
@@ -86,16 +97,16 @@ func (h *Handler) bindError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *api.InvalidParamFormatError
 	switch {
 	case errors.As(err, &required):
-		h.responseError(w, r, badRequest(missingQueryText))
+		h.responseError(w, r, badRequest(api.MissingQueryParameters, missingQueryText))
 	case errors.As(err, &invalid) && invalid.ParamName == "unitId":
 		query := r.URL.Query()
 		if query.Get("unitId") == "" || query.Get("turnCmdType") == "" {
-			h.responseError(w, r, badRequest(missingQueryText))
+			h.responseError(w, r, badRequest(api.MissingQueryParameters, missingQueryText))
 			return
 		}
-		h.responseError(w, r, badRequest(invalidUnitIDText))
+		h.responseError(w, r, badRequest(api.InvalidUnitID, invalidUnitIDText))
 	default:
-		h.responseError(w, r, badRequest(err.Error()))
+		h.responseError(w, r, badRequest(api.BadRequest, err.Error()))
 	}
 }
 
@@ -111,7 +122,7 @@ func (h *Handler) CreateMatchRoom(_ context.Context, _ api.CreateMatchRoomReques
 	id, err := h.Manager.createMatchRoom()
 	if err != nil {
 		h.Logger.Error("create match room failed", "error", err)
-		return nil, &statusError{status: http.StatusInternalServerError, text: "Failed to create new MatchRoom"}
+		return nil, &statusError{status: http.StatusInternalServerError, code: api.Internal, text: "Failed to create new MatchRoom"}
 	}
 	h.Logger.Info("match room created", "roomID", id)
 	return api.CreateMatchRoom201JSONResponse{
@@ -292,11 +303,11 @@ func (h *Handler) GetMatchConfig(_ context.Context, request api.GetMatchConfigRe
 
 func (h *Handler) GetAllowedTiles(_ context.Context, request api.GetAllowedTilesRequestObject) (api.GetAllowedTilesResponseObject, error) {
 	if request.Params.TurnCmdType == "" {
-		return nil, badRequest(missingQueryText)
+		return nil, badRequest(api.MissingQueryParameters, missingQueryText)
 	}
 	unitID, ok := engineUnitID(request.Params.UnitID)
 	if !ok {
-		return nil, badRequest(invalidUnitIDText)
+		return nil, badRequest(api.InvalidUnitID, invalidUnitIDText)
 	}
 	rm, err := h.Manager.Room(request.RoomID)
 	if err != nil {
@@ -515,7 +526,7 @@ func wireCatalog(archetypes []engine.Archetype, stagePresets []engine.StagePrese
 func engineTurnCommand(cmd api.TurnCommand) (engine.TurnCommand, error) {
 	raw, err := cmd.MarshalJSON()
 	if err != nil {
-		return nil, badRequest(invalidTurnCmdText)
+		return nil, badRequest(api.InvalidTurnCommandFormat, invalidTurnCmdText)
 	}
 	var head struct {
 		Type   string         `json:"type"`
@@ -523,11 +534,11 @@ func engineTurnCommand(cmd api.TurnCommand) (engine.TurnCommand, error) {
 		Target api.Coordinate `json:"target"`
 	}
 	if err := json.Unmarshal(raw, &head); err != nil {
-		return nil, badRequest(invalidTurnCmdText)
+		return nil, badRequest(api.InvalidTurnCommandFormat, invalidTurnCmdText)
 	}
 	unitID, ok := engineUnitID(head.UnitID)
 	if !ok {
-		return nil, badRequest(invalidTurnCmdText)
+		return nil, badRequest(api.InvalidTurnCommandFormat, invalidTurnCmdText)
 	}
 	target := engine.Coordinate{X: head.Target.X, Y: head.Target.Y}
 	switch head.Type {
@@ -548,7 +559,7 @@ func engineTeamSlots(slots []api.TeamSlot) ([]engine.TeamSlot, error) {
 		var role engine.UnitRole
 		if slot.Role != "" {
 			if err := role.UnmarshalText([]byte(slot.Role)); err != nil {
-				return nil, badRequest(invalidConfigText)
+				return nil, badRequest(api.InvalidConfigFormat, invalidConfigText)
 			}
 		}
 		out = append(out, engine.TeamSlot{Archetype: slot.Archetype, Role: role})

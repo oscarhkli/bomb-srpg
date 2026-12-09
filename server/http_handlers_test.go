@@ -6,6 +6,7 @@ import (
 	"bomb-srpg/server/api"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -343,14 +344,57 @@ func TestErrorResponseShape(t *testing.T) {
 			if rr.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d, body %q", rr.Code, tt.wantStatus, rr.Body.String())
 			}
-			if got, want := rr.Header().Get("Content-Type"), "text/plain; charset=utf-8"; got != want {
+			if got, want := rr.Header().Get("Content-Type"), "application/json"; got != want {
 				t.Errorf("Content-Type = %q, want %q", got, want)
-			}
-			if got, want := rr.Header().Get("X-Content-Type-Options"), "nosniff"; got != want {
-				t.Errorf("X-Content-Type-Options = %q, want %q", got, want)
 			}
 			if body := rr.Body.String(); !strings.HasSuffix(body, "\n") {
 				t.Errorf("body = %q, want it to end with a newline", body)
+			}
+		})
+	}
+}
+
+func TestErrorAnswersCarryTheirCode(t *testing.T) {
+	tests := []struct {
+		name     string
+		method   string
+		path     func(roomID string) string
+		body     string
+		wantBody string
+	}{
+		{"malformed config", "POST", func(r string) string { return "/api/match-rooms/" + r + "/match" }, "{", `{"code":"invalid_config_format","message":"Invalid configuration format"}`},
+		{"malformed surrender", "POST", func(r string) string { return "/api/match-rooms/" + r + "/match/surrender" }, "{", `{"code":"invalid_surrender_format","message":"Invalid surrenderRequest format"}`},
+		{"missing query parameters", "GET", func(r string) string { return "/api/match-rooms/" + r + "/match/allowed-tiles?unitId=17" }, "", `{"code":"missing_query_parameters","message":"missing required query parameters: unitId and turnCmdType are required"}`},
+		{"unit id out of range", "GET", func(r string) string {
+			return "/api/match-rooms/" + r + "/match/allowed-tiles?unitId=999&turnCmdType=move"
+		}, "", `{"code":"invalid_unit_id","message":"Invalid unitId parameter"}`},
+		{"no token", "POST", func(r string) string { return "/api/match-rooms/" + r + "/match/reset" }, "", `{"code":"invalid_token","message":"invalid player token"}`},
+		{"unknown room", "GET", func(string) string { return "/api/match-rooms/NONEXISTENT/match/state" }, "", `{"code":"room_not_found","message":"room not found: roomID=NONEXISTENT"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			roomID, _, _, h := createTestRoomWithMatch(t)
+
+			rr := serveRequest(t, h, tt.method, tt.path(roomID), tt.body, nil)
+
+			if got, want := rr.Body.String(), tt.wantBody+"\n"; got != want {
+				t.Errorf("body = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestRequestAndBindErrorsFallBackToBadRequest(t *testing.T) {
+	h := NewHandler(NewServerStateManager(), WithHandlerLogger(discardLogger()))
+	for name, sink := range map[string]func(http.ResponseWriter, *http.Request, error){"requestError": h.requestError, "bindError": h.bindError} {
+		t.Run(name, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+
+			sink(rr, httptest.NewRequest(http.MethodGet, "/", nil), errors.New("boom"))
+
+			if got, want := rr.Body.String(), `{"code":"bad_request","message":"boom"}`+"\n"; rr.Code != http.StatusBadRequest || got != want {
+				t.Errorf("answer = %d %q, want 400 %q", rr.Code, got, want)
 			}
 		})
 	}

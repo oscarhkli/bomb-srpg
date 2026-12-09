@@ -69,9 +69,9 @@ func TestHandleCreateMatchRoom(t *testing.T) {
 			t.Errorf("Expected 500, got %d", status)
 		}
 
-		body := rr.Body.String()
-		if !strings.Contains(body, "Failed to create new MatchRoom") {
-			t.Errorf("Expected error message in body, got: %s", body)
+		want := `{"code":"internal","message":"Failed to create new MatchRoom"}` + "\n"
+		if body := rr.Body.String(); body != want {
+			t.Errorf("body = %q, want %q", body, want)
 		}
 	})
 }
