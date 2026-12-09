@@ -233,6 +233,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        ErrorCode: "room_not_found" | "match_not_found" | "match_exists" | "match_in_progress" | "cpu_turn_in_progress" | "invalid_token" | "invalid_config" | "invalid_turn_command" | "invalid_stage_preset" | "invalid_team_size" | "missing_king" | "invalid_stage_layout" | "invalid_terrain" | "unknown_archetype" | "unit_not_found" | "unit_dead" | "not_active_team" | "already_moved" | "already_used_skill" | "out_of_move_range" | "out_of_bomb_range" | "cell_occupied" | "out_of_bombs" | "unsupported_command" | "invalid_landing" | "desynced" | "out_of_bounds" | "invalid_config_format" | "invalid_turn_command_format" | "invalid_surrender_format" | "missing_query_parameters" | "invalid_unit_id" | "bad_request" | "internal";
+        ErrorBody: {
+            code: components["schemas"]["ErrorCode"];
+            message: string;
+        };
         Coordinate: {
             x: number;
             y: number;
@@ -520,13 +526,13 @@ export interface components {
         };
     };
     responses: {
-        /** @description Plain-text error message */
+        /** @description Error code and message */
         Error: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "text/plain": string;
+                "application/json": components["schemas"]["ErrorBody"];
             };
         };
     };

@@ -28,9 +28,14 @@ import type {
   Catalog,
   CpuTurnResponse,
   ResolveTurnResponse,
+  ErrorCode,
 } from './types';
 
-const mockFetch = vi.fn();
+const mockFetch = vi.hoisted(() => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+});
 
 function reply(status: number, body?: unknown) {
   if (body === undefined) {
@@ -49,6 +54,16 @@ function reply(status: number, body?: unknown) {
   }
 }
 
+function replyError(status: number, code: ErrorCode, message: string) {
+  reply(status, { code, message });
+}
+
+function replyText(status: number, text: string) {
+  mockFetch.mockResolvedValueOnce(
+    new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+  );
+}
+
 async function sent() {
   expect(mockFetch).toHaveBeenCalledOnce();
   const req = (mockFetch.mock.calls[0] as [Request])[0];
@@ -64,7 +79,6 @@ async function sent() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', mockFetch);
   mockFetch.mockReset();
   initRoom('test-room-123');
 });
@@ -103,18 +117,19 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on non-2xx response', async () => {
-      reply(500, 'Internal server error');
+      replyError(500, 'internal', 'Internal server error');
 
       const error = await getCatalog().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).status).toBe(500);
+      expect((error as ApiError).code).toBe('internal');
       expect((error as ApiError).message).toBe('Internal server error');
     });
   });
 
   describe('error and transport behaviour', () => {
     it('should keep a numeric plain-text error body as a string message', async () => {
-      reply(500, '123');
+      replyText(500, '123');
 
       const error = await getCatalog().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -122,11 +137,28 @@ describe('api.ts', () => {
       expect((error as ApiError).message).toBe('123');
     });
 
-    it('should keep the raw text of a numeric error body with a newline', async () => {
-      reply(500, '123\n');
+    it('should give the raw text and no code for a non-JSON error body', async () => {
+      replyText(502, 'Bad Gateway');
 
       const error = await getCatalog().catch((e: unknown) => e);
-      expect((error as ApiError).message).toBe('123\n');
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(502);
+      expect((error as ApiError).code).toBeUndefined();
+      expect((error as ApiError).message).toBe('Bad Gateway');
+    });
+
+    it.each([
+      ['an object without a code', { detail: 'x' }, '{"detail":"x"}'],
+      ['a non-string code', { code: 7, message: 'x' }, '{"code":7,"message":"x"}'],
+      ['an array', ['a'], '["a"]'],
+      ['null', null, 'null'],
+    ])('should give the raw text and no code for %s', async (_name, body, raw) => {
+      reply(500, body);
+
+      const error = await getCatalog().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).code).toBeUndefined();
+      expect((error as ApiError).message).toBe(raw);
     });
 
     it('should give an empty message for an empty error body', async () => {
@@ -165,7 +197,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on failure', async () => {
-      reply(500, 'Failed to create room');
+      replyError(500, 'internal', 'Failed to create room');
 
       const error = await createMatchRoom().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -201,7 +233,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on invalid config', async () => {
-      reply(400, 'invalid game config');
+      replyError(400, 'invalid_config', 'invalid game config');
 
       const error = await createMatch(req).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -229,7 +261,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on invalid config', async () => {
-      reply(401, 'invalid token');
+      replyError(401, 'invalid_token', 'invalid token');
 
       const error = await rematch().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -255,11 +287,12 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError when match still in progress', async () => {
-      reply(409, 'match still in progress');
+      replyError(409, 'match_in_progress', 'match still in progress');
 
       const error = await deleteMatch().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).status).toBe(409);
+      expect((error as ApiError).code).toBe('match_in_progress');
       expect((error as ApiError).message).toBe('match still in progress');
     });
   });
@@ -284,7 +317,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError when match not found', async () => {
-      reply(404, 'match not found');
+      replyError(404, 'match_not_found', 'match not found');
 
       const error = await getMatchState().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -326,7 +359,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on failure', async () => {
-      reply(401, 'invalid player token');
+      replyError(401, 'invalid_token', 'invalid player token');
 
       const error = await consumeCpuTurn().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -357,7 +390,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on invalid command', async () => {
-      reply(409, 'invalid turn command');
+      replyError(409, 'invalid_turn_command', 'invalid turn command');
 
       const error = await submitTurnCommand(cmdFixture).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -382,9 +415,37 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on failure', async () => {
-      reply(500, 'internal error');
+      replyError(500, 'internal', 'internal error');
 
       await expect(resetTurn()).rejects.toThrow(ApiError);
+    });
+  });
+
+  describe('void calls on an error body without a code', () => {
+    it.each([
+      ['resetTurn', resetTurn],
+      ['deleteMatch', deleteMatch],
+    ])('%s should throw on an empty body', async (_name, call) => {
+      mockFetch.mockResolvedValueOnce(
+        new Response('', { status: 500, headers: { 'Content-Length': '0' } })
+      );
+
+      const error = await call().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(500);
+      expect((error as ApiError).message).toBe('');
+    });
+
+    it.each([
+      ['resetTurn', resetTurn],
+      ['deleteMatch', deleteMatch],
+    ])('%s should throw on a text body', async (_name, call) => {
+      replyText(502, 'Bad Gateway');
+
+      const error = await call().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(502);
+      expect((error as ApiError).message).toBe('Bad Gateway');
     });
   });
 
@@ -420,7 +481,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on failure', async () => {
-      reply(401, 'invalid player token');
+      replyError(401, 'invalid_token', 'invalid player token');
 
       const error = await resolveTurn().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ApiError);
@@ -449,7 +510,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on invalid team id', async () => {
-      reply(400, 'invalid game config');
+      replyError(400, 'invalid_config', 'invalid game config');
 
       await expect(surrender({ teamId: 5 })).rejects.toThrow(ApiError);
     });
@@ -481,7 +542,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on failure', async () => {
-      reply(404, 'match not found');
+      replyError(404, 'match_not_found', 'match not found');
 
       await expect(getMatchConfig()).rejects.toThrow(ApiError);
     });
@@ -509,7 +570,7 @@ describe('api.ts', () => {
     });
 
     it('should throw ApiError on failure', async () => {
-      reply(400, 'missing required query parameters');
+      replyError(400, 'missing_query_parameters', 'missing required query parameters');
 
       const error = await getAllowedTiles({ unitId: unitID(1), turnCmdType: 'move' }).catch(
         (e: unknown) => e

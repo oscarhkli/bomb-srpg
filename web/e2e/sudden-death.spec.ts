@@ -134,7 +134,11 @@ test('hot-seat sudden death: a failed resolve and a retry add no extra hazards',
       return route.continue();
     }
     failed = true;
-    return route.fulfill({ status: 500, body: failure });
+    return route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'internal', message: failure }),
+    });
   });
   await startTwoPlayerMatch(page, { instantSuddenDeath: true });
   const room = await roomId(page);
