@@ -52,7 +52,12 @@ interface Answer<T> {
 
 function isErrorBody(error: unknown): error is ErrorBody {
   return (
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    'message' in error &&
+    typeof error.message === 'string'
   );
 }
 

@@ -150,6 +150,7 @@ describe('api.ts', () => {
     it.each([
       ['an object without a code', { detail: 'x' }, '{"detail":"x"}'],
       ['a non-string code', { code: 7, message: 'x' }, '{"code":7,"message":"x"}'],
+      ['a code without a message', { code: 'x' }, '{"code":"x"}'],
       ['an array', ['a'], '["a"]'],
       ['null', null, 'null'],
     ])('should give the raw text and no code for %s', async (_name, body, raw) => {
