@@ -75,11 +75,7 @@ func (r *openAPIRig) serve(opts ...Option) {
 
 func (r *openAPIRig) check(method, path string, status int, body []byte) error {
 	header := http.Header{}
-	switch {
-	case status == http.StatusNoContent:
-	case status >= http.StatusBadRequest:
-		header.Set("Content-Type", "text/plain")
-	default:
+	if status != http.StatusNoContent {
 		header.Set("Content-Type", "application/json")
 	}
 	return r.checkResponse(method, path, status, header, body)
@@ -666,6 +662,7 @@ func (r *openAPIRig) assertEnums() {
 		"ActiveSkillName":  {string(engine.SkillPray)},
 		"PassiveSkillName": {string(engine.SkillJump), string(engine.SkillFly)},
 		"TurnCmdType":      {string(engine.TurnCmdMove), string(engine.TurnCmdPlaceBomb), string(engine.TurnCmdPray)},
+		"ErrorCode":        producedErrorCodes(),
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.doc.Components.Schemas)) {
 		if len(r.doc.Components.Schemas[name].Value.Enum) > 0 && want[name] == nil {

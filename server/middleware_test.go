@@ -29,6 +29,9 @@ func TestRecoverPanic_RecoversTo500(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
+	if want := `{"code":"internal","message":"internal error"}` + "\n"; rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body.String(), want)
+	}
 }
 
 func TestRecoverPanic_PassesThrough(t *testing.T) {

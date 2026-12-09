@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bomb-srpg/server/api"
 	"log/slog"
 	"net/http"
 	"time"
@@ -74,7 +75,7 @@ func RecoverPanic(logger *slog.Logger, next http.Handler) http.Handler {
 		defer func() {
 			if rec := recover(); rec != nil {
 				logger.Error("panic recovered", "panic", rec, "method", r.Method, "path", r.URL.Path)
-				http.Error(w, "internal error", http.StatusInternalServerError)
+				writeError(w, http.StatusInternalServerError, api.Internal, "internal error")
 			}
 		}()
 		next.ServeHTTP(w, r)

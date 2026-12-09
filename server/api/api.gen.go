@@ -112,6 +112,120 @@ func (e CPUTurnPhase) Valid() bool {
 	}
 }
 
+// Defines values for ErrorCode.
+const (
+	AlreadyMoved             ErrorCode = "already_moved"
+	AlreadyUsedSkill         ErrorCode = "already_used_skill"
+	BadRequest               ErrorCode = "bad_request"
+	CPUTurnInProgress        ErrorCode = "cpu_turn_in_progress"
+	CellOccupied             ErrorCode = "cell_occupied"
+	Desynced                 ErrorCode = "desynced"
+	Internal                 ErrorCode = "internal"
+	InvalidConfig            ErrorCode = "invalid_config"
+	InvalidConfigFormat      ErrorCode = "invalid_config_format"
+	InvalidLanding           ErrorCode = "invalid_landing"
+	InvalidStageLayout       ErrorCode = "invalid_stage_layout"
+	InvalidStagePreset       ErrorCode = "invalid_stage_preset"
+	InvalidSurrenderFormat   ErrorCode = "invalid_surrender_format"
+	InvalidTeamSize          ErrorCode = "invalid_team_size"
+	InvalidTerrain           ErrorCode = "invalid_terrain"
+	InvalidToken             ErrorCode = "invalid_token"
+	InvalidTurnCommand       ErrorCode = "invalid_turn_command"
+	InvalidTurnCommandFormat ErrorCode = "invalid_turn_command_format"
+	InvalidUnitID            ErrorCode = "invalid_unit_id"
+	MatchExists              ErrorCode = "match_exists"
+	MatchInProgress          ErrorCode = "match_in_progress"
+	MatchNotFound            ErrorCode = "match_not_found"
+	MissingKing              ErrorCode = "missing_king"
+	MissingQueryParameters   ErrorCode = "missing_query_parameters"
+	NotActiveTeam            ErrorCode = "not_active_team"
+	OutOfBombRange           ErrorCode = "out_of_bomb_range"
+	OutOfBombs               ErrorCode = "out_of_bombs"
+	OutOfBounds              ErrorCode = "out_of_bounds"
+	OutOfMoveRange           ErrorCode = "out_of_move_range"
+	RoomNotFound             ErrorCode = "room_not_found"
+	UnitDead                 ErrorCode = "unit_dead"
+	UnitNotFound             ErrorCode = "unit_not_found"
+	UnknownArchetype         ErrorCode = "unknown_archetype"
+	UnsupportedCommand       ErrorCode = "unsupported_command"
+)
+
+// Valid indicates whether the value is a known member of the ErrorCode enum.
+func (e ErrorCode) Valid() bool {
+	switch e {
+	case AlreadyMoved:
+		return true
+	case AlreadyUsedSkill:
+		return true
+	case BadRequest:
+		return true
+	case CPUTurnInProgress:
+		return true
+	case CellOccupied:
+		return true
+	case Desynced:
+		return true
+	case Internal:
+		return true
+	case InvalidConfig:
+		return true
+	case InvalidConfigFormat:
+		return true
+	case InvalidLanding:
+		return true
+	case InvalidStageLayout:
+		return true
+	case InvalidStagePreset:
+		return true
+	case InvalidSurrenderFormat:
+		return true
+	case InvalidTeamSize:
+		return true
+	case InvalidTerrain:
+		return true
+	case InvalidToken:
+		return true
+	case InvalidTurnCommand:
+		return true
+	case InvalidTurnCommandFormat:
+		return true
+	case InvalidUnitID:
+		return true
+	case MatchExists:
+		return true
+	case MatchInProgress:
+		return true
+	case MatchNotFound:
+		return true
+	case MissingKing:
+		return true
+	case MissingQueryParameters:
+		return true
+	case NotActiveTeam:
+		return true
+	case OutOfBombRange:
+		return true
+	case OutOfBombs:
+		return true
+	case OutOfBounds:
+		return true
+	case OutOfMoveRange:
+		return true
+	case RoomNotFound:
+		return true
+	case UnitDead:
+		return true
+	case UnitNotFound:
+		return true
+	case UnknownArchetype:
+		return true
+	case UnsupportedCommand:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MatchEndedEventType.
 const (
 	MatchEnded MatchEndedEventType = "matchEnded"
@@ -478,6 +592,15 @@ type CreateMatchRoomResponse struct {
 	ID string `json:"id"`
 }
 
+// ErrorBody defines model for ErrorBody.
+type ErrorBody struct {
+	Code    ErrorCode `json:"code"`
+	Message string    `json:"message"`
+}
+
+// ErrorCode defines model for ErrorCode.
+type ErrorCode string
+
 // GameCfg defines model for GameCfg.
 type GameCfg struct {
 	AllowResetTurn bool       `json:"allowResetTurn"`
@@ -696,6 +819,9 @@ type UnitRole string
 
 // RoomID defines model for RoomID.
 type RoomID = string
+
+// Error defines model for Error.
+type Error = ErrorBody
 
 // GetAllowedTilesParams defines parameters for GetAllowedTiles.
 type GetAllowedTilesParams struct {
@@ -1853,7 +1979,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	return m
 }
 
-type ErrorTextResponse string
+type ErrorJSONResponse ErrorBody
 
 type GetCatalogRequestObject struct {
 }
@@ -1942,36 +2068,45 @@ func (response DeleteMatch204Response) VisitDeleteMatchResponse(w http.ResponseW
 	return nil
 }
 
-type DeleteMatch401TextResponse ErrorTextResponse
+type DeleteMatch401JSONResponse struct{ ErrorJSONResponse }
 
-func (response DeleteMatch401TextResponse) VisitDeleteMatchResponse(w http.ResponseWriter) error {
+func (response DeleteMatch401JSONResponse) VisitDeleteMatchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DeleteMatch404TextResponse string
+type DeleteMatch404JSONResponse ErrorBody
 
-func (response DeleteMatch404TextResponse) VisitDeleteMatchResponse(w http.ResponseWriter) error {
+func (response DeleteMatch404JSONResponse) VisitDeleteMatchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DeleteMatch409TextResponse string
+type DeleteMatch409JSONResponse ErrorBody
 
-func (response DeleteMatch409TextResponse) VisitDeleteMatchResponse(w http.ResponseWriter) error {
+func (response DeleteMatch409JSONResponse) VisitDeleteMatchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -1998,36 +2133,45 @@ func (response CreateMatch201JSONResponse) VisitCreateMatchResponse(w http.Respo
 	return err
 }
 
-type CreateMatch400TextResponse ErrorTextResponse
+type CreateMatch400JSONResponse struct{ ErrorJSONResponse }
 
-func (response CreateMatch400TextResponse) VisitCreateMatchResponse(w http.ResponseWriter) error {
+func (response CreateMatch400JSONResponse) VisitCreateMatchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type CreateMatch404TextResponse string
+type CreateMatch404JSONResponse ErrorBody
 
-func (response CreateMatch404TextResponse) VisitCreateMatchResponse(w http.ResponseWriter) error {
+func (response CreateMatch404JSONResponse) VisitCreateMatchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type CreateMatch409TextResponse string
+type CreateMatch409JSONResponse ErrorBody
 
-func (response CreateMatch409TextResponse) VisitCreateMatchResponse(w http.ResponseWriter) error {
+func (response CreateMatch409JSONResponse) VisitCreateMatchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2054,36 +2198,45 @@ func (response GetAllowedTiles200JSONResponse) VisitGetAllowedTilesResponse(w ht
 	return err
 }
 
-type GetAllowedTiles400TextResponse ErrorTextResponse
+type GetAllowedTiles400JSONResponse struct{ ErrorJSONResponse }
 
-func (response GetAllowedTiles400TextResponse) VisitGetAllowedTilesResponse(w http.ResponseWriter) error {
+func (response GetAllowedTiles400JSONResponse) VisitGetAllowedTilesResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type GetAllowedTiles404TextResponse string
+type GetAllowedTiles404JSONResponse ErrorBody
 
-func (response GetAllowedTiles404TextResponse) VisitGetAllowedTilesResponse(w http.ResponseWriter) error {
+func (response GetAllowedTiles404JSONResponse) VisitGetAllowedTilesResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type GetAllowedTiles409TextResponse string
+type GetAllowedTiles409JSONResponse ErrorBody
 
-func (response GetAllowedTiles409TextResponse) VisitGetAllowedTilesResponse(w http.ResponseWriter) error {
+func (response GetAllowedTiles409JSONResponse) VisitGetAllowedTilesResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2109,14 +2262,17 @@ func (response GetMatchConfig200JSONResponse) VisitGetMatchConfigResponse(w http
 	return err
 }
 
-type GetMatchConfig404TextResponse ErrorTextResponse
+type GetMatchConfig404JSONResponse struct{ ErrorJSONResponse }
 
-func (response GetMatchConfig404TextResponse) VisitGetMatchConfigResponse(w http.ResponseWriter) error {
+func (response GetMatchConfig404JSONResponse) VisitGetMatchConfigResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2142,25 +2298,31 @@ func (response ConsumeCPUTurn200JSONResponse) VisitConsumeCPUTurnResponse(w http
 	return err
 }
 
-type ConsumeCPUTurn401TextResponse ErrorTextResponse
+type ConsumeCPUTurn401JSONResponse struct{ ErrorJSONResponse }
 
-func (response ConsumeCPUTurn401TextResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
+func (response ConsumeCPUTurn401JSONResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ConsumeCPUTurn404TextResponse string
+type ConsumeCPUTurn404JSONResponse ErrorBody
 
-func (response ConsumeCPUTurn404TextResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
+func (response ConsumeCPUTurn404JSONResponse) VisitConsumeCPUTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2180,36 +2342,45 @@ func (response ResetTurn204Response) VisitResetTurnResponse(w http.ResponseWrite
 	return nil
 }
 
-type ResetTurn401TextResponse ErrorTextResponse
+type ResetTurn401JSONResponse struct{ ErrorJSONResponse }
 
-func (response ResetTurn401TextResponse) VisitResetTurnResponse(w http.ResponseWriter) error {
+func (response ResetTurn401JSONResponse) VisitResetTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ResetTurn404TextResponse string
+type ResetTurn404JSONResponse ErrorBody
 
-func (response ResetTurn404TextResponse) VisitResetTurnResponse(w http.ResponseWriter) error {
+func (response ResetTurn404JSONResponse) VisitResetTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ResetTurn409TextResponse string
+type ResetTurn409JSONResponse ErrorBody
 
-func (response ResetTurn409TextResponse) VisitResetTurnResponse(w http.ResponseWriter) error {
+func (response ResetTurn409JSONResponse) VisitResetTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2235,36 +2406,45 @@ func (response ResolveTurn200JSONResponse) VisitResolveTurnResponse(w http.Respo
 	return err
 }
 
-type ResolveTurn401TextResponse ErrorTextResponse
+type ResolveTurn401JSONResponse struct{ ErrorJSONResponse }
 
-func (response ResolveTurn401TextResponse) VisitResolveTurnResponse(w http.ResponseWriter) error {
+func (response ResolveTurn401JSONResponse) VisitResolveTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ResolveTurn404TextResponse string
+type ResolveTurn404JSONResponse ErrorBody
 
-func (response ResolveTurn404TextResponse) VisitResolveTurnResponse(w http.ResponseWriter) error {
+func (response ResolveTurn404JSONResponse) VisitResolveTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ResolveTurn409TextResponse string
+type ResolveTurn409JSONResponse ErrorBody
 
-func (response ResolveTurn409TextResponse) VisitResolveTurnResponse(w http.ResponseWriter) error {
+func (response ResolveTurn409JSONResponse) VisitResolveTurnResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2290,14 +2470,17 @@ func (response GetMatchState200JSONResponse) VisitGetMatchStateResponse(w http.R
 	return err
 }
 
-type GetMatchState404TextResponse ErrorTextResponse
+type GetMatchState404JSONResponse struct{ ErrorJSONResponse }
 
-func (response GetMatchState404TextResponse) VisitGetMatchStateResponse(w http.ResponseWriter) error {
+func (response GetMatchState404JSONResponse) VisitGetMatchStateResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2324,36 +2507,45 @@ func (response Surrender200JSONResponse) VisitSurrenderResponse(w http.ResponseW
 	return err
 }
 
-type Surrender400TextResponse ErrorTextResponse
+type Surrender400JSONResponse struct{ ErrorJSONResponse }
 
-func (response Surrender400TextResponse) VisitSurrenderResponse(w http.ResponseWriter) error {
+func (response Surrender400JSONResponse) VisitSurrenderResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type Surrender401TextResponse string
+type Surrender401JSONResponse ErrorBody
 
-func (response Surrender401TextResponse) VisitSurrenderResponse(w http.ResponseWriter) error {
+func (response Surrender401JSONResponse) VisitSurrenderResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type Surrender404TextResponse string
+type Surrender404JSONResponse ErrorBody
 
-func (response Surrender404TextResponse) VisitSurrenderResponse(w http.ResponseWriter) error {
+func (response Surrender404JSONResponse) VisitSurrenderResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2380,47 +2572,59 @@ func (response SubmitTurnCommand200JSONResponse) VisitSubmitTurnCommandResponse(
 	return err
 }
 
-type SubmitTurnCommand400TextResponse ErrorTextResponse
+type SubmitTurnCommand400JSONResponse struct{ ErrorJSONResponse }
 
-func (response SubmitTurnCommand400TextResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
+func (response SubmitTurnCommand400JSONResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type SubmitTurnCommand401TextResponse string
+type SubmitTurnCommand401JSONResponse ErrorBody
 
-func (response SubmitTurnCommand401TextResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
+func (response SubmitTurnCommand401JSONResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type SubmitTurnCommand404TextResponse string
+type SubmitTurnCommand404JSONResponse ErrorBody
 
-func (response SubmitTurnCommand404TextResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
+func (response SubmitTurnCommand404JSONResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type SubmitTurnCommand409TextResponse string
+type SubmitTurnCommand409JSONResponse ErrorBody
 
-func (response SubmitTurnCommand409TextResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
+func (response SubmitTurnCommand409JSONResponse) VisitSubmitTurnCommandResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -2446,25 +2650,31 @@ func (response Rematch201JSONResponse) VisitRematchResponse(w http.ResponseWrite
 	return err
 }
 
-type Rematch401TextResponse ErrorTextResponse
+type Rematch401JSONResponse struct{ ErrorJSONResponse }
 
-func (response Rematch401TextResponse) VisitRematchResponse(w http.ResponseWriter) error {
+func (response Rematch401JSONResponse) VisitRematchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 
-type Rematch404TextResponse string
+type Rematch404JSONResponse ErrorBody
 
-func (response Rematch404TextResponse) VisitRematchResponse(w http.ResponseWriter) error {
+func (response Rematch404JSONResponse) VisitRematchResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "text/plain")
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-
-	_, err := w.Write([]byte(fmt.Sprint(response)))
+	_, err := buf.WriteTo(w)
 	return err
 }
 

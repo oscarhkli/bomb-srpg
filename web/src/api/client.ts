@@ -14,24 +14,18 @@ import type {
   Catalog,
   CpuTurnResponse,
   ResolveTurnResponse,
+  ErrorBody,
+  ErrorCode,
 } from './types';
 
-const api = createClient<paths>({
-  baseUrl: window.location.origin,
-  fetch: async req => {
-    const res = await globalThis.fetch(req);
-    if (res.ok) {
-      return res;
-    }
-    return new Response(JSON.stringify(await res.text()), res);
-  },
-});
+const api = createClient<paths>({ baseUrl: window.location.origin });
 
 let roomId: string | undefined;
 
 export class ApiError extends Error {
   constructor(
     public status: number,
+    public code: ErrorCode | undefined,
     message: string
   ) {
     super(message);
@@ -52,20 +46,41 @@ function requireRoomId(): string {
 
 interface Answer<T> {
   data?: T;
-  error?: string | number;
+  error?: ErrorBody | string | number;
   response: Response;
+}
+
+function isErrorBody(error: unknown): error is ErrorBody {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    'message' in error &&
+    typeof error.message === 'string'
+  );
+}
+
+function apiError(status: number, error: Answer<unknown>['error']): ApiError {
+  if (isErrorBody(error)) {
+    return new ApiError(status, error.code, error.message);
+  }
+  if (error === undefined) {
+    return new ApiError(status, undefined, '');
+  }
+  return new ApiError(status, undefined, typeof error === 'string' ? error : JSON.stringify(error));
 }
 
 function unwrap<TWire, TResult extends TWire>({ data, error, response }: Answer<TWire>): TResult {
   if (error !== undefined || data === undefined) {
-    throw new ApiError(response.status, String(error ?? ''));
+    throw apiError(response.status, error);
   }
   return data as TResult;
 }
 
 function unwrapVoid({ error, response }: Answer<undefined>): void {
-  if (error !== undefined) {
-    throw new ApiError(response.status, String(error));
+  if (!response.ok) {
+    throw apiError(response.status, error);
   }
 }
 

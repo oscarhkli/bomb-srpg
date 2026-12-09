@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -321,9 +320,9 @@ func TestResponseErrorHandler(t *testing.T) {
 		wantStatus int
 		wantBody   string
 	}{
-		{"an unknown error is a 500 without detail", errors.New("disk on fire"), http.StatusInternalServerError, "internal error\n"},
-		{"a known error keeps its mapped status and text", room.ErrMatchNotFound, http.StatusNotFound, room.ErrMatchNotFound.Error() + "\n"},
-		{"a fixed-text error keeps its status and text", badRequest("Invalid configuration format"), http.StatusBadRequest, "Invalid configuration format\n"},
+		{"an unknown error is a 500 without detail", errors.New("disk on fire"), http.StatusInternalServerError, `{"code":"internal","message":"internal error"}` + "\n"},
+		{"a known error keeps its mapped status and text", room.ErrMatchNotFound, http.StatusNotFound, `{"code":"match_not_found","message":"match not found"}` + "\n"},
+		{"a fixed-text error keeps its status, code and text", badRequest(api.InvalidConfigFormat, "Invalid configuration format"), http.StatusBadRequest, `{"code":"invalid_config_format","message":"Invalid configuration format"}` + "\n"},
 	}
 
 	h := NewHandler(NewServerStateManager(), WithHandlerLogger(discardLogger()))
@@ -339,10 +338,21 @@ func TestResponseErrorHandler(t *testing.T) {
 			if got := rr.Body.String(); got != tt.wantBody {
 				t.Errorf("body = %q, want %q", got, tt.wantBody)
 			}
-			if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/plain") {
-				t.Errorf("Content-Type = %q, want text/plain", got)
+			if got := rr.Header().Get("Content-Type"); got != "application/json" {
+				t.Errorf("Content-Type = %q, want application/json", got)
 			}
 		})
+	}
+}
+
+func TestWriteError_FallsBackWhenTheMessageIsNotUTF8(t *testing.T) {
+	rr := httptest.NewRecorder()
+
+	writeError(rr, http.StatusConflict, api.Desynced, "bad \xff text")
+
+	want := `{"code":"internal","message":"internal error"}` + "\n"
+	if rr.Code != http.StatusConflict || rr.Body.String() != want {
+		t.Errorf("answer = %d %q, want 409 %q", rr.Code, rr.Body.String(), want)
 	}
 }
 

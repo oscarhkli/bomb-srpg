@@ -4,6 +4,7 @@ import (
 	"bomb-srpg/cpu"
 	"bomb-srpg/engine"
 	"bomb-srpg/room"
+	"bomb-srpg/server/api"
 	"context"
 	cryptorand "crypto/rand"
 	"encoding/hex"
@@ -20,43 +21,46 @@ const CleanupInterval = 60 * time.Minute
 
 var errRoomNotFound = errors.New("room not found")
 
-func mapError(err error) (int, string) {
-	switch {
-	case errors.Is(err, errRoomNotFound), errors.Is(err, room.ErrMatchNotFound):
-		return http.StatusNotFound, err.Error()
-	case errors.Is(err, room.ErrMatchExists):
-		return http.StatusConflict, err.Error()
-	case errors.Is(err, room.ErrInvalidConfig):
-		return http.StatusBadRequest, err.Error()
-	case errors.Is(err, room.ErrInvalidTurnCmd), errors.Is(err, room.ErrCPUTurnInProgress):
-		return http.StatusConflict, err.Error()
-	case errors.Is(err, room.ErrInvalidToken):
-		return http.StatusUnauthorized, err.Error()
-	case errors.Is(err, engine.ErrInvalidStagePreset),
-		errors.Is(err, engine.ErrInvalidTeamSize),
-		errors.Is(err, engine.ErrMissingKing),
-		errors.Is(err, engine.ErrInvalidStageLayout),
-		errors.Is(err, engine.ErrInvalidTerrain),
-		errors.Is(err, engine.ErrUnknownArchetype):
-		return http.StatusBadRequest, err.Error()
-	case errors.Is(err, engine.ErrUnitNotFound),
-		errors.Is(err, engine.ErrUnitDead),
-		errors.Is(err, engine.ErrNotActiveTeam),
-		errors.Is(err, engine.ErrAlreadyMoved),
-		errors.Is(err, engine.ErrAlreadyUsedSkill),
-		errors.Is(err, engine.ErrOutOfMoveRange),
-		errors.Is(err, engine.ErrOutOfBombRange),
-		errors.Is(err, engine.ErrCellOccupied),
-		errors.Is(err, engine.ErrOutOfBombs),
-		errors.Is(err, engine.ErrUnsupportedCommand),
-		errors.Is(err, engine.ErrInvalidLanding),
-		errors.Is(err, engine.ErrDesynced),
-		errors.Is(err, engine.ErrOutOfBounds),
-		errors.Is(err, room.ErrMatchInProgress):
-		return http.StatusConflict, err.Error()
-	default:
-		return http.StatusInternalServerError, "internal error"
+func mapError(err error) (int, api.ErrorCode, string) {
+	mappings := []struct {
+		target error
+		status int
+		code   api.ErrorCode
+	}{
+		{engine.ErrInvalidStagePreset, http.StatusBadRequest, api.InvalidStagePreset},
+		{engine.ErrInvalidTeamSize, http.StatusBadRequest, api.InvalidTeamSize},
+		{engine.ErrMissingKing, http.StatusBadRequest, api.MissingKing},
+		{engine.ErrInvalidStageLayout, http.StatusBadRequest, api.InvalidStageLayout},
+		{engine.ErrInvalidTerrain, http.StatusBadRequest, api.InvalidTerrain},
+		{engine.ErrUnknownArchetype, http.StatusBadRequest, api.UnknownArchetype},
+		{engine.ErrUnitNotFound, http.StatusConflict, api.UnitNotFound},
+		{engine.ErrUnitDead, http.StatusConflict, api.UnitDead},
+		{engine.ErrNotActiveTeam, http.StatusConflict, api.NotActiveTeam},
+		{engine.ErrAlreadyMoved, http.StatusConflict, api.AlreadyMoved},
+		{engine.ErrAlreadyUsedSkill, http.StatusConflict, api.AlreadyUsedSkill},
+		{engine.ErrOutOfMoveRange, http.StatusConflict, api.OutOfMoveRange},
+		{engine.ErrOutOfBombRange, http.StatusConflict, api.OutOfBombRange},
+		{engine.ErrCellOccupied, http.StatusConflict, api.CellOccupied},
+		{engine.ErrOutOfBombs, http.StatusConflict, api.OutOfBombs},
+		{engine.ErrUnsupportedCommand, http.StatusConflict, api.UnsupportedCommand},
+		{engine.ErrInvalidLanding, http.StatusConflict, api.InvalidLanding},
+		{engine.ErrDesynced, http.StatusConflict, api.Desynced},
+		{engine.ErrOutOfBounds, http.StatusConflict, api.OutOfBounds},
+		{errRoomNotFound, http.StatusNotFound, api.RoomNotFound},
+		{room.ErrMatchNotFound, http.StatusNotFound, api.MatchNotFound},
+		{room.ErrMatchExists, http.StatusConflict, api.MatchExists},
+		{room.ErrMatchInProgress, http.StatusConflict, api.MatchInProgress},
+		{room.ErrCPUTurnInProgress, http.StatusConflict, api.CPUTurnInProgress},
+		{room.ErrInvalidConfig, http.StatusBadRequest, api.InvalidConfig},
+		{room.ErrInvalidTurnCmd, http.StatusConflict, api.InvalidTurnCommand},
+		{room.ErrInvalidToken, http.StatusUnauthorized, api.InvalidToken},
 	}
+	for _, m := range mappings {
+		if errors.Is(err, m.target) {
+			return m.status, m.code, err.Error()
+		}
+	}
+	return http.StatusInternalServerError, api.Internal, "internal error"
 }
 
 type roomRegistry struct {
