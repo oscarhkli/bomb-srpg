@@ -52,6 +52,7 @@ describe('startGame', () => {
   it.each([
     ['1', true],
     ['', false],
+    [undefined, false],
   ])('with VITE_E2E=%j, exposes the game on window: %s', (value, exposed) => {
     vi.stubEnv('VITE_E2E', value);
     const game = createFakeGame();

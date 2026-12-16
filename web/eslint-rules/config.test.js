@@ -1,8 +1,13 @@
 import { join } from 'node:path'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
+import config from '../eslint.config.js'
 
-const eslint = new ESLint({ cwd: join(import.meta.dirname, '..') })
+const eslint = new ESLint({
+  cwd: join(import.meta.dirname, '..'),
+  overrideConfigFile: true,
+  overrideConfig: config
+})
 
 async function ruleIds(filePath, code) {
   const [result] = await eslint.lintText(code, { filePath })
