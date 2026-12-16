@@ -6,8 +6,8 @@ const port = E2E_PORT || '8080';
 export default defineConfig({
   testDir: '.',
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  reporter: process.env.CI
+  forbidOnly: !!process.env['CI'],
+  reporter: process.env['CI']
     ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
     : 'list',
   use: {

@@ -69,6 +69,7 @@ export default [
       eqeqeq: ['error', 'always'],
       'no-param-reassign': 'error',
       '@typescript-eslint/no-shadow': 'error',
+      '@typescript-eslint/prefer-readonly': 'error',
       'no-inline-comments': 'error',
       'local/max-comment-lines': ['error', { max: 2, declarationMax: 0 }]
     }

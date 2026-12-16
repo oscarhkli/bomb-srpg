@@ -99,16 +99,19 @@ export function turnCommandPanelHeight(scene: Phaser.Scene): number {
 }
 
 export default class TurnCommandPanel {
-  private panelObjects: SpriteButton[] = [];
-  private overlayTiles: Phaser.GameObjects.Graphics[] = [];
+  private readonly scene: Phaser.Scene;
+  private readonly callbacks: TurnCommandPanelCallbacks;
+
+  private readonly panelObjects: SpriteButton[] = [];
+  private readonly overlayTiles: Phaser.GameObjects.Graphics[] = [];
   private actionStack: ActionStackEntry[] = [];
   private currentUnit: Unit | undefined;
   private latestRequest = 0;
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly callbacks: TurnCommandPanelCallbacks
-  ) {}
+  constructor(scene: Phaser.Scene, callbacks: TurnCommandPanelCallbacks) {
+    this.scene = scene;
+    this.callbacks = callbacks;
+  }
 
   openFor(unit: Unit): void {
     this.closeImmediately();

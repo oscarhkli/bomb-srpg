@@ -23,12 +23,13 @@ const api = createClient<paths>({ baseUrl: window.location.origin });
 let roomId: string | undefined;
 
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: ErrorCode | undefined,
-    message: string
-  ) {
+  status: number;
+  code: ErrorCode | undefined;
+
+  constructor(status: number, code: ErrorCode | undefined, message: string) {
     super(message);
+    this.status = status;
+    this.code = code;
     this.name = 'ApiError';
   }
 }

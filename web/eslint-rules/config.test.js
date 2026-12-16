@@ -28,6 +28,11 @@ describe('lint config', { timeout: 30_000 }, () => {
       '@typescript-eslint/no-shadow',
       'src/main.ts',
       'const a = 1\nexport const f = (a: number) => a\nexport const b = a'
+    ],
+    [
+      '@typescript-eslint/prefer-readonly',
+      'src/main.ts',
+      'export class A {\n  private a = 1\n  get() {\n    return this.a\n  }\n}'
     ]
   ])('reports %s', async (rule, filePath, code) => {
     expect(await ruleIds(filePath, `${code}\n`)).toContain(rule)

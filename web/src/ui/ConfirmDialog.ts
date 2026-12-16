@@ -16,9 +16,13 @@ import { attachRectClickHandler, verticalButtonY } from './pillButton';
 const DIALOG_MARGIN = 12;
 
 export default class ConfirmDialog {
+  private readonly scene: Phaser.Scene;
+
   private objects: { destroy(): void }[] = [];
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   get isOpen(): boolean {
     return this.objects.length > 0;

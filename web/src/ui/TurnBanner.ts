@@ -13,7 +13,11 @@ import {
 import { colorToCss, createFilledRect, fadeInTargets } from './gameObjectUtils';
 
 export default class TurnBanner {
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   play(activeTeam: number): Promise<void> {
     return new Promise(resolve => {

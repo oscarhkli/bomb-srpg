@@ -75,13 +75,16 @@ const DISABLED_STYLE: PillButtonStyle = {
 };
 
 export default class MatchSummaryPanel {
+  private readonly scene: Phaser.Scene;
+  private readonly callbacks: MatchSummaryPanelCallbacks;
+
   private buttonObjects: Phaser.GameObjects.GameObject[] = [];
   private panelObjects: (Phaser.GameObjects.Graphics | Phaser.GameObjects.Text)[] = [];
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly callbacks: MatchSummaryPanelCallbacks
-  ) {}
+  constructor(scene: Phaser.Scene, callbacks: MatchSummaryPanelCallbacks) {
+    this.scene = scene;
+    this.callbacks = callbacks;
+  }
 
   get isOpen(): boolean {
     return this.panelObjects.length > 0;

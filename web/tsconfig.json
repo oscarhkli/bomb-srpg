@@ -16,6 +16,8 @@
     "noUnusedParameters": true,
     "noImplicitOverride": true,
     "allowUnreachableCode": false,
+    "erasableSyntaxOnly": true,
+    "noPropertyAccessFromIndexSignature": true,
     "lib": ["DOM", "ESNext"],
     "skipLibCheck": true,
     "moduleDetection": "force",

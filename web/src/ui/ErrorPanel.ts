@@ -11,11 +11,15 @@ import {
 } from '../constants';
 
 export default class ErrorPanel {
+  private readonly scene: Phaser.Scene;
+
   private bg: Phaser.GameObjects.Graphics | undefined;
   private texts: Phaser.GameObjects.Text[] = [];
   private nextY = ERROR_PANEL_Y + ERROR_PANEL_PADDING;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   show(message: string): void {
     if (!this.bg) {

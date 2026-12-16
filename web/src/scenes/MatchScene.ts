@@ -90,12 +90,12 @@ export default class MatchScene extends Phaser.Scene {
   private gameCfgPromise!: Promise<GameCfg>;
   private gameStateLoaded = false;
   private boardLayout: { cols: number; rows: number } | undefined;
-  private terrainObjects: Phaser.GameObjects.GameObject[] = [];
-  private occupantObjects: Phaser.GameObjects.GameObject[] = [];
-  private unitSpritesById = new Map<UnitID, Phaser.GameObjects.Sprite>();
-  private bombGraphicsById = new Map<BombID, BombGraphics>();
+  private readonly terrainObjects: Phaser.GameObjects.GameObject[] = [];
+  private readonly occupantObjects: Phaser.GameObjects.GameObject[] = [];
+  private readonly unitSpritesById = new Map<UnitID, Phaser.GameObjects.Sprite>();
+  private readonly bombGraphicsById = new Map<BombID, BombGraphics>();
   private hazardsPlayedTurn = 0;
-  private softBlockSpritesById = new Map<SoftBlockID, Phaser.GameObjects.Sprite>();
+  private readonly softBlockSpritesById = new Map<SoftBlockID, Phaser.GameObjects.Sprite>();
   private turnCommandPanel!: TurnCommandPanel;
   private confirmDialog!: ConfirmDialog;
   private turnPanel!: TurnPanel;
