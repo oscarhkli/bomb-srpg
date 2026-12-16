@@ -66,7 +66,7 @@ export function renderStageBackground(
 ): void {
   destroyAll(ctx.terrainObjects);
   const key = STAGE_TEXTURE_KEYS[stagePresetName];
-  if (!key) {
+  if (key === undefined) {
     console.warn(`No Stage background texture for preset "${stagePresetName}"`);
     return;
   }
@@ -114,7 +114,7 @@ export function occupantDepth(position: Coordinate): number {
 
 export function resolveUnitTextureKey(archetype: string, team: number, context = ''): string {
   const textureKey = UNIT_TEXTURE_KEYS[archetype]?.[team];
-  if (!textureKey) {
+  if (textureKey === undefined) {
     console.warn(
       `${context}No sprite for archetype "${archetype}"/team ${team}, falling back to blue`
     );

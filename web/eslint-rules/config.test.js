@@ -33,6 +33,16 @@ describe('lint config', { timeout: 30_000 }, () => {
       '@typescript-eslint/prefer-readonly',
       'src/main.ts',
       'export class A {\n  private a = 1\n  get() {\n    return this.a\n  }\n}'
+    ],
+    [
+      '@typescript-eslint/strict-boolean-expressions',
+      'src/main.ts',
+      'export const f = (a: string | undefined) => (a ? 1 : 2)'
+    ],
+    [
+      '@typescript-eslint/consistent-type-assertions',
+      'src/main.ts',
+      'export const f = (a: unknown) => a as string'
     ]
   ])('reports %s', async (rule, filePath, code) => {
     expect(await ruleIds(filePath, `${code}\n`)).toContain(rule)

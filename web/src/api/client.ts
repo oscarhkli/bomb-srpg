@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './schema.gen';
+import { narrowResponse } from './casts';
 import type {
   CreateMatchRoomResponse,
   CreateMatchRequest,
@@ -76,7 +77,7 @@ function unwrap<TWire, TResult extends TWire>({ data, error, response }: Answer<
   if (error !== undefined || data === undefined) {
     throw apiError(response.status, error);
   }
-  return data as TResult;
+  return narrowResponse<TWire, TResult>(data);
 }
 
 function unwrapVoid({ error, response }: Answer<undefined>): void {

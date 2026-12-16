@@ -145,7 +145,7 @@ const mockCameraManager = {
       name?: string
     ) => {
       const cam = createMockCamera(x, y, width, height, name);
-      if (makeMain) {
+      if (makeMain === true) {
         mockCameraManager.main = cam;
       }
       return cam;

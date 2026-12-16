@@ -23,6 +23,8 @@ function createFakeGame() {
 describe('startGame', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    delete window.__game;
     vi.restoreAllMocks();
   });
 
@@ -45,6 +47,19 @@ describe('startGame', () => {
     game.destroy();
     window.dispatchEvent(new Event('resize'));
     expect(game.scale.setZoom).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['1', true],
+    ['', false],
+  ])('with VITE_E2E=%j, exposes the game on window: %s', (value, exposed) => {
+    vi.stubEnv('VITE_E2E', value);
+    const game = createFakeGame();
+
+    startGame({ hidden: true }, () => game as unknown as Phaser.Game);
+
+    expect(window.__game !== undefined).toBe(exposed);
+    game.destroy();
   });
 
   it('shows the WebGL message when the game cannot start', () => {

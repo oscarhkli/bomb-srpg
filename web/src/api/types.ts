@@ -1,4 +1,5 @@
 import type { components, paths } from './schema.gen';
+import { toUnitID } from './casts';
 
 type S = components['schemas'];
 
@@ -29,7 +30,7 @@ export type UnitID = S['Unit']['id'];
 export type BombID = S['Bomb']['id'];
 export type SoftBlockID = S['SoftBlock']['id'];
 
-export const SYSTEM_OWNER_ID = 0 as UnitID;
+export const SYSTEM_OWNER_ID = toUnitID(0);
 export const KING_SLOT = 0;
 
 export type Unit = S['Unit'];

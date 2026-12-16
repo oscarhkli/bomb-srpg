@@ -224,7 +224,8 @@ export function allowedTileCount(page: Page): Promise<number> {
       input: { enabled: boolean } | null;
     }[];
     return objects.filter(
-      o => o.visible && o.type === 'Graphics' && o.depth === overlayDepth && o.input?.enabled
+      o =>
+        o.visible && o.type === 'Graphics' && o.depth === overlayDepth && o.input?.enabled === true
     ).length;
   }, DEPTH_ALLOWED_TILE_OVERLAY);
 }
@@ -255,7 +256,7 @@ export async function buttonLook(page: Page, labelKey: string): Promise<ButtonLo
           }
           const scene = window.__game?.scene.getScenes(true)[0];
           const button = (scene?.children.list as unknown as ButtonLike[] | undefined)?.find(
-            o => o.visible && o.list?.some(child => child.texture?.key === key)
+            o => o.visible && o.list?.some(child => child.texture?.key === key) === true
           );
           return (
             button && {
@@ -383,7 +384,7 @@ export async function roomId(page: Page): Promise<string> {
       { message: 'a match-room request from the page' }
     )
     .toBe(true);
-  if (!id) {
+  if (id === undefined) {
     throw new Error('no match-room request seen by the page');
   }
   return id;

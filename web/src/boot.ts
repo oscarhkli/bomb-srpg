@@ -31,7 +31,7 @@ export function startGame(
     return;
   }
 
-  if (import.meta.env.VITE_E2E) {
+  if (import.meta.env.VITE_E2E !== undefined && import.meta.env.VITE_E2E !== '') {
     window.__game = game;
   }
 

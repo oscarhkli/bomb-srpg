@@ -159,7 +159,7 @@ export default class MatchScene extends Phaser.Scene {
       isLocked: () => this.isLocked(),
     });
 
-    const bootstrap = data.isRematch ? rematch().then(() => undefined) : Promise.resolve();
+    const bootstrap = data.isRematch === true ? rematch().then(() => undefined) : Promise.resolve();
 
     bootstrap
       .then(() => getMatchState())

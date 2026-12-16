@@ -153,7 +153,7 @@ interface FlashTween {
 }
 
 function flashTweens(): FlashTween[] {
-  return mockScene.tweens.add.mock.calls.map(c => c[0] as FlashTween).filter(t => t.yoyo);
+  return mockScene.tweens.add.mock.calls.map(c => c[0] as FlashTween).filter(t => t.yoyo === true);
 }
 
 async function finishPrayFlash(): Promise<void> {

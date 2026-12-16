@@ -70,6 +70,7 @@ export default [
       'no-param-reassign': 'error',
       '@typescript-eslint/no-shadow': 'error',
       '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/strict-boolean-expressions': 'error',
       'no-inline-comments': 'error',
       'local/max-comment-lines': ['error', { max: 2, declarationMax: 0 }]
     }
@@ -92,7 +93,14 @@ export default [
     }
   },
   {
-    files: ['src/api/client.ts'],
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.test.ts', 'src/test/**/*.ts', 'src/api/casts.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }]
+    }
+  },
+  {
+    files: ['src/api/client.ts', 'src/api/casts.ts'],
     rules: {
       '@typescript-eslint/no-unnecessary-type-parameters': 'off'
     }

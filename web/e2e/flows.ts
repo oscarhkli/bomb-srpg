@@ -40,7 +40,7 @@ export async function enterTwoPlayerMatch(
     await clickText(page, options.archetype ?? 'Fighter');
     await clickText(page, 'NEXT →');
   }
-  if (options.instantSuddenDeath) {
+  if (options.instantSuddenDeath === true) {
     await selectInstantSuddenDeath(page);
   }
   await clickText(page, 'Start Match');
