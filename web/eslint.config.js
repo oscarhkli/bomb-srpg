@@ -63,6 +63,12 @@ export default [
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'sonarjs/cognitive-complexity': ['error', 15],
+      'sonarjs/no-nested-conditional': 'error',
+      'no-nested-ternary': 'error',
+      'no-unneeded-ternary': 'error',
+      eqeqeq: ['error', 'always'],
+      'no-param-reassign': 'error',
+      '@typescript-eslint/no-shadow': 'error',
       'no-inline-comments': 'error',
       'local/max-comment-lines': ['error', { max: 2, declarationMax: 0 }]
     }
