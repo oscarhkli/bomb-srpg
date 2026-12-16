@@ -7,7 +7,7 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: build the Go binary
-FROM golang:1.27.4-alpine AS backend-builder
+FROM golang:1.27.5-alpine AS backend-builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
