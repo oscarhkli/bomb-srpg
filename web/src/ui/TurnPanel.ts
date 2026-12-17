@@ -20,9 +20,13 @@ const VALUE_DIGIT_WIDTH = 20;
 const VALUE_SLASH_WIDTH = 12;
 
 export default class TurnPanel {
-  private objects: Phaser.GameObjects.GameObject[] = [];
+  private readonly scene: Phaser.Scene;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly objects: Phaser.GameObjects.GameObject[] = [];
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   update(turn: number, maxTurns: number, activeTeam: number): void {
     destroyAll(this.objects);

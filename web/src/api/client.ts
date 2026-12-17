@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './schema.gen';
+import { narrowResponse } from './casts';
 import type {
   CreateMatchRoomResponse,
   CreateMatchRequest,
@@ -23,12 +24,13 @@ const api = createClient<paths>({ baseUrl: window.location.origin });
 let roomId: string | undefined;
 
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: ErrorCode | undefined,
-    message: string
-  ) {
+  status: number;
+  code: ErrorCode | undefined;
+
+  constructor(status: number, code: ErrorCode | undefined, message: string) {
     super(message);
+    this.status = status;
+    this.code = code;
     this.name = 'ApiError';
   }
 }
@@ -75,7 +77,7 @@ function unwrap<TWire, TResult extends TWire>({ data, error, response }: Answer<
   if (error !== undefined || data === undefined) {
     throw apiError(response.status, error);
   }
-  return data as TResult;
+  return narrowResponse<TWire, TResult>(data);
 }
 
 function unwrapVoid({ error, response }: Answer<undefined>): void {

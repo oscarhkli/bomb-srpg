@@ -27,6 +27,17 @@ const BAN_GREY_FILTER = {
   message: 'Grey a disabled look with a -BW sprite, not a filter.'
 }
 
+const CASTS_PATH = '(^|\\/)casts(\\.(ts|js))?$'
+const CASTS_MESSAGE = 'Only src/api/client.ts and src/api/types.ts may import casts.'
+const BAN_CASTS_IMPORT = {
+  selector: `ImportExpression[source.value=/${CASTS_PATH}/]`,
+  message: CASTS_MESSAGE
+}
+const BAN_COMPUTED_IMPORT = {
+  selector: "ImportExpression[source.type!='Literal']",
+  message: 'Write the import() path as a plain string.'
+}
+
 const HTML_SINKS =
   'innerHTML|outerHTML|srcdoc|insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe|write|writeln|createElement|dom|createFromHTML|createFromCache'
 
@@ -58,11 +69,17 @@ export default [
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'sonarjs/cognitive-complexity': ['error', 15],
+      'sonarjs/no-nested-conditional': 'error',
+      'no-unneeded-ternary': 'error',
+      eqeqeq: ['error', 'always'],
+      'no-param-reassign': 'error',
+      '@typescript-eslint/no-shadow': 'error',
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/strict-boolean-expressions': 'error',
       'no-inline-comments': 'error',
       'local/max-comment-lines': ['error', { max: 2, declarationMax: 0 }]
     }
@@ -85,7 +102,24 @@ export default [
     }
   },
   {
-    files: ['src/api/client.ts'],
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.test.ts', 'src/test/**/*.ts', 'src/api/casts.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }]
+    }
+  },
+  {
+    files: TS,
+    ignores: ['src/api/client.ts', 'src/api/types.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: CASTS_PATH, message: CASTS_MESSAGE }] }
+      ]
+    }
+  },
+  {
+    files: ['src/api/client.ts', 'src/api/casts.ts'],
     rules: {
       '@typescript-eslint/no-unnecessary-type-parameters': 'off'
     }
@@ -98,7 +132,7 @@ export default [
         {
           patterns: [
             {
-              group: ['**/rendering/*', '**/ui/*', '**/scenes/*'],
+              group: ['**/rendering', '**/ui', '**/scenes'],
               message: 'api sits below the rendering layers'
             }
           ]
@@ -110,7 +144,13 @@ export default [
     files: ['src/**/*.ts'],
     languageOptions: { globals: { window: 'readonly' } },
     rules: {
-      'no-restricted-syntax': ['error', BAN_GREY_FILTER, BAN_HTML_SINK],
+      'no-restricted-syntax': [
+        'error',
+        BAN_GREY_FILTER,
+        BAN_HTML_SINK,
+        BAN_CASTS_IMPORT,
+        BAN_COMPUTED_IMPORT
+      ],
       'no-eval': 'error',
       'no-script-url': 'error'
     }
@@ -118,7 +158,14 @@ export default [
   {
     files: ['e2e/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_INPUT]
+      'no-restricted-syntax': [
+        'error',
+        BAN_SKIP,
+        BAN_SCREENSHOT,
+        BAN_INPUT,
+        BAN_CASTS_IMPORT,
+        BAN_COMPUTED_IMPORT
+      ]
     }
   },
   {
@@ -141,7 +188,13 @@ export default [
   {
     files: ['e2e/canvas.ts'],
     rules: {
-      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT]
+      'no-restricted-syntax': [
+        'error',
+        BAN_SKIP,
+        BAN_SCREENSHOT,
+        BAN_CASTS_IMPORT,
+        BAN_COMPUTED_IMPORT
+      ]
     }
   },
   prettier,

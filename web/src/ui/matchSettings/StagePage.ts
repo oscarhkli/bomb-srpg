@@ -47,22 +47,25 @@ const START_MATCH_BUTTON_STYLE: PillButtonStyle = {
 };
 
 export default class StagePage implements SettingsPage {
+  private readonly gameCfg: GameCfg;
+  private readonly stagePresets: StagePreset[];
+  private readonly nav: SettingsPageNav;
+
   private selectedIndex: number;
   private currentMaxTurns: number;
   private scene: Phaser.Scene | undefined;
   private bodyBounds: PageBounds | undefined;
   private navBounds: PageBounds | undefined;
 
-  private headerObjects: GameObj[] = [];
-  private stagesPanelObjects: GameObj[] = [];
-  private detailPanelObjects: GameObj[] = [];
-  private navObjects: GameObj[] = [];
+  private readonly headerObjects: GameObj[] = [];
+  private readonly stagesPanelObjects: GameObj[] = [];
+  private readonly detailPanelObjects: GameObj[] = [];
+  private readonly navObjects: GameObj[] = [];
 
-  constructor(
-    private readonly gameCfg: GameCfg,
-    private readonly stagePresets: StagePreset[],
-    private readonly nav: SettingsPageNav
-  ) {
+  constructor(gameCfg: GameCfg, stagePresets: StagePreset[], nav: SettingsPageNav) {
+    this.gameCfg = gameCfg;
+    this.stagePresets = stagePresets;
+    this.nav = nav;
     if (stagePresets.length === 0) {
       throw new Error('StagePage requires at least one stagePreset');
     }

@@ -11,7 +11,11 @@ import { createFilledRect } from './gameObjectUtils';
 import type { BombPlacedEvent } from '../api/types';
 
 export default class SuddenDeathCutscene {
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   play(
     bombPlacedEvents: BombPlacedEvent[],

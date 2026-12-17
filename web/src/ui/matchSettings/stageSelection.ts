@@ -7,7 +7,7 @@ export function formatMaxTurns(value: number): string {
 }
 
 export function cycleMaxTurns(current: number, delta: 1 | -1): number {
-  const index = MAX_TURNS_OPTIONS.indexOf(current as (typeof MAX_TURNS_OPTIONS)[number]);
+  const index = MAX_TURNS_OPTIONS.findIndex(option => option === current);
   const len = MAX_TURNS_OPTIONS.length;
   const nextIndex = ((index === -1 ? 0 : index) + delta + len) % len;
   return MAX_TURNS_OPTIONS[nextIndex] ?? MAX_TURNS_OPTIONS[0];

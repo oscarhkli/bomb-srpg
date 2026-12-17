@@ -1,13 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const { E2E_PORT = '' } = process.env;
+const { E2E_PORT = '', CI = '' } = process.env;
+const isCI = CI !== '';
 const port = E2E_PORT || '8080';
 
 export default defineConfig({
   testDir: '.',
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  reporter: process.env.CI
+  forbidOnly: isCI,
+  reporter: isCI
     ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
     : 'list',
   use: {

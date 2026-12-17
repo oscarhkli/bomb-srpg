@@ -24,6 +24,7 @@ export function buttonFrameSize(scene: Phaser.Scene): { width: number; height: n
 }
 
 export default class SpriteButton {
+  private readonly scene: Phaser.Scene;
   readonly container: Phaser.GameObjects.Container;
   private readonly buttonImage: Phaser.GameObjects.Image;
   private readonly labelImage: Phaser.GameObjects.Image;
@@ -31,10 +32,8 @@ export default class SpriteButton {
   private readonly onClick: () => void;
   private hovered = false;
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    config: SpriteButtonConfig
-  ) {
+  constructor(scene: Phaser.Scene, config: SpriteButtonConfig) {
+    this.scene = scene;
     this.onClick = config.onClick;
 
     this.container = scene.add.container(config.x, config.y);

@@ -67,22 +67,26 @@ const NEXT_BUTTON_DISABLED_STYLE: PillButtonStyle = {
 };
 
 export default class UnitPage implements SettingsPage {
+  private readonly playerIndex: 1 | 2;
+  private readonly gameCfg: GameCfg;
+  private readonly archetypes: Archetype[];
+  private readonly nav: SettingsPageNav;
+
   private readonly slots: string[];
   private scene: Phaser.Scene | undefined;
   private bodyBounds: PageBounds | undefined;
   private navBounds: PageBounds | undefined;
 
-  private headerObjects: GameObj[] = [];
-  private archetypeObjects: GameObj[] = [];
-  private formationObjects: GameObj[] = [];
-  private navObjects: GameObj[] = [];
+  private readonly headerObjects: GameObj[] = [];
+  private readonly archetypeObjects: GameObj[] = [];
+  private readonly formationObjects: GameObj[] = [];
+  private readonly navObjects: GameObj[] = [];
 
-  constructor(
-    private readonly playerIndex: 1 | 2,
-    private readonly gameCfg: GameCfg,
-    private readonly archetypes: Archetype[],
-    private readonly nav: SettingsPageNav
-  ) {
+  constructor(playerIndex: 1 | 2, gameCfg: GameCfg, archetypes: Archetype[], nav: SettingsPageNav) {
+    this.playerIndex = playerIndex;
+    this.gameCfg = gameCfg;
+    this.archetypes = archetypes;
+    this.nav = nav;
     this.slots = deserializeTeams(this.teams());
   }
 

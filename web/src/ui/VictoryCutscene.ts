@@ -39,7 +39,11 @@ const BUTTON_STYLE = {
 };
 
 export default class VictoryCutscene {
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   play(winnerTeamId: number, returnLabel: string, callbacks: VictoryCutsceneCallbacks): void {
     const { width, height } = this.scene.cameras.main;

@@ -6,7 +6,7 @@ beforeEach(() => {
 });
 
 // jsdom does not implement Path2D.
-(globalThis as Record<string, unknown>).Path2D ??= class MockPath2D {
+(globalThis as Record<string, unknown>)['Path2D'] ??= class MockPath2D {
   addPath(): void {
     /* stub */
   }
@@ -145,7 +145,7 @@ const mockCameraManager = {
       name?: string
     ) => {
       const cam = createMockCamera(x, y, width, height, name);
-      if (makeMain) {
+      if (makeMain === true) {
         mockCameraManager.main = cam;
       }
       return cam;
@@ -196,7 +196,7 @@ export const mockScene = {
   game: { config: { width: 640, height: 360 } },
 };
 
-(globalThis as Record<string, unknown>).Phaser = {
+(globalThis as Record<string, unknown>)['Phaser'] = {
   Game: vi.fn(),
   Scene: class {
     constructor() {
@@ -212,10 +212,13 @@ export const mockScene = {
   Tilemaps: {},
   Math: {
     Vector2: class {
-      constructor(
-        public x: number,
-        public y: number
-      ) {}
+      x: number;
+      y: number;
+
+      constructor(x: number, y: number) {
+        this.x = x;
+        this.y = y;
+      }
     },
     Between: (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min,
     Clamp: (v: number, min: number, max: number) => Math.max(min, Math.min(max, v)),
@@ -224,25 +227,38 @@ export const mockScene = {
   Geom: {
     Rectangle: class {
       static Contains = vi.fn();
-      constructor(
-        public x: number,
-        public y: number,
-        public width: number,
-        public height: number
-      ) {}
+
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+
+      constructor(x: number, y: number, width: number, height: number) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+      }
     },
     Circle: class {
-      constructor(
-        public x: number,
-        public y: number,
-        public radius: number
-      ) {}
+      x: number;
+      y: number;
+      radius: number;
+
+      constructor(x: number, y: number, radius: number) {
+        this.x = x;
+        this.y = y;
+        this.radius = radius;
+      }
     },
     Point: class {
-      constructor(
-        public x: number,
-        public y: number
-      ) {}
+      x: number;
+      y: number;
+
+      constructor(x: number, y: number) {
+        this.x = x;
+        this.y = y;
+      }
     },
   },
   Display: { Color: { ValueToColor: vi.fn() } },
@@ -321,5 +337,5 @@ HTMLCanvasElement.prototype.getContext = vi.fn((contextId: string) => {
 }) as unknown as HTMLCanvasElement['getContext'];
 
 vi.mock('phaser', () => ({
-  default: (globalThis as Record<string, unknown>).Phaser,
+  default: (globalThis as Record<string, unknown>)['Phaser'],
 }));
