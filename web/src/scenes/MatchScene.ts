@@ -78,6 +78,10 @@ function isShutDown(lifetime: AbortSignal): boolean {
   return lifetime.aborted;
 }
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export interface MatchSceneData {
   roomId: string;
   isRematch?: boolean;
@@ -235,13 +239,17 @@ export default class MatchScene extends Phaser.Scene {
       if (isShutDown(lifetime)) {
         return;
       }
-      this.showError(err instanceof Error ? err.message : String(err));
+      this.showError(errorMessage(err));
     }
 
     const owner = await (turnOwner ?? this.resolveTurnOwner(undefined, lifetime));
     if (isShutDown(lifetime)) {
       return;
     }
+    this.grantTurn(owner, animated, lifetime);
+  }
+
+  private grantTurn(owner: TurnOwner, animated: boolean, lifetime: AbortSignal): void {
     if (owner.kind === 'human') {
       this.interactionsEnabled = true;
     } else if (owner.kind === 'cpu' && animated) {
@@ -330,19 +338,9 @@ export default class MatchScene extends Phaser.Scene {
       return;
     }
 
-    const { ok, done } = playResolveTurnEvents(resolveTurnGameEvents, {
-      scene: this,
-      gameStateSnapshot: planSnapshot,
-      unitSpritesById: this.unitSpritesById,
-      bombGraphicsById: this.bombGraphicsById,
-      softBlockSpritesById: this.softBlockSpritesById,
-      onError: message => this.showError(message),
-    });
-    if (ok) {
-      await done;
-      if (isShutDown(lifetime)) {
-        return;
-      }
+    await this.playResolve(resolveTurnGameEvents, planSnapshot);
+    if (isShutDown(lifetime)) {
+      return;
     }
 
     const matchEndedEvent = resolveTurnGameEvents.find(event => event.type === 'matchEnded');
@@ -475,33 +473,35 @@ export default class MatchScene extends Phaser.Scene {
         }
         this.turnCommandPanel.closeImmediately();
         succeeded = true;
-        for (const event of gameEvents) {
-          const applied = await this.applyGameEvent(event);
-          if (isShutDown(lifetime)) {
-            return;
-          }
-          if (!applied) {
-            succeeded = false;
-            break;
-          }
+        const applied = await this.applyGameEvents(gameEvents, lifetime);
+        if (isShutDown(lifetime)) {
+          return;
         }
+        succeeded = applied;
       } catch (err) {
         if (isShutDown(lifetime)) {
           return;
         }
-        this.showError(err instanceof Error ? err.message : String(err));
+        this.showError(errorMessage(err));
         this.turnCommandPanel.closeImmediately();
       }
 
       await this.resyncFromServer(lifetime, succeeded);
-      if (isShutDown(lifetime)) {
-        return;
-      }
     } finally {
       if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
       }
     }
+  }
+
+  private async applyGameEvents(events: GameEvent[], lifetime: AbortSignal): Promise<boolean> {
+    for (const event of events) {
+      const applied = await this.applyGameEvent(event);
+      if (isShutDown(lifetime) || !applied) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private inBounds(c: Coordinate): boolean {
@@ -594,15 +594,9 @@ export default class MatchScene extends Phaser.Scene {
 
   private applyPlanEventToSnapshot(snapshot: GameState, event: GameEvent): void {
     switch (event.type) {
-      case 'unitMoved': {
-        const { unitId, to } = event;
-        const idx = snapshot.units.findIndex(u => u.id === unitId);
-        const unit = snapshot.units[idx];
-        if (unit) {
-          snapshot.units[idx] = { ...unit, position: to };
-        }
+      case 'unitMoved':
+        this.moveSnapshotUnit(snapshot, event);
         break;
-      }
       case 'bombPlaced': {
         const { unitId, bombId, position, countdown, range } = event;
         snapshot.bombs.push({
@@ -622,6 +616,14 @@ export default class MatchScene extends Phaser.Scene {
       case 'softBlockDestroyed':
       case 'matchEnded':
         break;
+    }
+  }
+
+  private moveSnapshotUnit(snapshot: GameState, { unitId, to }: UnitMovedEvent): void {
+    const idx = snapshot.units.findIndex(u => u.id === unitId);
+    const unit = snapshot.units[idx];
+    if (unit) {
+      snapshot.units[idx] = { ...unit, position: to };
     }
   }
 
@@ -734,7 +736,7 @@ export default class MatchScene extends Phaser.Scene {
       if (isShutDown(lifetime)) {
         return;
       }
-      this.showError(err instanceof Error ? err.message : String(err));
+      this.showError(errorMessage(err));
     } finally {
       if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
@@ -765,7 +767,7 @@ export default class MatchScene extends Phaser.Scene {
       if (isShutDown(lifetime)) {
         return;
       }
-      this.showError(err instanceof Error ? err.message : String(err));
+      this.showError(errorMessage(err));
     } finally {
       if (!isShutDown(lifetime)) {
         this.isSubmitting = false;
@@ -788,26 +790,16 @@ export default class MatchScene extends Phaser.Scene {
         if (isShutDown(lifetime)) {
           return;
         }
-        const { ok, done } = playResolveTurnEvents(resolveTurnGameEvents, {
-          scene: this,
-          gameStateSnapshot: this.gameState,
-          unitSpritesById: this.unitSpritesById,
-          bombGraphicsById: this.bombGraphicsById,
-          softBlockSpritesById: this.softBlockSpritesById,
-          onError: message => this.showError(message),
-        });
-        if (ok) {
-          await done;
-          if (isShutDown(lifetime)) {
-            return;
-          }
-          succeeded = true;
+        const played = await this.playResolve(resolveTurnGameEvents, this.gameState);
+        if (isShutDown(lifetime)) {
+          return;
         }
+        succeeded = played;
       } catch (err) {
         if (isShutDown(lifetime)) {
           return;
         }
-        this.showError(err instanceof Error ? err.message : String(err));
+        this.showError(errorMessage(err));
       }
       await this.resyncFromServer(lifetime, succeeded, () => this.refreshTurnPanelIfReady());
       if (isShutDown(lifetime)) {
@@ -824,6 +816,21 @@ export default class MatchScene extends Phaser.Scene {
         this.isSubmitting = false;
       }
     }
+  }
+
+  private async playResolve(events: GameEvent[], snapshot: GameState): Promise<boolean> {
+    const { ok, done } = playResolveTurnEvents(events, {
+      scene: this,
+      gameStateSnapshot: snapshot,
+      unitSpritesById: this.unitSpritesById,
+      bombGraphicsById: this.bombGraphicsById,
+      softBlockSpritesById: this.softBlockSpritesById,
+      onError: message => this.showError(message),
+    });
+    if (ok) {
+      await done;
+    }
+    return ok;
   }
 
   private handleMatchEnded(event: MatchEndedEvent): void {

@@ -52,6 +52,16 @@ describe('lint config', { timeout: 30_000 }, () => {
       'export const f = (a: number, b: number, c: number, d: number, e: number) => a + b + c + d + e'
     ],
     [
+      'max-depth',
+      'src/main.ts',
+      'export function f(a: boolean) {\n  if (a) {\n    if (a) {\n      if (a) {\n        if (a) {\n          return 1\n        }\n      }\n    }\n  }\n  return 0\n}'
+    ],
+    [
+      'complexity',
+      'e2e/flows.ts',
+      'export const f = (a: number) =>\n  a === 1 || a === 2 || a === 3 || a === 4 || a === 5 || a === 6 || a === 7 || a === 8 || a === 9 || a === 10 || a === 11'
+    ],
+    [
       '@typescript-eslint/no-shadow',
       'src/main.ts',
       'const a = 1\nexport const f = (a: number) => a\nexport const b = a'

@@ -78,6 +78,8 @@ export default [
       eqeqeq: ['error', 'always'],
       'no-param-reassign': 'error',
       'max-params': ['error', 4],
+      'max-depth': ['error', 3],
+      complexity: ['error', 10],
       '@typescript-eslint/no-shadow': 'error',
       '@typescript-eslint/prefer-readonly': 'error',
       '@typescript-eslint/strict-boolean-expressions': 'error',

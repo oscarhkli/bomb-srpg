@@ -54,44 +54,80 @@ function positionError(
     : `${type} event has an out-of-bounds ${field} (${p.x}, ${p.y})`;
 }
 
+type EventOf<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
+
 function validateEvent(event: GameEvent, snapshot: GameState): string | null {
-  const { type } = event;
   switch (event.type) {
     case 'bombCountdownUpdated':
-      return (
-        numberError(type, 'countdown', event.countdown) ??
-        unknownIdError(type, 'bombId', snapshot.bombs, event.bombId)
-      );
+      return countdownUpdateError(event, snapshot);
     case 'bombExploded':
-      return (
-        positionError(snapshot, type, 'position', event.position) ??
-        event.affectedPositions
-          .map(p => positionError(snapshot, type, 'affected position', p))
-          .find(error => error !== null) ??
-        null
-      );
+      return explosionError(event, snapshot);
     case 'unitDamaged':
-      return (
-        numberError(type, 'newHp', event.newHp) ??
-        unknownIdError(type, 'unitId', snapshot.units, event.unitId) ??
-        positionError(snapshot, type, 'position', event.position)
-      );
+      return damageError(event, snapshot);
     case 'unitDied':
-      return (
-        unknownIdError(type, 'unitId', snapshot.units, event.unitId) ??
-        positionError(snapshot, type, 'position', event.position)
-      );
+      return deathError(event, snapshot);
     case 'softBlockDestroyed':
-      return (
-        unknownIdError(type, 'softBlockId', snapshot.softBlocks, event.softBlockId) ??
-        positionError(snapshot, type, 'position', event.position)
-      );
+      return softBlockError(event, snapshot);
     case 'matchEnded':
     case 'unitMoved':
     case 'unitPrayed':
     case 'bombPlaced':
       return null;
   }
+}
+
+function countdownUpdateError(
+  { type, countdown, bombId }: EventOf<'bombCountdownUpdated'>,
+  snapshot: GameState
+): string | null {
+  return (
+    numberError(type, 'countdown', countdown) ??
+    unknownIdError(type, 'bombId', snapshot.bombs, bombId)
+  );
+}
+
+function explosionError(
+  { type, position, affectedPositions }: EventOf<'bombExploded'>,
+  snapshot: GameState
+): string | null {
+  return (
+    positionError(snapshot, type, 'position', position) ??
+    affectedPositions
+      .map(p => positionError(snapshot, type, 'affected position', p))
+      .find(error => error !== null) ??
+    null
+  );
+}
+
+function damageError(
+  { type, newHp, unitId, position }: EventOf<'unitDamaged'>,
+  snapshot: GameState
+): string | null {
+  return (
+    numberError(type, 'newHp', newHp) ??
+    unknownIdError(type, 'unitId', snapshot.units, unitId) ??
+    positionError(snapshot, type, 'position', position)
+  );
+}
+
+function deathError(
+  { type, unitId, position }: EventOf<'unitDied'>,
+  snapshot: GameState
+): string | null {
+  return (
+    unknownIdError(type, 'unitId', snapshot.units, unitId) ??
+    positionError(snapshot, type, 'position', position)
+  );
+}
+
+function softBlockError(
+  { type, softBlockId, position }: EventOf<'softBlockDestroyed'>,
+  snapshot: GameState
+): string | null {
+  return (
+    unknownIdError(type, 'softBlockId', snapshot.softBlocks, softBlockId) ??
+    positionError(snapshot, type, 'position', position)
+  );
 }
 
 function validate(events: GameEvent[], snapshot: GameState): string | null {
