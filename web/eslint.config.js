@@ -27,6 +27,13 @@ const BAN_GREY_FILTER = {
   message: 'Grey a disabled look with a -BW sprite, not a filter.'
 }
 
+const CASTS_PATH = '(^|\\/)casts(\\.(ts|js))?$'
+const CASTS_MESSAGE = 'Only src/api/client.ts and src/api/types.ts may import casts.'
+const BAN_CASTS_IMPORT = {
+  selector: `ImportExpression[source.value=/${CASTS_PATH}/]`,
+  message: CASTS_MESSAGE
+}
+
 const HTML_SINKS =
   'innerHTML|outerHTML|srcdoc|insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe|write|writeln|createElement|dom|createFromHTML|createFromCache'
 
@@ -100,6 +107,16 @@ export default [
     }
   },
   {
+    files: TS,
+    ignores: ['src/api/client.ts', 'src/api/types.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: CASTS_PATH, message: CASTS_MESSAGE }] }
+      ]
+    }
+  },
+  {
     files: ['src/api/client.ts', 'src/api/casts.ts'],
     rules: {
       '@typescript-eslint/no-unnecessary-type-parameters': 'off'
@@ -125,7 +142,7 @@ export default [
     files: ['src/**/*.ts'],
     languageOptions: { globals: { window: 'readonly' } },
     rules: {
-      'no-restricted-syntax': ['error', BAN_GREY_FILTER, BAN_HTML_SINK],
+      'no-restricted-syntax': ['error', BAN_GREY_FILTER, BAN_HTML_SINK, BAN_CASTS_IMPORT],
       'no-eval': 'error',
       'no-script-url': 'error'
     }
@@ -133,7 +150,7 @@ export default [
   {
     files: ['e2e/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_INPUT]
+      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_INPUT, BAN_CASTS_IMPORT]
     }
   },
   {
@@ -156,7 +173,7 @@ export default [
   {
     files: ['e2e/canvas.ts'],
     rules: {
-      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT]
+      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_CASTS_IMPORT]
     }
   },
   prettier,

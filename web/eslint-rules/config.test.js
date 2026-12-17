@@ -52,4 +52,28 @@ describe('lint config', { timeout: 30_000 }, () => {
   ])('reports %s', async (rule, filePath, code) => {
     expect(await ruleIds(filePath, `${code}\n`)).toContain(rule)
   })
+
+  it.each([
+    ['src/main.ts', "import { toUnitID } from './api/casts'\nexport const a = toUnitID"],
+    ['src/api/client.test.ts', "import { toUnitID } from './casts'\nexport const a = toUnitID"],
+    ['src/ui/backButton.ts', "export { toUnitID } from '../api/casts.ts'"],
+    ['e2e/flows.ts', "export * from '../src/api/casts'"]
+  ])('bans a casts import in %s', async (filePath, code) => {
+    expect(await ruleIds(filePath, `${code}\n`)).toContain(
+      '@typescript-eslint/no-restricted-imports'
+    )
+  })
+
+  it.each(['src/main.ts', 'e2e/flows.ts', 'e2e/canvas.ts'])(
+    'bans a dynamic casts import in %s',
+    async (filePath) => {
+      const code = "export const f = () => import('../src/api/casts')\n"
+      expect(await ruleIds(filePath, code)).toContain('no-restricted-syntax')
+    }
+  )
+
+  it.each(['src/api/client.ts', 'src/api/types.ts'])('lets %s import casts', async (filePath) => {
+    const code = "import { toUnitID } from './casts'\nexport const a = toUnitID\n"
+    expect(await ruleIds(filePath, code)).not.toContain('@typescript-eslint/no-restricted-imports')
+  })
 })
