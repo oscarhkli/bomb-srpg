@@ -78,47 +78,66 @@ async function targetCenter(page: Page, target: Target): Promise<Point | undefin
         unitSpritesById?: Map<number, UnitSprite>;
       }
 
-      let center: Point | undefined;
-      if (wanted.kind === 'text') {
-        const match = (scene.children.list as unknown as Partial<TextLike>[]).find(
-          (o): o is TextLike => o.visible === true && o.text === wanted.label
+      const objects: unknown = scene.children.list;
+
+      function boundsCenter(o: Pick<TextLike, 'getBounds'>): Point {
+        const { centerX, centerY } = o.getBounds();
+        return { x: centerX, y: centerY };
+      }
+
+      function textCenter(label: string): Point | undefined {
+        const match = (objects as Partial<TextLike>[]).find(
+          (o): o is TextLike => o.visible === true && o.text === label
         );
-        if (match) {
-          const { centerX, centerY } = match.getBounds();
-          center = { x: centerX, y: centerY };
-        }
-      } else if (wanted.kind === 'spriteButton') {
-        const match = (scene.children.list as unknown as Partial<ButtonLike>[]).find(
+        return match && boundsCenter(match);
+      }
+
+      function spriteButtonCenter(labelKey: string): Point | undefined {
+        const match = (objects as Partial<ButtonLike>[]).find(
           (o): o is ButtonLike =>
             o.visible === true &&
             o.input?.enabled === true &&
             Array.isArray(o.list) &&
-            o.list.some(child => child.texture?.key === wanted.labelKey)
+            o.list.some(child => child.texture?.key === labelKey)
         );
-        if (match) {
-          const { centerX, centerY } = match.getBounds();
-          center = { x: centerX, y: centerY };
-        }
-      } else if (wanted.kind === 'unit') {
-        const sprite = (scene as unknown as MatchSceneInternals).unitSpritesById?.get(wanted.id);
-        if (sprite) {
-          center = { x: sprite.x, y: sprite.y - k.canvasBottomPadding - k.tileSize / 2 };
-        }
-      } else {
-        const tile = (scene.children.list as unknown as Partial<OverlayLike>[]).filter(
+        return match && boundsCenter(match);
+      }
+
+      function unitSpriteCenter(id: number): Point | undefined {
+        const sprite = (scene as unknown as MatchSceneInternals).unitSpritesById?.get(id);
+        return sprite && { x: sprite.x, y: sprite.y - k.canvasBottomPadding - k.tileSize / 2 };
+      }
+
+      function allowedTileCenter(index: number): Point | undefined {
+        const tile = (objects as Partial<OverlayLike>[]).filter(
           (o): o is OverlayLike =>
             o.visible === true &&
             o.type === 'Graphics' &&
             o.depth === k.overlayDepth &&
             o.input?.enabled === true
-        )[wanted.index];
-        if (tile) {
-          center = {
+        )[index];
+        return (
+          tile && {
             x: tile.x + (tile.input?.hitArea.centerX ?? 0),
             y: tile.y + (tile.input?.hitArea.centerY ?? 0),
-          };
+          }
+        );
+      }
+
+      function centerOf(found: Target): Point | undefined {
+        switch (found.kind) {
+          case 'text':
+            return textCenter(found.label);
+          case 'spriteButton':
+            return spriteButtonCenter(found.labelKey);
+          case 'unit':
+            return unitSpriteCenter(found.id);
+          case 'allowedTile':
+            return allowedTileCenter(found.index);
         }
       }
+
+      const center = centerOf(wanted);
       if (!center) {
         return undefined;
       }

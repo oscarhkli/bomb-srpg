@@ -86,6 +86,20 @@ function queueMatchStates(...states: GameState[]): void {
   mocked.mockResolvedValue(persistentFallback);
 }
 
+function deferred<T>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: Error) => void;
+} {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 async function bootScene(overrides: Partial<MatchSceneData> = {}): Promise<MatchScene> {
   const scene = new MatchScene();
   scene.create({ roomId: 'room-abc', ...overrides });
@@ -2103,6 +2117,155 @@ describe('MatchScene', () => {
       expect(shownTexts()).toContain('Failed to refresh match state');
       expect(unitClickOpensPanel()).toBe(true);
     });
+  });
+
+  describe('a player resolve that is rejected or outlives the scene', () => {
+    const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
+    const playerState = makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] });
+
+    async function confirmResolve(): Promise<void> {
+      queueMatchStates(playerState);
+      await bootScene();
+      clickSummaryPanelButton('resolve');
+      const [yesButtonContainer] = lastContainers(2);
+      pointerDownOf(yesButtonContainer!)();
+      await flush();
+    }
+
+    it('redraws from the server and opens the next turn, without awaiting done, when the events are rejected', async () => {
+      vi.mocked(resolveTurn).mockResolvedValue({ planGameEvents: [], resolveTurnGameEvents: [] });
+      vi.mocked(playResolveTurnEvents).mockReturnValue({
+        ok: false,
+        done: deferred<undefined>().promise,
+      });
+
+      await confirmResolve();
+
+      expect(occupantSprite(0).destroy).toHaveBeenCalled();
+      expect(turnBannerPlay).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['resolves', 'rejects'] as const)(
+      'does nothing more when the scene shuts down before resolveTurn %s',
+      async outcome => {
+        const reply = deferred<Awaited<ReturnType<typeof resolveTurn>>>();
+        vi.mocked(resolveTurn).mockReturnValue(reply.promise);
+        await confirmResolve();
+        const fetches = vi.mocked(getMatchState).mock.calls.length;
+
+        fireShutdown();
+        if (outcome === 'resolves') {
+          reply.resolve({ planGameEvents: [], resolveTurnGameEvents: [] });
+        } else {
+          reply.reject(new Error('resolve failed'));
+        }
+        await flush();
+
+        expect(playResolveTurnEvents).not.toHaveBeenCalled();
+        expect(getMatchState).toHaveBeenCalledTimes(fetches);
+        expect(textCalls().map(c => c[2])).not.toContain('resolve failed');
+      }
+    );
+
+    it('does not refetch when the scene shuts down during the event playback', async () => {
+      const playback = deferred<undefined>();
+      vi.mocked(resolveTurn).mockResolvedValue({ planGameEvents: [], resolveTurnGameEvents: [] });
+      vi.mocked(playResolveTurnEvents).mockReturnValue({ ok: true, done: playback.promise });
+      await confirmResolve();
+      const fetches = vi.mocked(getMatchState).mock.calls.length;
+
+      fireShutdown();
+      playback.resolve(undefined);
+      await flush();
+
+      expect(getMatchState).toHaveBeenCalledTimes(fetches);
+    });
+
+    it.each<[string, GameEvent[]]>([
+      ['a match end', [{ type: 'matchEnded', winnerTeamId: 1 }]],
+      ['a next turn', []],
+    ])(
+      'does not go on to %s when the scene shuts down during the resync',
+      async (_name, resolveTurnGameEvents) => {
+        const resync = deferred<GameState>();
+        const panelUpdate = vi.spyOn(TurnPanel.prototype, 'update');
+        vi.mocked(resolveTurn).mockImplementation(() => {
+          vi.mocked(getMatchState).mockReturnValueOnce(resync.promise);
+          return Promise.resolve({ planGameEvents: [], resolveTurnGameEvents });
+        });
+        await confirmResolve();
+        const fetches = vi.mocked(getMatchState).mock.calls.length;
+        const updates = panelUpdate.mock.calls.length;
+
+        fireShutdown();
+        resync.resolve(playerState);
+        await flush();
+
+        expect(panelUpdate).toHaveBeenCalledTimes(updates);
+        expect(victoryCutscenePlay).not.toHaveBeenCalled();
+        expect(getMatchState).toHaveBeenCalledTimes(fetches);
+        panelUpdate.mockRestore();
+      }
+    );
+  });
+
+  describe('shutdown while a turn command or the cutscene is pending', () => {
+    it.each(['resolves', 'rejects'] as const)(
+      'applies nothing when the scene shuts down before submitTurnCommand %s',
+      async outcome => {
+        const reply = deferred<GameEvent[]>();
+        const unit = makeUnit({ id: unitID(7), team: 1, position: { x: 0, y: 0 } });
+        queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 1, units: [unit] }));
+        vi.mocked(getAllowedTiles).mockResolvedValue([{ x: 0, y: 0 }]);
+        vi.mocked(submitTurnCommand).mockReturnValue(reply.promise);
+        await bootScene();
+        await submitViaUI(occupantSprite(0), MOVE_BUTTON);
+        const fetches = vi.mocked(getMatchState).mock.calls.length;
+        const tweens = mockScene.tweens.add.mock.calls.length;
+
+        fireShutdown();
+        if (outcome === 'resolves') {
+          reply.resolve([
+            { type: 'unitMoved', unitId: unitID(7), from: { x: 0, y: 0 }, to: { x: 0, y: 0 } },
+          ]);
+        } else {
+          reply.reject(new Error('submit failed'));
+        }
+        await flush();
+
+        expect(mockScene.tweens.add).toHaveBeenCalledTimes(tweens);
+        expect(getMatchState).toHaveBeenCalledTimes(fetches);
+        expect(textCalls().map(c => c[2])).not.toContain('submit failed');
+      }
+    );
+
+    it.each(['resolves', 'rejects'] as const)(
+      'plays no TurnBanner when the scene shuts down before the sudden-death cutscene %s',
+      async outcome => {
+        const cutscene = deferred<undefined>();
+        suddenDeathCutscenePlay.mockReturnValue(cutscene.promise);
+        queueMatchStates(
+          makeState({
+            grid: [[plainTile()]],
+            inSuddenDeath: true,
+            turnStartEvents: [makeBombPlacedEvent()],
+          })
+        );
+        await bootScene();
+        expect(suddenDeathCutscenePlay).toHaveBeenCalledOnce();
+
+        fireShutdown();
+        if (outcome === 'resolves') {
+          cutscene.resolve(undefined);
+        } else {
+          cutscene.reject(new Error('cutscene failed'));
+        }
+        await flush();
+
+        expect(turnBannerPlay).not.toHaveBeenCalled();
+        expect(textCalls().map(c => c[2])).not.toContain('cutscene failed');
+      }
+    );
   });
 
   describe('turn start before the match config arrives', () => {
