@@ -203,7 +203,12 @@ function scheduleExplosions(
 
       for (const [dir, maxDist] of byDirection) {
         const durationMs = maxDist * BLAST_SPEED_MS_PER_TILE;
-        const beam = drawGrowingBeam(deps.scene, position, dir, maxDist, durationMs);
+        const beam = drawGrowingBeam(deps.scene, {
+          origin: position,
+          direction: dir,
+          maxDistTiles: maxDist,
+          durationMs,
+        });
         deps.scene.time.delayedCall(durationMs + BLAST_DURATION_MS, () => beam.destroy());
       }
     });

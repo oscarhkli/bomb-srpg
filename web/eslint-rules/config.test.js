@@ -47,6 +47,11 @@ describe('lint config', { timeout: 30_000 }, () => {
     ['eqeqeq', 'e2e/flows.ts', 'export const f = (a: number) => a == 1'],
     ['no-param-reassign', 'src/main.ts', 'export function f(a: number) {\n  a = 1\n  return a\n}'],
     [
+      'max-params',
+      'src/main.ts',
+      'export const f = (a: number, b: number, c: number, d: number, e: number) => a + b + c + d + e'
+    ],
+    [
       '@typescript-eslint/no-shadow',
       'src/main.ts',
       'const a = 1\nexport const f = (a: number) => a\nexport const b = a'

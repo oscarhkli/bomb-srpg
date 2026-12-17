@@ -13,6 +13,7 @@ import {
   TEAM_COLOR_FALLBACK,
   VICTORY_BUTTON_DELAY_MS,
   DEPTH_VICTORY_CUTSCENE,
+  TURN_BANNER_HEIGHT,
 } from '../constants';
 import VictoryCutscene from './VictoryCutscene';
 
@@ -101,6 +102,22 @@ describe('VictoryCutscene', () => {
     expect(scrim.fillRect).toHaveBeenCalledWith(0, 0, 640, 360);
     expect(scrim.setScrollFactor).toHaveBeenCalledWith(0);
     expect(scrim.setDepth).toHaveBeenCalledWith(DEPTH_VICTORY_CUTSCENE);
+  });
+
+  it('fills a centered, full-width banner pinned to the camera at DEPTH_VICTORY_CUTSCENE', () => {
+    const cutscene = new VictoryCutscene(mockScene as never);
+
+    cutscene.play(1, 'Return to Match Settings', { onRematch: vi.fn(), onReturnClicked: vi.fn() });
+
+    const banner = graphicsAt(1);
+    expect(banner.fillRect).toHaveBeenCalledWith(
+      0,
+      180 - TURN_BANNER_HEIGHT / 2,
+      640,
+      TURN_BANNER_HEIGHT
+    );
+    expect(banner.setScrollFactor).toHaveBeenCalledWith(0);
+    expect(banner.setDepth).toHaveBeenCalledWith(DEPTH_VICTORY_CUTSCENE);
   });
 
   it('does not render the Rematch/Return buttons before the fade-in and 2s delay complete', () => {

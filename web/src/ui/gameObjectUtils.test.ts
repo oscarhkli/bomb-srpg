@@ -1,9 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockScene } from '../test/setup';
-import { fadeOutTargets } from './gameObjectUtils';
+import { centeredRowStartX, fadeOutTargets } from './gameObjectUtils';
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe('centeredRowStartX', () => {
+  it('centers the row of items and gaps within the container', () => {
+    const row = { containerX: 100, containerWidth: 500, itemCount: 3, itemSize: 40, spacing: 10 };
+    expect(centeredRowStartX(row)).toBe(280);
+  });
 });
 
 describe('fadeOutTargets', () => {

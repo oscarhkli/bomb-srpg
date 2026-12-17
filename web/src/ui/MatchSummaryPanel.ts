@@ -119,7 +119,8 @@ export default class MatchSummaryPanel {
     text.setDepth(DEPTH_TURN_COMMAND_PANEL);
     text.setScrollFactor(0);
 
-    attachRectClickHandler(g, x, y, MATCH_SUMMARY_BUTTON_SIZE, MATCH_SUMMARY_BUTTON_SIZE, () => {
+    const area = { x, y, width: MATCH_SUMMARY_BUTTON_SIZE, height: MATCH_SUMMARY_BUTTON_SIZE };
+    attachRectClickHandler(g, area, () => {
       if (this.callbacks.isLocked()) {
         return;
       }
@@ -270,18 +271,17 @@ export default class MatchSummaryPanel {
     buttons.forEach(({ label, style, onClick }, i) => {
       const y = verticalButtonY(startY, i, MATCH_SUMMARY_BUTTON_HEIGHT, PANEL_BUTTON_SPACING);
       this.panelObjects.push(
-        ...drawPillButton(
-          this.scene,
+        ...drawPillButton(this.scene, {
           x,
           y,
-          MATCH_SUMMARY_BUTTON_WIDTH,
-          MATCH_SUMMARY_BUTTON_HEIGHT,
+          width: MATCH_SUMMARY_BUTTON_WIDTH,
+          height: MATCH_SUMMARY_BUTTON_HEIGHT,
           label,
           style,
-          DEPTH_MATCH_SUMMARY_PANEL,
+          depth: DEPTH_MATCH_SUMMARY_PANEL,
           onClick,
-          0
-        )
+          scrollFactor: 0,
+        })
       );
     });
   }

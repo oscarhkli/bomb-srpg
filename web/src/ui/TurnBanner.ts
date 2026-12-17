@@ -24,15 +24,14 @@ export default class TurnBanner {
       const { width, height } = this.scene.cameras.main;
       const y = height / 2 - TURN_BANNER_HEIGHT / 2;
 
-      const bg = createFilledRect(
-        this.scene,
-        0,
+      const bg = createFilledRect(this.scene, {
+        x: 0,
         y,
         width,
-        TURN_BANNER_HEIGHT,
-        TEAM_COLORS[activeTeam] ?? TEAM_COLOR_FALLBACK,
-        DEPTH_TURN_BANNER
-      );
+        height: TURN_BANNER_HEIGHT,
+        color: TEAM_COLORS[activeTeam] ?? TEAM_COLOR_FALLBACK,
+        depth: DEPTH_TURN_BANNER,
+      });
 
       const text = this.scene.add.text(
         width / 2,

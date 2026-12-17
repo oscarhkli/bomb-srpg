@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockScene } from '../test/setup';
 import { firstGraphics as bannerGraphics, firstText as bannerText } from '../test/sceneHelpers';
-import { TEAM_COLORS, FADE_MS, TURN_BANNER_HOLD_MS, DEPTH_TURN_BANNER } from '../constants';
+import {
+  TEAM_COLORS,
+  FADE_MS,
+  TURN_BANNER_HOLD_MS,
+  DEPTH_TURN_BANNER,
+  TURN_BANNER_HEIGHT,
+} from '../constants';
 import TurnBanner from './TurnBanner';
 
 beforeEach(() => {
@@ -88,9 +94,9 @@ describe('TurnBanner', () => {
 
     expect(bannerGraphics().fillRect).toHaveBeenCalledWith(
       0,
-      expect.any(Number),
+      180 - TURN_BANNER_HEIGHT / 2,
       640,
-      expect.any(Number)
+      TURN_BANNER_HEIGHT
     );
   });
 

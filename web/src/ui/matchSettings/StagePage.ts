@@ -39,6 +39,13 @@ import {
 
 type GameObj = Phaser.GameObjects.Graphics | Phaser.GameObjects.Text;
 
+interface DetailTextOptions {
+  x: number;
+  y: number;
+  content: string;
+  style?: Partial<Phaser.Types.GameObjects.Text.TextStyle>;
+}
+
 const START_MATCH_BUTTON_STYLE: PillButtonStyle = {
   fillColor: PANEL_BUTTON_FILL_COLOR,
   fillAlpha: PANEL_BUTTON_FILL_ALPHA,
@@ -127,13 +134,13 @@ export default class StagePage implements SettingsPage {
     const panelWidth = bounds.width * STAGES_PANEL_WIDTH_RATIO;
     const contentX = bounds.x + STAGE_PANEL_PADDING;
     const contentWidth = panelWidth - STAGE_PANEL_PADDING * 2;
-    const rowStartX = centeredRowStartX(
-      contentX,
-      contentWidth,
-      this.stagePresets.length,
-      STAGE_CARD_SIZE,
-      STAGE_CARD_SPACING
-    );
+    const rowStartX = centeredRowStartX({
+      containerX: contentX,
+      containerWidth: contentWidth,
+      itemCount: this.stagePresets.length,
+      itemSize: STAGE_CARD_SIZE,
+      spacing: STAGE_CARD_SPACING,
+    });
     const cardY = bounds.y + (bounds.height - STAGE_CARD_SIZE) / 2;
 
     this.stagePresets.forEach((preset, i) => {
@@ -170,7 +177,8 @@ export default class StagePage implements SettingsPage {
     nameText.setOrigin(0.5);
     this.stagesPanelObjects.push(nameText);
 
-    attachRectClickHandler(g, x, y, STAGE_CARD_SIZE, STAGE_CARD_SIZE, () => {
+    const area = { x, y, width: STAGE_CARD_SIZE, height: STAGE_CARD_SIZE };
+    attachRectClickHandler(g, area, () => {
       this.selectedIndex = index;
       this.currentMaxTurns = preset.maxTurns;
       this.gameCfg.stagePreset = preset.name;
@@ -195,10 +203,7 @@ export default class StagePage implements SettingsPage {
 
   private addDetailText(
     scene: Phaser.Scene,
-    x: number,
-    y: number,
-    content: string,
-    style?: Partial<Phaser.Types.GameObjects.Text.TextStyle>
+    { x, y, content, style }: DetailTextOptions
   ): Phaser.GameObjects.Text {
     const text = scene.add.text(x, y, content, {
       fontFamily: GAME_FONT_FAMILY,
@@ -226,35 +231,38 @@ export default class StagePage implements SettingsPage {
 
     let rowY = inner.y + STAGE_DETAIL_INNER_PANEL_PADDING;
 
-    const nameText = this.addDetailText(scene, cx, rowY, preset.name);
+    const nameText = this.addDetailText(scene, { x: cx, y: rowY, content: preset.name });
     nameText.setOrigin(0.5, 0);
     rowY += STAGE_DETAIL_ROW_FONT_SIZE + STAGE_DETAIL_ROW_GAP;
 
-    const descriptionText = this.addDetailText(scene, cx, rowY, preset.description, {
-      align: 'center',
-      wordWrap: { width: contentWidth },
-      maxLines: STAGE_DETAIL_DESCRIPTION_LINES,
+    const descriptionText = this.addDetailText(scene, {
+      x: cx,
+      y: rowY,
+      content: preset.description,
+      style: {
+        align: 'center',
+        wordWrap: { width: contentWidth },
+        maxLines: STAGE_DETAIL_DESCRIPTION_LINES,
+      },
     });
     descriptionText.setOrigin(0.5, 0);
     rowY += STAGE_DETAIL_ROW_FONT_SIZE * STAGE_DETAIL_DESCRIPTION_LINES + STAGE_DETAIL_ROW_GAP;
 
-    const xText = this.addDetailText(scene, cx, rowY, 'x');
+    const xText = this.addDetailText(scene, { x: cx, y: rowY, content: 'x' });
     xText.setOrigin(0.5, 0);
 
-    const widthText = this.addDetailText(
-      scene,
-      cx - STAGE_DETAIL_WIDTH_HEIGHT_GAP,
-      rowY,
-      `${preset.width}`
-    );
+    const widthText = this.addDetailText(scene, {
+      x: cx - STAGE_DETAIL_WIDTH_HEIGHT_GAP,
+      y: rowY,
+      content: `${preset.width}`,
+    });
     widthText.setOrigin(1, 0);
 
-    const heightText = this.addDetailText(
-      scene,
-      cx + STAGE_DETAIL_WIDTH_HEIGHT_GAP,
-      rowY,
-      `${preset.height}`
-    );
+    const heightText = this.addDetailText(scene, {
+      x: cx + STAGE_DETAIL_WIDTH_HEIGHT_GAP,
+      y: rowY,
+      content: `${preset.height}`,
+    });
     heightText.setOrigin(0, 0);
     rowY += STAGE_DETAIL_ROW_FONT_SIZE + STAGE_DETAIL_ROW_GAP;
 
@@ -280,17 +288,20 @@ export default class StagePage implements SettingsPage {
       () => this.onCycleMaxTurns(1)
     );
 
-    const valueText = this.addDetailText(scene, cx, rowY, formatMaxTurns(this.currentMaxTurns));
+    const valueText = this.addDetailText(scene, {
+      x: cx,
+      y: rowY,
+      content: formatMaxTurns(this.currentMaxTurns),
+    });
     valueText.setOrigin(0.5, 0);
 
     const isRecommended = this.currentMaxTurns === this.selectedPreset().maxTurns;
-    const starText = this.addDetailText(
-      scene,
-      cx + MAX_TURNS_RECOMMENDED_GLYPH_GAP,
-      rowY,
-      MAX_TURNS_RECOMMENDED_GLYPH,
-      { fontSize: `${MAX_TURNS_RECOMMENDED_FONT_SIZE}px` }
-    );
+    const starText = this.addDetailText(scene, {
+      x: cx + MAX_TURNS_RECOMMENDED_GLYPH_GAP,
+      y: rowY,
+      content: MAX_TURNS_RECOMMENDED_GLYPH,
+      style: { fontSize: `${MAX_TURNS_RECOMMENDED_FONT_SIZE}px` },
+    });
     starText.setOrigin(0, 0);
     starText.setVisible(isRecommended);
   }
@@ -303,10 +314,13 @@ export default class StagePage implements SettingsPage {
     const hitSize = STAGE_DETAIL_ROW_FONT_SIZE;
     const g = scene.add.graphics();
     this.detailPanelObjects.push(g);
-    attachRectClickHandler(g, cx - hitSize / 2, y, hitSize, hitSize, onClick);
+    attachRectClickHandler(g, { x: cx - hitSize / 2, y, width: hitSize, height: hitSize }, onClick);
 
-    const text = this.addDetailText(scene, cx, y, label, {
-      color: colorToCss(PANEL_BUTTON_BORDER_COLOR),
+    const text = this.addDetailText(scene, {
+      x: cx,
+      y,
+      content: label,
+      style: { color: colorToCss(PANEL_BUTTON_BORDER_COLOR) },
     });
     text.setOrigin(0.5, 0);
   }
@@ -328,17 +342,16 @@ export default class StagePage implements SettingsPage {
     const x = bounds.x + bounds.width - SETTINGS_NAV_BUTTON_WIDTH;
     const y = bounds.y + bounds.height / 2 - SETTINGS_NAV_BUTTON_HEIGHT / 2;
     this.navObjects.push(
-      ...drawPillButton(
-        scene,
+      ...drawPillButton(scene, {
         x,
         y,
-        SETTINGS_NAV_BUTTON_WIDTH,
-        SETTINGS_NAV_BUTTON_HEIGHT,
-        START_MATCH_BUTTON_LABEL,
-        START_MATCH_BUTTON_STYLE,
-        0,
-        () => this.nav.startMatch()
-      )
+        width: SETTINGS_NAV_BUTTON_WIDTH,
+        height: SETTINGS_NAV_BUTTON_HEIGHT,
+        label: START_MATCH_BUTTON_LABEL,
+        style: START_MATCH_BUTTON_STYLE,
+        depth: 0,
+        onClick: () => this.nav.startMatch(),
+      })
     );
   }
 }
