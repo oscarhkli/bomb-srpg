@@ -32,7 +32,7 @@ export function drawBackButton(
   );
   text.setOrigin(0.5);
 
-  attachRectClickHandler(g, x, y, BACK_BUTTON_SIZE, BACK_BUTTON_SIZE, onClick);
+  attachRectClickHandler(g, { x, y, width: BACK_BUTTON_SIZE, height: BACK_BUTTON_SIZE }, onClick);
 
   return [g, text];
 }

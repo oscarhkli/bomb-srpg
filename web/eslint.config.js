@@ -77,6 +77,7 @@ export default [
       'no-unneeded-ternary': 'error',
       eqeqeq: ['error', 'always'],
       'no-param-reassign': 'error',
+      'max-params': ['error', 4],
       '@typescript-eslint/no-shadow': 'error',
       '@typescript-eslint/prefer-readonly': 'error',
       '@typescript-eslint/strict-boolean-expressions': 'error',

@@ -54,7 +54,12 @@ describe('drawGrowingBeam', () => {
   }
 
   it('schedules a tween growing to the direction’s full pixel length over the given duration', () => {
-    drawGrowingBeam(mockScene as never, { x: 0, y: 0 }, 'E', 3, 360);
+    drawGrowingBeam(mockScene as never, {
+      origin: { x: 0, y: 0 },
+      direction: 'E',
+      maxDistTiles: 3,
+      durationMs: 360,
+    });
 
     const cfg = tweenConfig();
     expect(cfg.targets.len).toBe(0);
@@ -63,13 +68,12 @@ describe('drawGrowingBeam', () => {
   });
 
   it('redraws only the innermost band while growth is within the first third of the length', () => {
-    const g = drawGrowingBeam(
-      mockScene as never,
-      { x: 0, y: 0 },
-      'E',
-      3,
-      360
-    ) as unknown as ReturnType<typeof mockScene.add.graphics>;
+    const g = drawGrowingBeam(mockScene as never, {
+      origin: { x: 0, y: 0 },
+      direction: 'E',
+      maxDistTiles: 3,
+      durationMs: 360,
+    }) as unknown as ReturnType<typeof mockScene.add.graphics>;
     const cfg = tweenConfig();
 
     cfg.targets.len = TILE_SIZE;
@@ -87,13 +91,12 @@ describe('drawGrowingBeam', () => {
   });
 
   it('redraws all 3 gradient bands once growth reaches full length, oriented eastward from the origin', () => {
-    const g = drawGrowingBeam(
-      mockScene as never,
-      { x: 0, y: 0 },
-      'E',
-      3,
-      360
-    ) as unknown as ReturnType<typeof mockScene.add.graphics>;
+    const g = drawGrowingBeam(mockScene as never, {
+      origin: { x: 0, y: 0 },
+      direction: 'E',
+      maxDistTiles: 3,
+      durationMs: 360,
+    }) as unknown as ReturnType<typeof mockScene.add.graphics>;
     const cfg = tweenConfig();
 
     cfg.targets.len = 3 * TILE_SIZE;
@@ -129,13 +132,12 @@ describe('drawGrowingBeam', () => {
   });
 
   it('clamps the pill radius to half the segment length when the growing tip is shorter than the beam width', () => {
-    const g = drawGrowingBeam(
-      mockScene as never,
-      { x: 0, y: 0 },
-      'E',
-      3,
-      360
-    ) as unknown as ReturnType<typeof mockScene.add.graphics>;
+    const g = drawGrowingBeam(mockScene as never, {
+      origin: { x: 0, y: 0 },
+      direction: 'E',
+      maxDistTiles: 3,
+      durationMs: 360,
+    }) as unknown as ReturnType<typeof mockScene.add.graphics>;
     const cfg = tweenConfig();
 
     cfg.targets.len = 10;
@@ -150,14 +152,46 @@ describe('drawGrowingBeam', () => {
     );
   });
 
+  const cx = TILE_SIZE + TILE_SIZE / 2;
+  const cy = 2 * TILE_SIZE + TILE_SIZE / 2;
+  const half = BLAST_BEAM_WIDTH / 2;
+
+  it.each([
+    { direction: 'E', x: cx, y: cy - half, w: TILE_SIZE, h: BLAST_BEAM_WIDTH },
+    { direction: 'W', x: cx - TILE_SIZE, y: cy - half, w: TILE_SIZE, h: BLAST_BEAM_WIDTH },
+    { direction: 'S', x: cx - half, y: cy, w: BLAST_BEAM_WIDTH, h: TILE_SIZE },
+    { direction: 'N', x: cx - half, y: cy - TILE_SIZE, w: BLAST_BEAM_WIDTH, h: TILE_SIZE },
+  ] as const)(
+    'draws the $direction band outward from the tile center',
+    ({ direction, x, y, w, h }) => {
+      const g = drawGrowingBeam(mockScene as never, {
+        origin: { x: 1, y: 2 },
+        direction: direction,
+        maxDistTiles: 3,
+        durationMs: 360,
+      }) as unknown as ReturnType<typeof mockScene.add.graphics>;
+      const cfg = tweenConfig();
+
+      cfg.targets.len = TILE_SIZE;
+      cfg.onUpdate();
+
+      expect(g.fillRoundedRect).toHaveBeenCalledExactlyOnceWith(
+        x,
+        y,
+        w,
+        h,
+        Math.min(half, TILE_SIZE / 2)
+      );
+    }
+  );
+
   it('is set at DEPTH_BLAST', () => {
-    const g = drawGrowingBeam(
-      mockScene as never,
-      { x: 0, y: 0 },
-      'E',
-      3,
-      360
-    ) as unknown as ReturnType<typeof mockScene.add.graphics>;
+    const g = drawGrowingBeam(mockScene as never, {
+      origin: { x: 0, y: 0 },
+      direction: 'E',
+      maxDistTiles: 3,
+      durationMs: 360,
+    }) as unknown as ReturnType<typeof mockScene.add.graphics>;
     expect(g.setDepth).toHaveBeenCalledWith(DEPTH_BLAST);
   });
 });

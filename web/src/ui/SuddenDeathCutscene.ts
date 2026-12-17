@@ -23,15 +23,14 @@ export default class SuddenDeathCutscene {
   ): Promise<void> {
     const { width, height } = this.scene.cameras.main;
 
-    const overlay = createFilledRect(
-      this.scene,
-      0,
-      0,
+    const overlay = createFilledRect(this.scene, {
+      x: 0,
+      y: 0,
       width,
       height,
-      SUDDEN_DEATH_COLOR,
-      DEPTH_SUDDEN_DEATH_OVERLAY
-    );
+      color: SUDDEN_DEATH_COLOR,
+      depth: DEPTH_SUDDEN_DEATH_OVERLAY,
+    });
     overlay.alpha = 0;
 
     this.scene.tweens.add({

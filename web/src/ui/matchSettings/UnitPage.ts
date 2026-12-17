@@ -66,6 +66,13 @@ const NEXT_BUTTON_DISABLED_STYLE: PillButtonStyle = {
   borderWidth: PANEL_BUTTON_BORDER_WIDTH,
 };
 
+interface UnitIconOptions {
+  archetype: string;
+  cx: number;
+  bottomY: number;
+  size: number;
+}
+
 export default class UnitPage implements SettingsPage {
   private readonly playerIndex: 1 | 2;
   private readonly gameCfg: GameCfg;
@@ -100,10 +107,7 @@ export default class UnitPage implements SettingsPage {
 
   private renderUnitIcon(
     scene: Phaser.Scene,
-    archetype: string,
-    cx: number,
-    bottomY: number,
-    size: number
+    { archetype, cx, bottomY, size }: UnitIconOptions
   ): Phaser.GameObjects.Sprite {
     const key = resolveUnitTextureKey(archetype, this.playerIndex);
     const frame = firstNonBaseFrame(scene, key);
@@ -203,13 +207,13 @@ export default class UnitPage implements SettingsPage {
 
     const rowY = bounds.y + UNIT_FORMATION_HEADER_FONT_SIZE + UNIT_SLOT_SPACING;
     const order = this.slotDisplayOrder();
-    const rowStartX = centeredRowStartX(
-      bounds.x,
-      bounds.width,
-      order.length,
-      UNIT_SLOT_SIZE,
-      UNIT_SLOT_SPACING
-    );
+    const rowStartX = centeredRowStartX({
+      containerX: bounds.x,
+      containerWidth: bounds.width,
+      itemCount: order.length,
+      itemSize: UNIT_SLOT_SIZE,
+      spacing: UNIT_SLOT_SPACING,
+    });
     order.forEach((slotIndex, displayPos) => {
       const slotX = rowStartX + displayPos * (UNIT_SLOT_SIZE + UNIT_SLOT_SPACING);
       this.renderUnitSlot(slotIndex, slotX, rowY);
@@ -231,7 +235,12 @@ export default class UnitPage implements SettingsPage {
 
     const occupant = this.slots[slotIndex];
     if (occupant !== undefined && occupant !== NO_UNIT) {
-      const sprite = this.renderUnitIcon(scene, occupant, cx, y + UNIT_SLOT_SIZE, UNIT_SLOT_SIZE);
+      const sprite = this.renderUnitIcon(scene, {
+        archetype: occupant,
+        cx,
+        bottomY: y + UNIT_SLOT_SIZE,
+        size: UNIT_SLOT_SIZE,
+      });
       this.formationObjects.push(sprite);
     }
 
@@ -251,7 +260,8 @@ export default class UnitPage implements SettingsPage {
     if (slotIndex === 0) {
       return;
     }
-    attachRectClickHandler(g, x, y, UNIT_SLOT_SIZE, UNIT_SLOT_SIZE, () => {
+    const area = { x, y, width: UNIT_SLOT_SIZE, height: UNIT_SLOT_SIZE };
+    attachRectClickHandler(g, area, () => {
       if (this.slots[slotIndex] === NO_UNIT) {
         return;
       }
@@ -278,13 +288,13 @@ export default class UnitPage implements SettingsPage {
         row === rowCount - 1
           ? this.archetypes.length - row * ARCHETYPES_PER_ROW
           : ARCHETYPES_PER_ROW;
-      const rowStartX = centeredRowStartX(
-        bounds.x,
-        bounds.width,
-        cardsInRow,
-        UNIT_CARD_WIDTH,
-        UNIT_CARD_SPACING
-      );
+      const rowStartX = centeredRowStartX({
+        containerX: bounds.x,
+        containerWidth: bounds.width,
+        itemCount: cardsInRow,
+        itemSize: UNIT_CARD_WIDTH,
+        spacing: UNIT_CARD_SPACING,
+      });
       const x = rowStartX + col * (UNIT_CARD_WIDTH + UNIT_CARD_SPACING);
       const y = panelY + row * (UNIT_CARD_HEIGHT + UNIT_CARD_SPACING);
       this.renderUnitCard(archetype, x, y);
@@ -306,13 +316,12 @@ export default class UnitPage implements SettingsPage {
     this.archetypeObjects.push(g);
 
     const spriteBottom = y + UNIT_CARD_PADDING + UNIT_CARD_SPRITE_SIZE;
-    const sprite = this.renderUnitIcon(
-      scene,
-      archetype.name,
+    const sprite = this.renderUnitIcon(scene, {
+      archetype: archetype.name,
       cx,
-      spriteBottom,
-      UNIT_CARD_SPRITE_SIZE
-    );
+      bottomY: spriteBottom,
+      size: UNIT_CARD_SPRITE_SIZE,
+    });
     this.archetypeObjects.push(sprite);
 
     const nameY = y + UNIT_CARD_PADDING + UNIT_CARD_SPRITE_SIZE + UNIT_CARD_NAME_GAP;
@@ -360,7 +369,8 @@ export default class UnitPage implements SettingsPage {
     skillText.setOrigin(0.5);
     this.archetypeObjects.push(skillText);
 
-    attachRectClickHandler(g, x, y, UNIT_CARD_WIDTH, UNIT_CARD_HEIGHT, () => {
+    const area = { x, y, width: UNIT_CARD_WIDTH, height: UNIT_CARD_HEIGHT };
+    attachRectClickHandler(g, area, () => {
       const free = lowestFreeSlot(this.slots);
       if (free === null) {
         return;
@@ -382,18 +392,20 @@ export default class UnitPage implements SettingsPage {
     const y = bounds.y + bounds.height / 2 - SETTINGS_NAV_BUTTON_HEIGHT / 2;
     const enabled = occupiedCount(this.slots) >= 2;
 
+    const style = enabled ? NEXT_BUTTON_STYLE : NEXT_BUTTON_DISABLED_STYLE;
+    const onClick = enabled ? () => this.nav.goNext() : undefined;
+
     this.navObjects.push(
-      ...drawPillButton(
-        scene,
+      ...drawPillButton(scene, {
         x,
         y,
-        SETTINGS_NAV_BUTTON_WIDTH,
-        SETTINGS_NAV_BUTTON_HEIGHT,
-        NEXT_BUTTON_LABEL,
-        enabled ? NEXT_BUTTON_STYLE : NEXT_BUTTON_DISABLED_STYLE,
-        0,
-        enabled ? () => this.nav.goNext() : undefined
-      )
+        width: SETTINGS_NAV_BUTTON_WIDTH,
+        height: SETTINGS_NAV_BUTTON_HEIGHT,
+        label: NEXT_BUTTON_LABEL,
+        style,
+        depth: 0,
+        onClick,
+      })
     );
   }
 

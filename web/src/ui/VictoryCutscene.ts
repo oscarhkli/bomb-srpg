@@ -56,15 +56,14 @@ export default class VictoryCutscene {
     scrim.fillStyle(CONFIRM_DIALOG_DIM_COLOR, CONFIRM_DIALOG_DIM_ALPHA);
     scrim.fillRect(0, 0, width, height);
 
-    const banner = createFilledRect(
-      this.scene,
-      0,
-      bannerY,
+    const banner = createFilledRect(this.scene, {
+      x: 0,
+      y: bannerY,
       width,
-      TURN_BANNER_HEIGHT,
-      TEAM_COLORS[winnerTeamId] ?? TEAM_COLOR_FALLBACK,
-      DEPTH_VICTORY_CUTSCENE
-    );
+      height: TURN_BANNER_HEIGHT,
+      color: TEAM_COLORS[winnerTeamId] ?? TEAM_COLOR_FALLBACK,
+      depth: DEPTH_VICTORY_CUTSCENE,
+    });
 
     const texts = isDraw
       ? [this.addBannerText(width / 2, height / 2, 'Draw Game', VICTORY_TITLE_FONT_SIZE)]
@@ -117,30 +116,28 @@ export default class VictoryCutscene {
     const rematchY = bannerY + TURN_BANNER_HEIGHT + VICTORY_BUTTON_GAP;
     const returnY = verticalButtonY(rematchY, 1, LIFECYCLE_BUTTON_HEIGHT_SMALL, VICTORY_BUTTON_GAP);
 
-    drawPillButton(
-      this.scene,
+    drawPillButton(this.scene, {
       x,
-      rematchY,
-      LIFECYCLE_BUTTON_WIDTH,
-      LIFECYCLE_BUTTON_HEIGHT_SMALL,
-      'Rematch',
-      BUTTON_STYLE,
-      DEPTH_VICTORY_CUTSCENE,
-      callbacks.onRematch,
-      0
-    );
+      y: rematchY,
+      width: LIFECYCLE_BUTTON_WIDTH,
+      height: LIFECYCLE_BUTTON_HEIGHT_SMALL,
+      label: 'Rematch',
+      style: BUTTON_STYLE,
+      depth: DEPTH_VICTORY_CUTSCENE,
+      onClick: callbacks.onRematch,
+      scrollFactor: 0,
+    });
 
-    drawPillButton(
-      this.scene,
+    drawPillButton(this.scene, {
       x,
-      returnY,
-      LIFECYCLE_BUTTON_WIDTH,
-      LIFECYCLE_BUTTON_HEIGHT_SMALL,
-      returnLabel,
-      BUTTON_STYLE,
-      DEPTH_VICTORY_CUTSCENE,
-      callbacks.onReturnClicked,
-      0
-    );
+      y: returnY,
+      width: LIFECYCLE_BUTTON_WIDTH,
+      height: LIFECYCLE_BUTTON_HEIGHT_SMALL,
+      label: returnLabel,
+      style: BUTTON_STYLE,
+      depth: DEPTH_VICTORY_CUTSCENE,
+      onClick: callbacks.onReturnClicked,
+      scrollFactor: 0,
+    });
   }
 }

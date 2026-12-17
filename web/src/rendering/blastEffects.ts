@@ -29,6 +29,13 @@ export function drawFireShape(scene: Phaser.Scene, position: Coordinate): Phaser
   return text;
 }
 
+interface BeamOptions {
+  origin: Coordinate;
+  direction: CardinalDirection;
+  maxDistTiles: number;
+  durationMs: number;
+}
+
 interface BandSegment {
   from: number;
   to: number;
@@ -46,11 +53,9 @@ function bandSegments(totalLength: number, currentLen: number): BandSegment[] {
 
 function drawSegmentRect(
   g: Phaser.GameObjects.Graphics,
-  cx: number,
-  cy: number,
+  { cx, cy }: { cx: number; cy: number },
   direction: CardinalDirection,
-  from: number,
-  to: number
+  { from, to }: BandSegment
 ): void {
   const length = to - from;
   const radius = Math.min(BLAST_BEAM_WIDTH / 2, length / 2);
@@ -72,12 +77,9 @@ function drawSegmentRect(
 
 export function drawGrowingBeam(
   scene: Phaser.Scene,
-  origin: Coordinate,
-  direction: CardinalDirection,
-  maxDistTiles: number,
-  durationMs: number
+  { origin, direction, maxDistTiles, durationMs }: BeamOptions
 ): Phaser.GameObjects.Graphics {
-  const { cx, cy } = tileCenter(origin);
+  const center = tileCenter(origin);
   const totalLengthPx = maxDistTiles * TILE_SIZE;
 
   const g = scene.add.graphics();
@@ -88,7 +90,7 @@ export function drawGrowingBeam(
     g.clear();
     for (const seg of bandSegments(totalLengthPx, state.len)) {
       g.fillStyle(seg.color, BLAST_ALPHA);
-      drawSegmentRect(g, cx, cy, direction, seg.from, seg.to);
+      drawSegmentRect(g, center, direction, seg);
     }
   };
 

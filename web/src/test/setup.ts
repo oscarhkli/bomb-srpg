@@ -105,13 +105,13 @@ export function createMockSprite(x = 0, y = 0) {
   };
 }
 
-export function createMockCamera(x = 0, y = 0, width = 640, height = 360, name = '') {
+export function createMockCamera() {
   return {
-    x,
-    y,
-    width,
-    height,
-    name,
+    x: 0,
+    y: 0,
+    width: 640,
+    height: 360,
+    name: '',
     scrollX: 0,
     scrollY: 0,
     setScroll: vi.fn().mockReturnThis(),
@@ -135,22 +135,7 @@ const mockGameObjectFactory = {
 
 const mockCameraManager = {
   main: createMockCamera(),
-  add: vi.fn(
-    (
-      x?: number,
-      y?: number,
-      width?: number,
-      height?: number,
-      makeMain?: boolean,
-      name?: string
-    ) => {
-      const cam = createMockCamera(x, y, width, height, name);
-      if (makeMain === true) {
-        mockCameraManager.main = cam;
-      }
-      return cam;
-    }
-  ),
+  add: vi.fn(),
   remove: vi.fn(),
 };
 

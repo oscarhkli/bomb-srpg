@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_FONT_FAMILY } from '../constants';
-import { colorToCss } from './gameObjectUtils';
+import { colorToCss, type Rect } from './gameObjectUtils';
 
 export interface PillButtonStyle {
   fillColor: number;
@@ -9,12 +9,17 @@ export interface PillButtonStyle {
   borderWidth: number;
 }
 
+interface PillButtonOptions extends Rect {
+  label: string;
+  style: PillButtonStyle;
+  depth: number;
+  onClick?: (() => void) | undefined;
+  scrollFactor?: number;
+}
+
 export function attachRectClickHandler(
   target: Phaser.GameObjects.Graphics,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
+  { x, y, width, height }: Rect,
   onClick: () => void
 ): void {
   const hitArea = new Phaser.Geom.Rectangle(x, y, width, height);
@@ -35,15 +40,7 @@ export function verticalButtonY(
 
 export function drawPillButton(
   scene: Phaser.Scene,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  label: string,
-  style: PillButtonStyle,
-  depth: number,
-  onClick?: () => void,
-  scrollFactor?: number
+  { x, y, width, height, label, style, depth, onClick, scrollFactor }: PillButtonOptions
 ): (Phaser.GameObjects.Graphics | Phaser.GameObjects.Text)[] {
   const g = scene.add.graphics();
   g.setDepth(depth);
@@ -65,7 +62,7 @@ export function drawPillButton(
   }
 
   if (onClick) {
-    attachRectClickHandler(g, x, y, width, height, onClick);
+    attachRectClickHandler(g, { x, y, width, height }, onClick);
   }
 
   return [g, text];

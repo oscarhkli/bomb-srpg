@@ -10,7 +10,15 @@ import {
   pointerDownOf,
 } from '../../test/sceneHelpers';
 import { makeCfg } from '../../test/fixtures';
-import { TEAM_COLORS, NEXT_BUTTON_LABEL, DISABLED_BUTTON_COLOR } from '../../constants';
+import {
+  TEAM_COLORS,
+  NEXT_BUTTON_LABEL,
+  DISABLED_BUTTON_COLOR,
+  UNIT_SLOT_SIZE,
+  UNIT_CARD_WIDTH,
+  UNIT_CARD_PADDING,
+  UNIT_CARD_SPRITE_SIZE,
+} from '../../constants';
 import type { Archetype, GameCfg } from '../../api/types';
 import type { PageBounds, SettingsPageNav } from './SettingsPage';
 import { NO_UNIT, serializeTeams } from './formation';
@@ -180,6 +188,10 @@ describe('UnitPage — UnitSlot sprites', () => {
 
     const sprite = allSprites()[0]!;
     expect(sprite.setOrigin).toHaveBeenCalledWith(0.5, 1);
+    expect(sprite.setDisplaySize).toHaveBeenCalledWith(UNIT_SLOT_SIZE, UNIT_SLOT_SIZE);
+    const [cx, bottomY] = mockScene.add.sprite.mock.calls[0] as [number, number];
+    const slotCorners = allGraphics().map(g => g.strokeRoundedRect.mock.calls[0]?.slice(0, 2));
+    expect(slotCorners).toContainEqual([cx - UNIT_SLOT_SIZE / 2, bottomY - UNIT_SLOT_SIZE]);
   });
 
   it('draws each slot order label above its occupant sprite', () => {
@@ -215,6 +227,15 @@ describe('UnitPage — UnitCard sprites', () => {
     );
     const sprite = allSprites()[0]!;
     expect(sprite.setOrigin).toHaveBeenCalledWith(0.5, 1);
+    expect(sprite.setDisplaySize).toHaveBeenCalledWith(
+      UNIT_CARD_SPRITE_SIZE,
+      UNIT_CARD_SPRITE_SIZE
+    );
+    const [cardX, cardY] = allGraphics()[5]!.fillRoundedRect.mock.calls[0] as [number, number];
+    expect(mockScene.add.sprite.mock.calls[1]!.slice(0, 2)).toEqual([
+      cardX + UNIT_CARD_WIDTH / 2,
+      cardY + UNIT_CARD_PADDING + UNIT_CARD_SPRITE_SIZE,
+    ]);
   });
 });
 
