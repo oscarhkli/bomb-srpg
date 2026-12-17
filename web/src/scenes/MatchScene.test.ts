@@ -1838,6 +1838,24 @@ describe('MatchScene', () => {
       expect(turnBannerPlay).toHaveBeenCalledTimes(2);
     });
 
+    it('does not end the match when the scene shuts down during the CPU resolve playback', async () => {
+      const playback = deferred<undefined>();
+      queueMatchStates(makeState({ grid: [[plainTile()]], activeTeam: 2 }));
+      vi.mocked(consumeCpuTurn).mockResolvedValue(
+        readyStatus({ resolveTurnGameEvents: [{ type: 'matchEnded', winnerTeamId: 2 }] })
+      );
+      vi.mocked(playResolveTurnEvents).mockReturnValue({ ok: true, done: playback.promise });
+      await bootScene();
+      await flush();
+      expect(playResolveTurnEvents).toHaveBeenCalled();
+
+      fireShutdown();
+      playback.resolve(undefined);
+      await flush();
+
+      expect(victoryCutscenePlay).not.toHaveBeenCalled();
+    });
+
     it('runs the same recovery when consumeCpuTurn rejects', async () => {
       queueMatchStates(
         makeState({ grid: [[plainTile()]], activeTeam: 2, turn: 1 }),
@@ -2172,13 +2190,13 @@ describe('MatchScene', () => {
       vi.mocked(resolveTurn).mockResolvedValue({ planGameEvents: [], resolveTurnGameEvents: [] });
       vi.mocked(playResolveTurnEvents).mockReturnValue({ ok: true, done: playback.promise });
       await confirmResolve();
-      const fetches = vi.mocked(getMatchState).mock.calls.length;
+      expect(getMatchState).toHaveBeenCalledTimes(2);
 
       fireShutdown();
       playback.resolve(undefined);
       await flush();
 
-      expect(getMatchState).toHaveBeenCalledTimes(fetches);
+      expect(getMatchState).toHaveBeenCalledTimes(2);
     });
 
     it.each<[string, GameEvent[]]>([
