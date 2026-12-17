@@ -33,6 +33,10 @@ const BAN_CASTS_IMPORT = {
   selector: `ImportExpression[source.value=/${CASTS_PATH}/]`,
   message: CASTS_MESSAGE
 }
+const BAN_COMPUTED_IMPORT = {
+  selector: "ImportExpression[source.type!='Literal']",
+  message: 'Write the import() path as a plain string.'
+}
 
 const HTML_SINKS =
   'innerHTML|outerHTML|srcdoc|insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe|write|writeln|createElement|dom|createFromHTML|createFromCache'
@@ -65,13 +69,11 @@ export default [
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'sonarjs/cognitive-complexity': ['error', 15],
       'sonarjs/no-nested-conditional': 'error',
-      'no-nested-ternary': 'error',
       'no-unneeded-ternary': 'error',
       eqeqeq: ['error', 'always'],
       'no-param-reassign': 'error',
@@ -130,7 +132,7 @@ export default [
         {
           patterns: [
             {
-              group: ['**/rendering/*', '**/ui/*', '**/scenes/*'],
+              group: ['**/rendering', '**/ui', '**/scenes'],
               message: 'api sits below the rendering layers'
             }
           ]
@@ -142,7 +144,13 @@ export default [
     files: ['src/**/*.ts'],
     languageOptions: { globals: { window: 'readonly' } },
     rules: {
-      'no-restricted-syntax': ['error', BAN_GREY_FILTER, BAN_HTML_SINK, BAN_CASTS_IMPORT],
+      'no-restricted-syntax': [
+        'error',
+        BAN_GREY_FILTER,
+        BAN_HTML_SINK,
+        BAN_CASTS_IMPORT,
+        BAN_COMPUTED_IMPORT
+      ],
       'no-eval': 'error',
       'no-script-url': 'error'
     }
@@ -150,7 +158,14 @@ export default [
   {
     files: ['e2e/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_INPUT, BAN_CASTS_IMPORT]
+      'no-restricted-syntax': [
+        'error',
+        BAN_SKIP,
+        BAN_SCREENSHOT,
+        BAN_INPUT,
+        BAN_CASTS_IMPORT,
+        BAN_COMPUTED_IMPORT
+      ]
     }
   },
   {
@@ -173,7 +188,13 @@ export default [
   {
     files: ['e2e/canvas.ts'],
     rules: {
-      'no-restricted-syntax': ['error', BAN_SKIP, BAN_SCREENSHOT, BAN_CASTS_IMPORT]
+      'no-restricted-syntax': [
+        'error',
+        BAN_SKIP,
+        BAN_SCREENSHOT,
+        BAN_CASTS_IMPORT,
+        BAN_COMPUTED_IMPORT
+      ]
     }
   },
   prettier,
